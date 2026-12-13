@@ -27,13 +27,13 @@ board remains unchanged until the Manager records it.
 
 | Status | Count |
 |---|---:|
-| `READY` | 1 |
-| `TODO` | 47 |
+| `READY` | 0 |
+| `TODO` | 46 |
 | `BLOCKED` | 15 |
 | `IN_PROGRESS` | 0 |
 | `IMPLEMENTED` | 0 |
 | `IN_REVIEW` | 0 |
-| `VERIFIED` | 1 |
+| `VERIFIED` | 3 |
 | **Total** | **64** |
 
 ### Phase summary
@@ -74,6 +74,9 @@ T-001
 T-017 (inference benchmark and A–E ablation) runs once T-015/T-016 and the component suites exist; it
 gates model-dependent quality work. Tool tasks depend on the relevant evaluation suite, not only on
 the harness.
+
+**Current bottleneck:** T-002 must be re-reviewed against the revised verifier before T-004 (and
+everything downstream of the web app) can start. T-002A and T-003 are verified.
 
 ### Decisions that must be approved before dependent tasks start
 
@@ -231,8 +234,14 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-002A — Structure verifier compatibility revision (fix RV2-BLK-001)
 
-- **Status:** `READY`
+- **Status:** `VERIFIED`
 - **Prompt:** `prompts/fix-T-002-01.md`
+- **Implementation:** `reports/implementation/T-002A.md`
+- **Review:** `reports/reviews/RV-003.md` (PASS)
+- **Verification:** RV-003 PASS and Manager final gate on 2026-12-13: verifier `STRUCTURE OK` exit 0
+  (4 generated subtrees skipped), regression harness `ALL CASES PASSED` exit 0, `pnpm run
+  verify:structure` exit 0. PowerShell 7 remains NOT VERIFIED (`pwsh` unavailable). RV3-SUG-001/002
+  are non-blocking follow-ups.
 - **Objective:** Make `scripts/verify-structure.ps1` usable after dependencies are installed and the
   web app is built, while preserving its structure and secret-detection checks.
 - **Requirements:** NFR-DEV-004, NFR-SEC-014, D-015 (fast deterministic checks)
@@ -262,7 +271,15 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-003 — AI service bootstrap (FastAPI)
 
-- **Status:** `TODO`
+- **Status:** `VERIFIED`
+- **Prompt:** `prompts/task-003.md`
+- **Implementation:** `reports/implementation/T-003.md`
+- **Review:** `reports/reviews/RV-004.md` (PASS)
+- **Verification:** RV-004 PASS and Manager final gate on 2026-12-13: `applysmart-ai:test` →
+  21 passed (exit 0); runtime container → `/internal/v1/health` 200 with no-store, `/ready` 200,
+  uid 10001, published only on `127.0.0.1:8001`; invalid config → exit 1 naming `app_env` with the
+  sentinel absent; `pnpm run verify:structure` → `STRUCTURE OK` (exit 0). RV4-SUG-001
+  (transitive `opentelemetry-api`) is a documented non-blocking follow-up; no OTel exporter exists.
 - **Objective:** Bootstrap `services/ai` with FastAPI, typed config placeholders, health/readiness,
   Pytest, Ruff, and a non-root container. No jobs, queue, model, or LangGraph.
 - **Requirements:** NFR-REL-005, NFR-DEV-002, NFR-DEV-003

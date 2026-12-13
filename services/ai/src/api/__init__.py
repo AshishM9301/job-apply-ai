@@ -1,0 +1,1 @@
+"""ApplySmart AI service API."""

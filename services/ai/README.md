@@ -1,8 +1,11 @@
 # services/ai
 
-Purpose: FastAPI control plane, worker, LangGraph workflows, and evaluation harness (T-003+).
+ApplySmart AI service: the FastAPI control plane for the ApplySmart monorepo.
 
-Ownership: AI Coder.
+- Runtime: Python 3.13 with FastAPI, Pydantic, and Pydantic Settings.
+- Packaging: `pyproject.toml` + `uv.lock` (managed with uv).
+- Routes (T-003): `GET /internal/v1/health` and `GET /ready` only.
+- Tests: `pytest` (run inside the container; host Python is not used).
+- Container: `docker build -f services/ai/Dockerfile services/ai`.
 
-This directory is intentionally empty in T-001 beyond the placeholder layout. No service
-code, dependencies, containers, or model integration are present yet.
+Owned by the AI Coder. No jobs, queue, worker, inference, model, or prompt code exists yet.

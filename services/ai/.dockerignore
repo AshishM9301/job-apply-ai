@@ -1,0 +1,17 @@
+# Keep the build context minimal and secret-free. Context: services/ai
+.env
+.env.*
+.venv
+venv
+__pycache__
+*.py[cod]
+.pytest_cache
+.ruff_cache
+.mypy_cache
+.coverage
+coverage
+htmlcov
+*.log
+.git
+.gitignore
+.dockerignore

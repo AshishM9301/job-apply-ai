@@ -1,0 +1,75 @@
+"""Sanitized exception handlers."""
+
+from fastapi import Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from api.middleware import REQUEST_ID_HEADER, generate_request_id
+from schemas.errors import ErrorBody, ErrorResponse
+
+_HTTP_ERRORS: dict[int, tuple[str, str]] = {
+    400: ("E_INPUT_INVALID", "The request was invalid."),
+    401: ("E_UNAUTHORIZED", "Authentication is required."),
+    403: ("E_FORBIDDEN", "The request is not allowed."),
+    404: ("E_NOT_FOUND", "The requested resource was not found."),
+    405: ("E_METHOD_NOT_ALLOWED", "The method is not allowed for this resource."),
+    413: ("E_INPUT_TOO_LARGE", "The request is too large."),
+    422: ("E_VALIDATION", "The request could not be validated."),
+    429: ("E_RATE_LIMITED", "Too many requests. Try again shortly."),
+    503: ("E_UNAVAILABLE", "The service is unavailable. Try again shortly."),
+}
+
+
+def _request_id(request: Request) -> str:
+    request_id = getattr(request.state, "request_id", None)
+    if isinstance(request_id, str) and request_id:
+        return request_id
+    return generate_request_id()
+
+
+def _error_response(
+    request: Request,
+    status_code: int,
+    code: str,
+    message: str,
+    fields: list[str] | None = None,
+) -> JSONResponse:
+    request_id = _request_id(request)
+    body = ErrorResponse(
+        error=ErrorBody(code=code, message=message, requestId=request_id, fields=fields)
+    )
+    return JSONResponse(
+        status_code=status_code,
+        content=body.model_dump(exclude_none=True),
+        headers={REQUEST_ID_HEADER: request_id},
+    )
+
+
+async def http_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    """Map HTTP errors to safe codes; never echo the exception detail."""
+    status_code = exc.status_code if isinstance(exc, StarletteHTTPException) else 500
+    code, message = _HTTP_ERRORS.get(
+        status_code, ("E_HTTP_ERROR", "The request could not be completed.")
+    )
+    return _error_response(request, status_code, code, message)
+
+
+async def validation_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    """Return field paths only; never echo the invalid input values."""
+    errors = exc.errors() if isinstance(exc, RequestValidationError) else []
+    fields = sorted(
+        {
+            ".".join(str(part) for part in error["loc"])
+            for error in errors
+            if error.get("loc")
+        }
+    )
+    return _error_response(
+        request, 422, "E_VALIDATION", "The request could not be validated.", fields
+    )
+
+
+async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    """Return a generic 500 without exception text or a traceback."""
+    return _error_response(request, 500, "E_INTERNAL", "An internal error occurred.")

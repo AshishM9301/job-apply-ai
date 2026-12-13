@@ -320,9 +320,10 @@ proposal until a reproducible baseline exists and the owner approves the gate.
 | Task | Status | Reviewer | Verdict | Date | Report |
 |---|---|---|---|---|---|
 | T-001 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-13 | `reports/reviews/RV-001.md` |
-| T-002 | BLOCKED | Independent QA | FAIL (RV2-BLK-001, AC-12) | 2026-12-13 | `reports/reviews/RV-002.md` |
-| T-002A | READY | Independent QA | PASS | 2026-12-13 | `reports/reviews/RV-003.md` |
-| T-003–T-012 | TODO/BLOCKED | — | — | — | — |
+| T-002 | BLOCKED | Independent QA | FAIL (re-review RV-005: AC-6) | 2026-12-13 | `reports/reviews/RV-005.md` (prior: `RV-002.md`) |
+| T-002A | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-13 | `reports/reviews/RV-003.md` |
+| T-003 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-13 | `reports/reviews/RV-004.md` |
+| T-004–T-012 | TODO/BLOCKED | — | — | — | — |
 | T-013–T-019, T-013A–T-013F | TODO/BLOCKED | — | — | — | — |
 | T-020–T-057 | TODO/BLOCKED | — | — | — | — |
 
@@ -353,25 +354,51 @@ output, tree unchanged), and `pnpm run verify:structure` (exit 0). T-002 remains
 requires a separate re-review before it can be verified. PowerShell 7 remains NOT VERIFIED
 (`pwsh` unavailable). Full findings: `reports/reviews/RV-003.md`.
 
+**T-003 review note (RV-004, 2026-12-13):** PASS with 1 non-blocking suggestion (RV4-SUG-001;
+0 blockers, 0 should-fix). Independently rebuilt and ran the test image (21 Pytest tests inside the
+container, Ruff and strict mypy clean) and the runtime image (non-root uid 10001, `/health` 200 with
+`no-store`, `/ready` 200, docs/OpenAPI 404, 404 error shape, loopback-only port, healthy
+HEALTHCHECK). Fail-fast names `app_env` and never prints the sentinel. `pnpm run verify:structure`
+exits 0. The only note: FastAPI transitively brings `opentelemetry-api` into the runtime image (no SDK
+or exporter; no telemetry emitted) and it should be documented. PowerShell 7 remains NOT VERIFIED.
+Full findings: `reports/reviews/RV-004.md`.
+
+**T-002 re-review note (RV-005, 2026-12-13):** FAIL, but on a different criterion.
+**RV2-BLK-001 / AC-12 is resolved**: `pnpm run verify:structure` exits 0 with `STRUCTURE OK`. The
+re-review re-ran the T-002 suite on the unchanged `apps/web` content: lint, typecheck, 6 Vitest tests,
+build, Docker `/health`/uid 1000/loopback all pass. **AC-6 fails**: the required
+`pnpm --filter @applysmart/web test:e2e` command failed in 3/3 independent runs (2, 1, and 2 failed
+tests) because the status-line assertions use the default 5 s timeout against a cold dev server with
+5 parallel workers; `playwright test --workers=1` passes 5/5. Finding **RV5-SF-001** (SHOULD FIX):
+raise the expect timeout and/or reduce workers, then re-review. The pinned Node 22 toolchain remains
+NOT VERIFIED (no Node 22 install on the host). Full findings: `reports/reviews/RV-005.md`.
+
 ### 8.5 Verified tasks
 
 | Task | Verified by | Date | Basis |
 |---|---|---|---|
 | T-001 | Manager, after RV-001 PASS | 2026-12-13 | Independent review + Manager final gate |
+| T-002A | Manager, after RV-003 PASS | 2026-12-13 | Independent review + Manager final gate (harness 9/9, verifier exit 0 twice, `pnpm run verify:structure` exit 0) |
+| T-003 | Manager, after RV-004 PASS | 2026-12-13 | Independent review + Manager final gate (21 Pytest tests in container, runtime health/readiness, uid 10001, loopback-only, fail-fast sentinel absent, structure verifier exit 0) |
 
-No other task has been marked `VERIFIED`.
+No other task has been marked `VERIFIED`. T-002 remains `BLOCKED`: the re-review against the revised
+verifier (RV-005) confirmed AC-12 is resolved but found a non-deterministic Playwright suite
+(RV5-SF-001).
 
 ### 8.6 Review debt
 
 | Item | Risk | Owner | Required before |
 |---|---|---|---|
 | Owner approval of proposed decisions | Building the wrong architecture | Owner | T-024/T-040 etc. |
-| Git initialization/hosting | No diff/review history | Owner | Next task review |
+| Git initialization/hosting | Local commits exist, but no remote is configured | Owner | Before publishing/collaboration |
 | PowerShell 7 compatibility run | Verifier tested only on PS 5.1 | Platform Coder | When `pwsh` is available |
 | Verifier coverage gaps SUG-001–SUG-004 | Narrow false-negative risk in structure checks | Platform Coder | Optional hardening task |
-| T-001 verifier rejects post-install trees (RV2-BLK-001) | Blocks T-002 AC-12 and every later install/build task | Platform Coder | T-002A |
+| T-001 verifier rejects post-install trees (RV2-BLK-001) | Blocks T-002 AC-12 and every later install/build task | Platform Coder | **Resolved by T-002A**; T-002 re-review pending |
 | Web toolchain not run on pinned Node 22 | Host Node 24 may mask a Node-22-only incompatibility | Web Coder | T-002 re-review |
 | RV2-SUG-001–005 | Stale README, generated `AGENTS.md`, workspace entry, unused Slot, floating Dockerfile syntax | Web Coder | Optional cleanup |
+| RV3-SUG-001–002 | Missing combined pruning+secret harness case; report wording | Platform Coder | Optional cleanup |
+| RV4-SUG-001 | FastAPI transitively pulls `opentelemetry-api` (no SDK/exporter); document and never add an exporter | AI Coder | T-004/T-049 |
+| T-002 re-review | T-002 cannot be verified and blocks T-004 and the web critical path | Tester | Before T-004 |
 | Target hardware/engine benchmark | Unmeasured performance model | Owner/AI lead | T-017 |
 | Legal/privacy review | Retention/jurisdiction uncertainty | Owner/legal | T-008/T-011/T-050 |
 | External repository license audit | Copyright/reuse risk | Owner/legal | Any reuse |
