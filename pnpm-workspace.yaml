@@ -1,0 +1,7 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+minimumReleaseAgeExclude:
+  - '@trpc/client@11.36.14'
+  - '@trpc/react-query@11.36.14'
+  - '@trpc/server@11.36.14'

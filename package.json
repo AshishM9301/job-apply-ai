@@ -1,0 +1,10 @@
+{
+  "name": "applysmart",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ApplySmart monorepo scaffold",
+  "packageManager": "pnpm@11.3.0",
+  "scripts": {
+    "verify:structure": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify-structure.ps1"
+  }
+}

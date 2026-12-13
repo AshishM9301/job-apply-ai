@@ -1,0 +1,21 @@
+# Context is the repository root; keep the image minimal and secret-free.
+**/node_modules
+**/.next
+**/coverage
+**/test-results
+**/playwright-report
+**/*.log
+.git
+.gitignore
+.gitattributes
+.editorconfig
+.env
+.env.*
+!.env.example
+reports
+services
+packages/contracts
+packages/encryption
+prompts
+infrastructure
+scripts

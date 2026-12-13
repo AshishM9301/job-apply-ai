@@ -1,0 +1,11 @@
+# Next.js
+.next/
+out/
+
+# Dependencies
+node_modules/
+
+# Tests
+coverage/
+test-results/
+playwright-report/
