@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "E_NOT_FOUND",
+    "message": "The requested resource was not found.",
+    "requestId": "req_0123456789abcdef0123456789abcdef"
+  }
+}

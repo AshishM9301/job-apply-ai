@@ -327,9 +327,13 @@ proposal until a reproducible baseline exists and the owner approves the gate.
 | T-004 | BLOCKED | Independent QA | FAIL (RV8-BLK-001, RV8-SF-001/002) | 2026-12-13 | `reports/reviews/RV-008.md` |
 | T-004A | BLOCKED | Independent QA | FAIL (RV9-SF-001) | 2026-12-13 | `reports/reviews/RV-009.md` |
 | T-004B | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-13 | `reports/reviews/RV-010.md` |
-| T-005–T-012 | TODO/BLOCKED | — | — | — | — |
+| T-005–T-006 | TODO/BLOCKED | — | — | — | — |
+| T-007 | BLOCKED | Independent QA | FAIL (RV12-SF-001/002) | 2026-12-13 | `reports/reviews/RV-012.md` |
+| T-007A | BLOCKED | Independent QA | FAIL (RV13-SF-001) | 2026-12-14 | `reports/reviews/RV-013.md` |
+| T-007B | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-014.md` |
+| T-008–T-012 | TODO/BLOCKED | — | — | — | — |
 | T-013–T-019, T-013A–T-013F | TODO/BLOCKED | — | — | — | — |
-| T-020 | READY | — | — | — | — |
+| T-020 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-13 | `reports/reviews/RV-011.md` |
 | T-021–T-057 | TODO/BLOCKED | — | — | — | — |
 
 **T-001 review note (RV-001, 2026-12-13):** PASS with 5 non-blocking suggestions
@@ -426,6 +430,56 @@ files/30 tests, lint, typecheck, and build without secrets pass; AI container 57
 mypy pass; `pnpm run verify:structure` exits 0. Only the allowed files changed. T-004 is ready for
 its final re-review. Node 22 remains NOT VERIFIED. Full findings: `reports/reviews/RV-010.md`.
 
+**T-020 review note (RV-011, 2026-12-13):** PASS with 2 non-blocking suggestions
+(RV11-SUG-001–002; 0 blockers, 0 should-fix). Browser-only PDF intake was verified independently:
+frozen install; 48 Vitest tests; lint/typecheck/build (`/intake` static); 13/13 Playwright tests twice;
+structure verifier exit 0. The same-origin PDF.js worker is emitted as a static asset and observed in
+the E2E request log; no request carries PDF bytes or extracted text; no storage, logging, or
+`dangerouslySetInnerHTML` exists; the XSS fixture is inert. `pdfjs-dist` 6.5.438 is exact, and the
+`isEvalSupported` deviation is accurate (0 occurrences and 0 direct `eval(` in `pdf.mjs`). Node 22
+remains NOT VERIFIED. Full findings: `reports/reviews/RV-011.md`.
+
+**T-007 review note (RV-012, 2026-12-13):** FAIL with 2 should-fix. The pipeline works end to end:
+deterministic export (identical hashes across runs), drift check 0->1->0 for both the generated TS
+and the JSON Schema, both-sides fixture validation (Pytest 64, Vitest 3), contracts typecheck/build,
+web 48 tests/lint/typecheck/build, structure verifier exit 0, Ruff/mypy clean. Should fix:
+**RV12-SF-001** `ErrorResponse` lacks the required `schemaVersion` (the README also claims it) and no
+version-presence test exists; **RV12-SF-002** the custom `$ref` inliner was implemented despite the
+prompt's stop-and-report rule and needs written Manager approval. Four suggestions, including the
+documented fixture-location deviation. T-007 is not verified. Full findings:
+`reports/reviews/RV-012.md`.
+
+**T-007A review note (RV-013, 2026-12-14):** FAIL with 1 should-fix. RV12-SF-001, RV12-SF-002, and
+RV12-SUG-001/003/004 are independently confirmed resolved: `ErrorResponse` now carries
+`schemaVersion` (JSON Schema `const`/default, Python default-parse test), the inliner cites Manager
+approval and passes 5 `node:test` cases, job attributes are snake_case with unchanged wire names, and
+the stale-image warning is implemented. AI container 69 tests with Ruff/mypy clean; contracts 3
+tests/typecheck/build; drift check 0->1->0; generation hashes identical and matching the report; web
+48 tests/lint/typecheck/build; structure verifier exit 0. **RV13-SF-001**: the prompt-required TS
+assertion that each generated Zod object has a `schemaVersion` key is missing, and the report/README
+claim it exists. T-007 remains BLOCKED. Full findings: `reports/reviews/RV-013.md`.
+
+**T-007B review note (RV-014, 2026-12-14):** PASS (0 blockers, 0 should-fix, 0 suggestions).
+RV13-SF-001 is independently confirmed resolved: three TS tests now assert `schemaVersion` on
+`ErrorResponseSchema`/`JobCreatedSchema`/`JobStatusSchema` (runtime shape, compile-time
+`expectTypeOf`, and a default-value parse), and the README states each side's evidence accurately. A
+reviewer negative proof removed all three properties (3 tests failed), then regeneration restored the
+approved hash `7bd88143...`, 6/6 tests passed, and `-Check` exited 0. AI container 69 tests, web 48
+tests, and the structure verifier all pass. T-007 is ready for its final re-review. Node 22 remains
+NOT VERIFIED. Full findings: `reports/reviews/RV-014.md`.
+
+**Manager decision (2026-12-14, after RV-013):** T-007B created (`prompts/fix-T-007-02.md`) to add
+the missing Zod version-presence tests, prove them with a temporary negative check, and correct the
+contracts README. T-007A is `BLOCKED`; T-007 remains `BLOCKED` until T-007B is implemented and
+re-reviewed.
+
+**Manager decision (2026-12-13, after RV-012):** T-007A created (`prompts/fix-T-007-01.md`).
+`ErrorResponse` will carry `schemaVersion` (rule: top-level response envelopes only); the `$ref`
+inliner is approved retroactively on condition of unit tests for nested/recursive/conflicting refs;
+the fixtures location in the AI test tree is formally accepted; Python attributes standardize on
+snake_case with camelCase wire aliases. T-007 stays `BLOCKED` until T-007A is implemented and T-007 is
+re-reviewed.
+
 **Manager decision (2026-12-13):** T-004A created (`prompts/fix-T-004-01.md`). `zod` is authorized as
 an exact-pinned direct dependency of `apps/web`; unknown `APPLYSMART_AI_*` variables must be rejected;
 `.env.example` names are canonical (`APPLYSMART_<NAME>` shared/web-owned, `APPLYSMART_AI_<NAME>`
@@ -448,9 +502,10 @@ and T-004 is re-reviewed.
 | T-003 | Manager, after RV-004 PASS | 2026-12-13 | Independent review + Manager final gate (21 Pytest tests in container, runtime health/readiness, uid 10001, loopback-only, fail-fast sentinel absent, structure verifier exit 0) |
 | T-002B | Manager, after RV-006 PASS | 2026-12-13 | Independent review + Manager final gate (five consecutive `test:e2e` runs 5/5, `pnpm run verify:structure` exit 0) |
 | T-004B | Manager, after RV-010 PASS | 2026-12-13 | Independent review + Manager final gate (web test/lint/typecheck/build exit 0, AI container 57 tests, structure verifier exit 0) |
+| T-020 | Manager, after RV-011 PASS | 2026-12-13 | Independent review + Manager final gate (Vitest 48 passed, Playwright 13 passed, lint/typecheck/build exit 0, structure verifier exit 0) |
+| T-007B | Manager, after RV-014 PASS | 2026-12-14 | Independent review + Manager final gate (contracts 6 tests/typecheck/build exit 0, drift check exit 0, AI container 69 tests, web 48 tests, structure verifier exit 0) |
 
-No other task has been marked `VERIFIED`. T-002 passed its final re-review (RV-007, 2026-12-13) and is
-recorded `VERIFIED`; T-004 is the next `READY` task.
+No other task has been marked `VERIFIED`. T-004 and T-007 remain `BLOCKED` pending their final re-reviews; no coding task is `READY` until one of those reviews passes.
 
 ### 8.6 Review debt
 
@@ -468,6 +523,9 @@ recorded `VERIFIED`; T-004 is the next `READY` task.
 | RV4-SUG-001 | FastAPI transitively pulls `opentelemetry-api` (no SDK/exporter); document and never add an exporter | AI Coder | T-049 |
 | T-004 web half + AI config findings (RV8-BLK-001/SF-001/SF-002) | Contract enforced on one side; URL credential logging; unknown-variable mismatch | Web/AI Coder | **Resolved in T-004A** (RV-009 confirmed) |
 | Web secret/URL validation + runtime fail-fast (RV9-SF-001, RV9-SUG-001) | Weak production secret validation; server runs with invalid config | Web Coder | **Resolved by T-004B** (RV-010 PASS; Manager gate) |
+| Contract versioning + inliner approval (RV12-SF-001/002) | Missing `schemaVersion`; unapproved generation code | AI/Contracts Coder | **Resolved by T-007A** (RV-013 confirmed) |
+| Zod version-presence test + doc overclaim (RV13-SF-001) | Envelope rule untested on the TS side | Contracts Coder | T-007B, then T-007 re-review |
+| RV12-SUG-001–004 | Fixtures location (accepted), report wording, doc/field mismatch, image freshness | AI/Contracts Coder | **Resolved by T-007A** (RV-013 confirmed; SUG-001 accepted) |
 | E2E determinism (RV5-SF-001) | Required Playwright command was flaky and blocked T-002 verification | Web Coder | **Resolved by T-002B** (RV-006 PASS; Manager gate 5/5 ×5) |
 | Target hardware/engine benchmark | Unmeasured performance model | Owner/AI lead | T-017 |
 | Legal/privacy review | Retention/jurisdiction uncertainty | Owner/legal | T-008/T-011/T-050 |

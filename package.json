@@ -4,6 +4,9 @@
   "private": true,
   "description": "ApplySmart monorepo scaffold",
   "packageManager": "pnpm@11.3.0",
+  "devDependencies": {
+    "json-schema-to-zod": "2.8.1"
+  },
   "scripts": {
     "verify:structure": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify-structure.ps1"
   }

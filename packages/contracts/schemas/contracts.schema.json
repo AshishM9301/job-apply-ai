@@ -1,0 +1,231 @@
+{
+  "$defs": {
+    "ErrorBody": {
+      "additionalProperties": false,
+      "description": "Sanitized error payload; never contains stack traces or internals.",
+      "properties": {
+        "code": {
+          "enum": [
+            "E_INPUT_INVALID",
+            "E_INPUT_TOO_LARGE",
+            "E_UNSUPPORTED_DOCUMENT",
+            "E_SESSION_EXPIRED",
+            "E_NOT_FOUND",
+            "E_RATE_LIMITED",
+            "E_INFERENCE_UNAVAILABLE",
+            "E_SCHEMA_INVALID",
+            "E_UNSUPPORTED_CLAIM",
+            "E_CANCELLED",
+            "E_TIMEOUT",
+            "E_INTERNAL",
+            "E_VALIDATION",
+            "E_UNAUTHORIZED",
+            "E_FORBIDDEN",
+            "E_METHOD_NOT_ALLOWED",
+            "E_UNAVAILABLE",
+            "E_HTTP_ERROR"
+          ],
+          "title": "Code",
+          "type": "string"
+        },
+        "fields": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fields"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "requestId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Requestid"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "ErrorBody",
+      "type": "object"
+    },
+    "ErrorResponse": {
+      "additionalProperties": false,
+      "description": "Top-level error envelope.",
+      "properties": {
+        "error": {
+          "$ref": "#/$defs/ErrorBody"
+        },
+        "schemaVersion": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schemaversion",
+          "type": "string"
+        }
+      },
+      "required": [
+        "error"
+      ],
+      "title": "ErrorResponse",
+      "type": "object"
+    },
+    "JobCreated": {
+      "additionalProperties": false,
+      "description": "Minimal acknowledgement returned when a job is accepted.",
+      "properties": {
+        "createdAt": {
+          "format": "date-time",
+          "title": "Createdat",
+          "type": "string"
+        },
+        "jobId": {
+          "minLength": 1,
+          "title": "Jobid",
+          "type": "string"
+        },
+        "schemaVersion": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schemaversion",
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/JobState"
+        }
+      },
+      "required": [
+        "jobId",
+        "state",
+        "createdAt"
+      ],
+      "title": "JobCreated",
+      "type": "object"
+    },
+    "JobState": {
+      "description": "Job lifecycle states (``ARCHITECTURE.md`` \u00a77.3).",
+      "enum": [
+        "queued",
+        "running",
+        "succeeded",
+        "failed",
+        "cancelled",
+        "expired"
+      ],
+      "title": "JobState",
+      "type": "string"
+    },
+    "JobStatus": {
+      "additionalProperties": false,
+      "description": "Coarse progress for one job; never contains prompts or model state.",
+      "properties": {
+        "createdAt": {
+          "format": "date-time",
+          "title": "Createdat",
+          "type": "string"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorBody"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "expiresAt": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expiresat"
+        },
+        "jobId": {
+          "minLength": 1,
+          "title": "Jobid",
+          "type": "string"
+        },
+        "phase": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Phase"
+        },
+        "progress": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Progress",
+          "type": "integer"
+        },
+        "schemaVersion": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schemaversion",
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/JobState"
+        },
+        "tool": {
+          "minLength": 1,
+          "title": "Tool",
+          "type": "string"
+        },
+        "updatedAt": {
+          "format": "date-time",
+          "title": "Updatedat",
+          "type": "string"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "jobId",
+        "tool",
+        "state",
+        "progress",
+        "createdAt",
+        "updatedAt"
+      ],
+      "title": "JobStatus",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

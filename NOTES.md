@@ -27,14 +27,14 @@ board remains unchanged until the Manager records it.
 
 | Status | Count |
 |---|---:|
-| `READY` | 1 |
-| `TODO` | 50 |
-| `BLOCKED` | 10 |
+| `READY` | 0 |
+| `TODO` | 49 |
+| `BLOCKED` | 12 |
 | `IN_PROGRESS` | 0 |
 | `IMPLEMENTED` | 0 |
 | `IN_REVIEW` | 0 |
-| `VERIFIED` | 6 |
-| **Total** | **67** |
+| `VERIFIED` | 8 |
+| **Total** | **69** |
 
 ### Phase summary
 
@@ -452,14 +452,19 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-007 — Contract pipeline (Pydantic → JSON Schema → Zod/TypeScript)
 
-- **Status:** `TODO`
+- **Status:** `BLOCKED` (RV12-SF-001, RV12-SF-002; awaiting T-007A and re-review)
+- **Prompt:** `prompts/task-007.md`
+- **Implementation:** `reports/implementation/T-007.md`
+- **Review:** `reports/reviews/RV-012.md` (FAIL; all 11 ACs pass, two implementation-rule findings)
 - **Objective:** Establish the single-source-of-truth schema pipeline and the base job/error envelope.
 - **Requirements:** FR-JOB-009, NFR-DEV-003, D-006
 - **Dependencies:** T-002, T-003
 - **Scope:** Pydantic base models (`extra="forbid"`); generation script; JSON Schema; generated Zod/
   TypeScript; contract fixtures; versioning policy; CI drift check; both-sides validation helpers.
 - **Allowed paths:** `services/ai/src/schemas/**`, `packages/contracts/**`,
-  `scripts/generate-contracts.*`, `package.json`, `services/ai/tests/**`
+  `scripts/generate-contracts.*`, `package.json`, `pnpm-lock.yaml`, `services/ai/tests/**`
+- **Manager authorization (2026-12-13):** exact-pinned `zod` in `packages/contracts` and one pinned
+  JSON-Schema-to-Zod converter as a root devDependency; no other dependency.
 - **Out of scope:** Tool-specific resume/JD/evidence schemas (T-019/T-021/T-022), job endpoints.
 - **Acceptance criteria:** Generation is deterministic; generated files contain a header; unknown
   fields are rejected; fixtures parse on both sides; drift check fails after manual edit.
@@ -469,6 +474,44 @@ implement the evaluation infrastructure itself and are verified by their own met
 - **Performance:** N/A.
 - **Deliverables:** Generator, generated package, fixtures, tests,
   `reports/implementation/T-007.md`.
+
+#### T-007A — Contract versioning, inliner approval, and docs alignment
+
+- **Status:** `BLOCKED` (RV13-SF-001; awaiting T-007B and re-review)
+- **Prompt:** `prompts/fix-T-007-01.md`
+- **Implementation:** `reports/implementation/T-007A.md`
+- **Review:** `reports/reviews/RV-013.md` (FAIL; prior findings resolved, missing TS version test)
+- **Objective:** Add `schemaVersion` to the error envelope with a version-presence test, formally approve and test the `$ref` inliner, and align contract documentation.
+- **Requirements:** FR-JOB-009, D-006
+- **Dependencies:** T-007, RV-012
+- **Scope:** `ErrorResponse.schemaVersion`; regenerated contracts; version test; inliner unit tests and approval note; snake_case/alias docs or field alignment; contracts README rebuild note.
+- **Allowed paths:** `services/ai/src/schemas/**`, `services/ai/tests/**`, `packages/contracts/**`, `scripts/generate-contracts.mjs`, `scripts/generate-contracts.ps1`, `scripts/generate-contracts.test.mjs`, `reports/implementation/T-007A.md`
+- **Out of scope:** New converter, new dependency, tool-specific schemas, planning documents, editing T-007.md.
+- **Acceptance criteria:** `ErrorResponse` includes `schemaVersion` (default `1.0.0`); version-presence test covers every top-level object contract; inliner has nested/recursive/conflict tests; docs align; all suites, drift check, and structure verifier pass.
+- **Required tests:** AI container Pytest/Ruff/mypy; contracts Vitest/typecheck/build; inliner `node --test`; drift check clean/edit/regenerate; web regression; structure verifier.
+- **Privacy/security:** Synthetic fixtures only; no secrets.
+- **Performance:** N/A.
+- **Deliverables:** Corrected contracts, tests, `reports/implementation/T-007A.md`.
+
+#### T-007B — Zod version-presence test and documentation correction
+
+- **Status:** `VERIFIED`
+- **Prompt:** `prompts/fix-T-007-02.md`
+- **Implementation:** `reports/implementation/T-007B.md`
+- **Review:** `reports/reviews/RV-014.md` (PASS)
+- **Verification:** RV-014 PASS and Manager final gate on 2026-12-14: contracts test/typecheck/build
+  exit 0, drift `-Check` exit 0, AI container 69 passed, web 48 passed, `STRUCTURE OK`.
+- **Objective:** Add the missing TypeScript assertions that every top-level envelope's generated Zod object exposes `schemaVersion`, and correct the overstated documentation.
+- **Requirements:** FR-JOB-009, D-006
+- **Dependencies:** T-007A, RV-013
+- **Scope:** Contracts test additions, README wording, negative-proof run, report.
+- **Allowed paths:** `packages/contracts/tests/contracts.test.ts`, `packages/contracts/README.md`, `reports/implementation/T-007B.md`
+- **Out of scope:** Pydantic models, generated artifacts (unless regeneration is required), AI code, other docs, planning documents.
+- **Acceptance criteria:** TS tests assert `schemaVersion` on `ErrorResponseSchema`, `JobCreatedSchema`, `JobStatusSchema`; removing the property from a temporary local copy makes them fail; README no longer overstates; all suites pass.
+- **Required tests:** Contracts Vitest/typecheck/build; drift check; AI container regression; web regression; structure verifier.
+- **Privacy/security:** Synthetic fixtures only; no secrets.
+- **Performance:** N/A.
+- **Deliverables:** Updated contracts tests/README, `reports/implementation/T-007B.md`.
 
 #### T-008 — Anonymous session service and ownership guard
 
@@ -881,7 +924,13 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-020 — Client-side PDF text extraction and normalization
 
-- **Status:** `READY`
+- **Status:** `VERIFIED`
+- **Prompt:** `prompts/task-020.md`
+- **Implementation:** `reports/implementation/T-020.md`
+- **Review:** `reports/reviews/RV-011.md` (PASS)
+- **Verification:** RV-011 PASS and Manager final gate on 2026-12-13: Vitest 48 passed, lint/
+  typecheck/build exit 0, Playwright 13 passed (12.4 s), `pnpm run verify:structure` → `STRUCTURE OK`
+  (exit 0). RV11-SUG-001/002 are non-blocking follow-ups. Node 22 toolchain remains NOT VERIFIED.
 - **Objective:** Extract text from text-based PDFs in the browser, normalize it, and send only text
   plus locators.
 - **Requirements:** FR-INGEST-001–003, NFR-COMP-002, D-007

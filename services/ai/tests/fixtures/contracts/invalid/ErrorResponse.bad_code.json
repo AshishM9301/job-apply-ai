@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "E_NOT_A_REAL_CODE",
+    "message": "The requested resource was not found."
+  }
+}

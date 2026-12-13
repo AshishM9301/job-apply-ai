@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "E_NOT_FOUND",
+    "message": "The requested resource was not found.",
+    "unexpectedField": "not allowed"
+  }
+}

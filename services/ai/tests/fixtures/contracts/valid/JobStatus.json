@@ -1,0 +1,12 @@
+{
+  "schemaVersion": "1.0.0",
+  "jobId": "job_01JABCDEF0123456789",
+  "tool": "resume_analyzer",
+  "state": "running",
+  "progress": 40,
+  "phase": "extracting",
+  "createdAt": "2026-12-13T10:00:00Z",
+  "updatedAt": "2026-12-13T10:00:12Z",
+  "expiresAt": "2026-12-13T10:30:12Z",
+  "warnings": []
+}
