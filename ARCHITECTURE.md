@@ -574,16 +574,18 @@ Rules:
   - requirement-to-evidence pairing by section and skill.
 - The LLM receives only the selected evidence plus the task instructions, not the whole corpus.
 
-### 10.2 Embeddings (deferred)
+### 10.2 Embeddings (ablation candidate, not excluded)
 
-If an ablation shows a measurable benefit:
+The owner (D-008, 2026-12-13) requires an ablation rather than a permanent exclusion:
 
-- Use a self-hosted embedding model (candidate: `nomic-embed-text`).
-- Store vectors in process memory only, scoped to the job.
-- Never persist embeddings.
-- Never share an index across sessions.
-- Cap corpus size and compute time.
-- Compare against the lexical baseline on the same dataset before adoption.
+- Baseline: structured evidence selection + BM25.
+- Candidate strategies: exact structured, BM25, semantic embeddings, hybrid, and hybrid with
+  reranking (only if justified).
+- If adopted: self-hosted embedding model (candidates BGE-small, nomic-embed-text), vectors stored in
+  process memory only, scoped to the job.
+- Never persist embeddings, never share an index across sessions, cap corpus size and compute time.
+- Compare against the lexical baseline on the same dataset and adopt only if measured improvements
+  justify latency, memory, and cost.
 
 No FAISS, pgvector, or external vector database in the MVP.
 
@@ -620,8 +622,8 @@ Adapters:
   development.
 - **Ollama:** native chat API with JSON-schema format; suitable for one developer and low
   concurrency.
-- **vLLM/OpenAI-compatible:** guided/structured decoding, continuous batching, higher throughput;
-  more operational complexity and memory.
+- **vLLM/OpenAI-compatible:** deferred by the owner (D-009, 2026-12-13) until benchmark results or
+  production throughput requirements justify the operational complexity.
 
 ### Guardrails
 
@@ -637,10 +639,14 @@ Adapters:
 
 ### Model candidates
 
-- Primary candidate: Qwen3 8B instruction-tuned, non-thinking mode, quantized to fit the target GPU.
-- Alternatives: other 7B–12B open-weight instruction models that support structured output and
-  permissive licensing.
-- Final choice is benchmark-driven, not assumed.
+Owner-approved benchmark candidates (D-009, 2026-12-13), not selections:
+
+- Chat: Qwen3 8B, Qwen2.5 7B, Qwen2.5 3B.
+- Embeddings: BGE-small, nomic-embed-text.
+- Independent judge: Gemma 3 12B, subject to hardware and calibration (OQ-023).
+
+Start with one primary runtime model. Multiple runtime models require measurable justification.
+Final choice is benchmark-driven, not assumed.
 
 ---
 

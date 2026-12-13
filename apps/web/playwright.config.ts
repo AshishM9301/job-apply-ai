@@ -4,7 +4,11 @@ const BASE_URL = "http://127.0.0.1:3100";
 
 export default defineConfig({
   testDir: "./e2e",
-  fullyParallel: true,
+  // All tests share one Next.js dev server and two of them assert on the same
+  // tRPC-driven status line. Running them concurrently on a cold server made
+  // the 5 s expect timeout flaky (RV5-SF-001), so run serially.
+  workers: 1,
+  fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: 0,
   reporter: "list",

@@ -320,12 +320,15 @@ proposal until a reproducible baseline exists and the owner approves the gate.
 | Task | Status | Reviewer | Verdict | Date | Report |
 |---|---|---|---|---|---|
 | T-001 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-13 | `reports/reviews/RV-001.md` |
-| T-002 | BLOCKED | Independent QA | FAIL (re-review RV-005: AC-6) | 2026-12-13 | `reports/reviews/RV-005.md` (prior: `RV-002.md`) |
+| T-002 | VERIFIED | Independent QA | PASS (final re-review RV-007; Manager accepted) | 2026-12-13 | `reports/reviews/RV-007.md` (prior: `RV-002.md`, `RV-005.md`) |
 | T-002A | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-13 | `reports/reviews/RV-003.md` |
+| T-002B | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-13 | `reports/reviews/RV-006.md` |
 | T-003 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-13 | `reports/reviews/RV-004.md` |
-| T-004–T-012 | TODO/BLOCKED | — | — | — | — |
+| T-004 | READY | Independent QA | FAIL (web half blocked; RV8-SF-001/002) | 2026-12-13 | `reports/reviews/RV-008.md` |
+| T-005–T-012 | TODO/BLOCKED | — | — | — | — |
 | T-013–T-019, T-013A–T-013F | TODO/BLOCKED | — | — | — | — |
-| T-020–T-057 | TODO/BLOCKED | — | — | — | — |
+| T-020 | READY | — | — | — | — |
+| T-021–T-057 | TODO/BLOCKED | — | — | — | — |
 
 **T-001 review note (RV-001, 2026-12-13):** PASS with 5 non-blocking suggestions
 (0 blockers, 0 should-fix). The Manager independently confirmed the acceptance criteria and re-ran the
@@ -371,19 +374,48 @@ build, Docker `/health`/uid 1000/loopback all pass. **AC-6 fails**: the required
 tests) because the status-line assertions use the default 5 s timeout against a cold dev server with
 5 parallel workers; `playwright test --workers=1` passes 5/5. Finding **RV5-SF-001** (SHOULD FIX):
 raise the expect timeout and/or reduce workers, then re-review. The pinned Node 22 toolchain remains
-NOT VERIFIED (no Node 22 install on the host). Full findings: `reports/reviews/RV-005.md`.
+NOT VERIFIED (no Node 22 install on the host). Manager action: T-002B created
+(`prompts/fix-T-002-02.md`); T-002 stays `BLOCKED` until T-002B is implemented and independently
+re-reviewed. Full findings: `reports/reviews/RV-005.md`.
+
+**T-002B review note (RV-006, 2026-12-13):** PASS (0 blockers, 0 should-fix, 0 suggestions). The
+Playwright config now runs serially (`workers: 1`, `fullyParallel: false`) with a rationale comment;
+no test or assertion changed and `retries` stays 0. Independently removed `.next` and ran the default
+`test:e2e` command five times: 5/5 passed on every run (7.4–10.9 s wall each). Vitest (6 tests), lint,
+typecheck, and `pnpm run verify:structure` all pass. Node 22 remains NOT VERIFIED. T-002 still needs a
+final re-review. Full findings: `reports/reviews/RV-006.md`.
+
+**T-002 final re-review note (RV-007, 2026-12-13):** PASS. Both prior blockers are resolved and
+re-verified (AC-12 by the revised verifier, AC-6 by serial Playwright execution). Independently
+re-ran the default E2E command (5/5 passed, 6.5 s; six consecutive passes since T-002B), Vitest
+(6 tests), lint, typecheck, `next build`, and `pnpm run verify:structure` (exit 0) on the unchanged
+`apps/web` content. All 14 acceptance criteria now pass. Node 22 toolchain execution remains NOT
+VERIFIED (accepted review debt). The Manager may record T-002's final status. Full findings:
+`reports/reviews/RV-007.md`.
+
+**T-004 review note (RV-008, 2026-12-13):** FAIL (coder status `PARTIAL` is accepted as honest).
+The web configuration half is not implemented: `zod` is not resolvable from app code (verified; it
+exists only transitively under `eslint-config-next`) and adding it is outside the allowed paths, so a
+Manager decision is required. The AI half was verified in the container: 53 Pytest tests passed,
+Ruff/mypy clean, `.env.example` covers all 14 contract variables with placeholder values only,
+`next build` passes with no secrets set, and the structure verifier exits 0. Two should-fix issues:
+the inference base URL can be logged with embedded credentials (RV8-SF-001), and unknown
+`APPLYSMART_AI_*` variables are documented as rejected but are silently ignored (RV8-SF-002). One
+report nit (RV8-SUG-001: 32 contract tests, not 28). T-004 is not verified. Full findings:
+`reports/reviews/RV-008.md`.
 
 ### 8.5 Verified tasks
 
 | Task | Verified by | Date | Basis |
 |---|---|---|---|
 | T-001 | Manager, after RV-001 PASS | 2026-12-13 | Independent review + Manager final gate |
+| T-002 | Manager, after RV-007 PASS | 2026-12-13 | Independent review + Manager final gate (lint, typecheck, 6 Vitest tests, build, five consecutive E2E runs 5/5, structure verifier exit 0) |
 | T-002A | Manager, after RV-003 PASS | 2026-12-13 | Independent review + Manager final gate (harness 9/9, verifier exit 0 twice, `pnpm run verify:structure` exit 0) |
 | T-003 | Manager, after RV-004 PASS | 2026-12-13 | Independent review + Manager final gate (21 Pytest tests in container, runtime health/readiness, uid 10001, loopback-only, fail-fast sentinel absent, structure verifier exit 0) |
+| T-002B | Manager, after RV-006 PASS | 2026-12-13 | Independent review + Manager final gate (five consecutive `test:e2e` runs 5/5, `pnpm run verify:structure` exit 0) |
 
-No other task has been marked `VERIFIED`. T-002 remains `BLOCKED`: the re-review against the revised
-verifier (RV-005) confirmed AC-12 is resolved but found a non-deterministic Playwright suite
-(RV5-SF-001).
+No other task has been marked `VERIFIED`. T-002 passed its final re-review (RV-007, 2026-12-13) and is
+recorded `VERIFIED`; T-004 is the next `READY` task.
 
 ### 8.6 Review debt
 
@@ -393,12 +425,13 @@ verifier (RV-005) confirmed AC-12 is resolved but found a non-deterministic Play
 | Git initialization/hosting | Local commits exist, but no remote is configured | Owner | Before publishing/collaboration |
 | PowerShell 7 compatibility run | Verifier tested only on PS 5.1 | Platform Coder | When `pwsh` is available |
 | Verifier coverage gaps SUG-001–SUG-004 | Narrow false-negative risk in structure checks | Platform Coder | Optional hardening task |
-| T-001 verifier rejects post-install trees (RV2-BLK-001) | Blocks T-002 AC-12 and every later install/build task | Platform Coder | **Resolved by T-002A**; T-002 re-review pending |
+| T-001 verifier rejects post-install trees (RV2-BLK-001) | Blocks T-002 AC-12 and every later install/build task | Platform Coder | **Resolved by T-002A** (RV-005 confirmed AC-12 passes) |
 | Web toolchain not run on pinned Node 22 | Host Node 24 may mask a Node-22-only incompatibility | Web Coder | T-002 re-review |
+| Node 22 verification path | Determined feasible without host install: run the pnpm checks in a pinned `node:22` container with a clean dependency volume. NOT YET EXECUTED; compatibility stays unverified until it runs. | Web Coder | Before closing the debt |
 | RV2-SUG-001–005 | Stale README, generated `AGENTS.md`, workspace entry, unused Slot, floating Dockerfile syntax | Web Coder | Optional cleanup |
 | RV3-SUG-001–002 | Missing combined pruning+secret harness case; report wording | Platform Coder | Optional cleanup |
 | RV4-SUG-001 | FastAPI transitively pulls `opentelemetry-api` (no SDK/exporter); document and never add an exporter | AI Coder | T-004/T-049 |
-| T-002 re-review | T-002 cannot be verified and blocks T-004 and the web critical path | Tester | Before T-004 |
+| E2E determinism (RV5-SF-001) | Required Playwright command was flaky and blocked T-002 verification | Web Coder | **Resolved by T-002B** (RV-006 PASS; Manager gate 5/5 ×5) |
 | Target hardware/engine benchmark | Unmeasured performance model | Owner/AI lead | T-017 |
 | Legal/privacy review | Retention/jurisdiction uncertainty | Owner/legal | T-008/T-011/T-050 |
 | External repository license audit | Copyright/reuse risk | Owner/legal | Any reuse |
@@ -407,6 +440,27 @@ verifier (RV-005) confirmed AC-12 is resolved but found a non-deterministic Play
 | Evaluation hardware and run frequency | Real-model gate cannot execute | Owner | T-017/T-048 |
 | Approved thresholds and tolerances | Gate cannot be enforced honestly | Owner | T-013F and AI gates |
 | Human annotation capacity | Gold labels and judge calibration incomplete | Owner | T-013/T-013E |
+
+### 8.7 Owner decision packet (2026-12-13)
+
+The owner reviewed the proposed decisions and recorded the outcome in `DECISIONS.md`:
+
+| Decision | Outcome |
+|---|---|
+| D-003, D-004, D-005, D-007 | Approved |
+| D-008 | Approved as modified: structured + BM25 baseline; semantic embeddings evaluated by an A–E retrieval ablation; no permanent vector DB; job-scoped in-memory vectors |
+| D-009 | Approved as modified: provider abstraction; mock + Ollama first; vLLM deferred; candidate models/embeddings/judge named; one primary runtime model |
+| D-010 | Architecture approved; KDF parameters and library validated at implementation |
+| D-017 | Development defaults approved; production legal review pending |
+| D-023 | Design approved: private GitHub repo; owner configures remote and commits |
+| D-027 | Deferred until after local benchmarking |
+| D-029 | Apache-2.0 recommended; pending owner confirmation |
+| D-036 | Registry design approved; numeric thresholds still need approval (OQ-028) |
+
+Effects: T-020 became `READY` (D-007, T-002 verified). T-024, T-026, T-032, T-038, and T-040 moved from
+`BLOCKED` to `TODO` (decision resolved; other dependencies remain). T-017, T-013E, and T-013F remain
+blocked by hardware, judge, annotation, and threshold decisions. This is a planning review, not an
+independent implementation review; no task was verified by it.
 
 ---
 

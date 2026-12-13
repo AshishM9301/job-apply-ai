@@ -1,6 +1,6 @@
 # DECISIONS.md — Architecture Decision Records
 
-**Status:** DRAFT — decisions are not final until the owner approves the proposed ones
+**Status:** Owner decisions recorded 2026-12-13 (D-029 still pending confirmation; D-027 deferred)
 **Version:** 0.1.0
 **Date:** 2026-12-13
 **Owner:** Manager
@@ -30,40 +30,40 @@ changed in writing.
 |---|---|---|---|
 | D-001 | Monorepo with a T3 subset; no Postgres, NextAuth, or Prisma | Accepted | — |
 | D-002 | Server-side anonymous sessions with a signed HttpOnly cookie | Accepted | — |
-| D-003 | Unified asynchronous job model for all AI tools | Proposed | T-024 |
-| D-004 | Redis Streams + single worker; no Celery/RQ | Proposed | T-024 |
-| D-005 | In-memory-only LangGraph checkpoints | Proposed | T-026 |
+| D-003 | Unified asynchronous job model for all AI tools | Accepted (owner 2026-12-13) | — |
+| D-004 | Redis Streams + single worker; no Celery/RQ | Accepted (owner 2026-12-13) | — |
+| D-005 | In-memory-only LangGraph checkpoints | Accepted (owner 2026-12-13) | — |
 | D-006 | Pydantic canonical schemas with generated Zod/TypeScript | Accepted | — |
-| D-007 | Client-side PDF extraction and generation | Proposed | T-020, T-038 |
-| D-008 | No embeddings/vector database in the MVP | Proposed | T-032 |
-| D-009 | Provider abstraction; Ollama dev; vLLM candidate; benchmark gate | Proposed | T-017 |
-| D-010 | Vault key-wrapping + per-record HKDF + AES-256-GCM | Proposed | T-040 |
+| D-007 | Client-side PDF extraction and generation | Accepted (owner 2026-12-13) | — |
+| D-008 | Retrieval: structured + BM25 baseline; semantic embeddings evaluated by ablation; no permanent vector DB | Accepted as modified (owner 2026-12-13) | T-032 (ablation scope) |
+| D-009 | Provider abstraction; mock + Ollama now; vLLM deferred; benchmark-gated models | Accepted as modified (owner 2026-12-13) | T-017 (hardware) |
+| D-010 | Vault key-wrapping + per-record HKDF + AES-256-GCM | Accepted (architecture; owner 2026-12-13) | T-040 (parameter validation) |
 | D-011 | No persistent server-side career data | Accepted | — |
 | D-012 | HMAC-authenticated internal AI API on a private network | Accepted | — |
 | D-013 | Polling for job progress; no SSE/WebSocket in MVP | Accepted | — |
 | D-014 | tRPC is internal; no public third-party API in MVP | Accepted | — |
 | D-015 | Evaluation-first development with synthetic data and a mock provider | Accepted | — |
 | D-016 | Docker Compose single-host deployment | Accepted | — |
-| D-017 | Retention defaults: input at terminal, result 30 min, session 12h/24h | Proposed | T-008, T-011 |
+| D-017 | Retention defaults: input at terminal, result 30 min, session 12h/24h | Accepted (development defaults; owner 2026-12-13) | T-008, T-011 (legal review) |
 | D-018 | No external telemetry, APM, tracing, or analytics | Accepted | — |
 | D-019 | English-only, text-PDF-only MVP; no OCR | Accepted (assumption) | — |
 | D-020 | OAuth/Gmail deferred; no server refresh-token persistence | Accepted (defer) | Phase 2 |
 | D-021 | No external repository reuse before license/security audit | Accepted | — |
 | D-022 | Model choice and performance claims require reproducible benchmarks | Accepted | — |
-| D-023 | Git initialization and hosting | Proposed | T-001 precondition |
+| D-023 | Git initialization and hosting | Accepted design (owner 2026-12-13) | Owner action |
 | D-024 | Untrusted-data prompt model with allowlisted, typed tools | Accepted | — |
 | D-025 | No accounts and no passphrase recovery | Accepted | — |
 | D-026 | Single worker concurrency (1) for MVP | Accepted | — |
-| D-027 | Production hosting jurisdiction and provider | Proposed | T-050 |
+| D-027 | Production hosting jurisdiction and provider | Deferred (owner 2026-12-13) | T-050, release |
 | D-028 | WCAG 2.2 AA as the accessibility target | Accepted | — |
-| D-029 | Project license | Proposed | Public release |
+| D-029 | Project license | Proposed (Apache-2.0 recommended by owner) | Public release |
 | D-030 | Evaluation-Driven Development is a mandatory architecture gate | Accepted | All AI tasks |
 | D-031 | Versioned dataset splits with held-out isolation | Accepted | — |
 | D-032 | Custom deterministic evaluators + Pytest + JSONL; defer DeepEval/Ragas | Accepted | — |
 | D-033 | LLM-as-a-Judge limited to semantic qualities, calibrated and never sole evaluator | Accepted | — |
 | D-034 | A–E architecture ablation required before adopting complexity | Accepted | — |
 | D-035 | Real-model evaluation gate; mock cannot substitute | Accepted | AI task verification |
-| D-036 | Threshold and baseline registry with change control | Proposed | T-013F, AI gates |
+| D-036 | Threshold and baseline registry with change control | Accepted design (owner 2026-12-13) | T-013F (values), AI gates |
 | D-037 | Evaluation artifacts are repository-controlled and synthetic by default | Accepted | — |
 | D-038 | AI end-to-end evaluation is distinct from browser end-to-end testing | Accepted | — |
 | D-039 | Evaluation infrastructure is a Phase 1 foundational milestone | Accepted | T-013–T-019 |
@@ -724,11 +724,11 @@ evaluation after release (too late).
 
 ---
 
-## 4. Proposed decisions requiring owner approval
+## 4. Owner decision record (2026-12-13)
 
 ### D-003 — Unified asynchronous job model for all AI tools
 
-**Status:** Proposed — blocks T-024
+**Status:** Accepted (owner, 2026-12-13)
 
 **Context:** Some tools (JD analysis) could finish in a few seconds synchronously. Others (resume
 creation) take much longer. Maintaining both synchronous and asynchronous paths doubles error,
@@ -751,6 +751,8 @@ tool. Per-tool latency targets include queue wait.
 
 **Approval needed:** Accept the UX and infrastructure cost of a universal job model.
 
+**Owner decision (2026-12-13):** Approved.
+
 **Revisit if:** short tools demonstrably need synchronous interaction; do not add a second path
 without a redesign.
 
@@ -758,7 +760,7 @@ without a redesign.
 
 ### D-004 — Redis Streams + single worker; no Celery/RQ
 
-**Status:** Proposed — blocks T-024
+**Status:** Accepted (owner, 2026-12-13)
 
 **Context:** A queue is needed for long jobs, cancellation, and cleanup. Celery/RQ add a broker
 abstraction, result backend, and operational conventions that may be unnecessary at this scale.
@@ -777,11 +779,14 @@ No exactly-once delivery; job handlers must be idempotent or side-effect-free.
 
 **Approval needed:** Confirm the operational model and single-worker assumption.
 
+**Owner decision (2026-12-13):** Approved. Requires idempotency, bounded retries, pending-job
+recovery, cancellation, queue limits, and complete temporary-data cleanup.
+
 ---
 
 ### D-005 — In-memory-only LangGraph checkpoints
 
-**Status:** Proposed — blocks T-026
+**Status:** Accepted (owner, 2026-12-13)
 
 **Context:** LangGraph can persist checkpoints to Redis/Postgres. Checkpoints contain resume/JD
 plaintext. Durable checkpoints improve crash recovery but create a persistent-data surface and
@@ -800,11 +805,14 @@ matches NFR-PRIV-001.
 
 **Approval needed:** Accept the reliability trade-off.
 
+**Owner decision (2026-12-13):** Approved. Worker crashes may require restarting the workflow. Do not
+introduce persistent career-data checkpoints.
+
 ---
 
 ### D-007 — Client-side PDF extraction and generation
 
-**Status:** Proposed — blocks T-020, T-038
+**Status:** Accepted (owner, 2026-12-13)
 
 **Context:** PDF.js can extract text in the browser. Server-side parsing/render creates upload,
 parser, and SSRF/rendering risk. The referenced PDF service is Puppeteer-based, unlicensed, and
@@ -827,11 +835,15 @@ The server cannot help with malformed PDFs.
 
 **Approval needed:** Confirm browser-side processing and the rejection of scanned PDFs.
 
+**Owner decision (2026-12-13):** Approved. Support English text-based PDFs initially; defer OCR and
+scanned-PDF support. Evaluate extraction quality, reading order, multi-column resumes, generated PDF
+text extraction, and browser compatibility.
+
 ---
 
 ### D-008 — No embeddings/vector database in the MVP
 
-**Status:** Proposed — blocks T-032
+**Status:** Accepted as modified (owner, 2026-12-13) — see the owner amendment below
 
 **Context:** A single resume/JD produces a small evidence set. Embeddings add a model, vector
 storage, latency, and privacy surface. FAISS/pgvector is infrastructure without a proven need.
@@ -850,11 +862,23 @@ fallback handle some cases. Revisit with evidence.
 
 **Approval needed:** Accept the quality/complexity trade-off.
 
+**Owner amendment (2026-12-13):** Approved with modifications.
+
+- Do not introduce a permanent vector database.
+- Implement structured evidence selection and BM25 as the initial retrieval baseline.
+- Do not exclude semantic embeddings from the MVP.
+- Plan an ablation: A exact structured retrieval, B BM25, C semantic embedding, D hybrid
+  lexical + semantic, E hybrid retrieval with reranking (only if justified).
+- Evaluate retrieval recall and precision, end-to-end accuracy, latency, token consumption, memory
+  usage, and inference cost.
+- Adopt semantic retrieval only if measured improvements justify its complexity.
+- Use job-scoped in-memory vector storage when required.
+
 ---
 
 ### D-009 — Provider abstraction; Ollama dev; vLLM candidate; benchmark gate
 
-**Status:** Proposed — blocks T-017
+**Status:** Accepted as modified (owner, 2026-12-13) — see the owner amendment below
 
 **Context:** Ollama is easy for development. vLLM offers continuous batching and structured-output
 features but is heavier. The target GPU and concurrency are unknown.
@@ -877,11 +901,23 @@ by engine.
 
 **Approval needed:** Confirm the benchmark gate and the hardware budget (OQ-001/OQ-002).
 
+**Owner amendment (2026-12-13):** Approved with modifications.
+
+- The provider abstraction is approved.
+- Initially implement only the deterministic mock provider and the Ollama provider.
+- Defer the vLLM implementation until benchmark results or production throughput requirements
+  justify it.
+- Benchmark candidates, not final selections: Qwen3 8B, Qwen2.5 7B, Qwen2.5 3B; embedding candidates
+  BGE-small and nomic-embed-text; independent judge candidate Gemma 3 12B, subject to hardware
+  availability and calibration.
+- Start with one primary runtime model. Do not introduce multiple runtime models without measurable
+  justification.
+
 ---
 
 ### D-010 — Vault key-wrapping + per-record HKDF + AES-256-GCM
 
-**Status:** Proposed — blocks T-040
+**Status:** Accepted (architecture; owner, 2026-12-13) — parameters/library validated at implementation
 
 **Context:** The vault must encrypt records without a server and support passphrase changes. Simple
 "derive one key from passphrase and encrypt every record" makes passphrase changes expensive and
@@ -907,11 +943,16 @@ library, never custom crypto.
 
 **Approval needed:** Approve parameters, library, and no-recovery policy (OQ-005/OQ-019).
 
+**Owner decision (2026-12-13):** Architectural design approved. Requires audited cryptographic
+libraries, secure nonce handling, authenticated metadata, versioned encryption formats, and
+independent security review. Exact KDF parameters and library selection require implementation-time
+validation. No passphrase recovery in the MVP.
+
 ---
 
 ### D-017 — Retention defaults
 
-**Status:** Proposed — blocks T-008, T-011
+**Status:** Accepted (development defaults; owner, 2026-12-13) — production legal review pending
 
 **Context:** The README sets a 30-minute maximum retention target after workflow completion. Session
 TTL is not specified. Legal review is pending.
@@ -934,11 +975,17 @@ TTL is not specified. Legal review is pending.
 
 **Approval needed:** Legal/privacy review and owner sign-off (OQ-006).
 
+**Owner decision (2026-12-13):** Development defaults approved: raw input deleted at terminal state;
+results retained at most 30 minutes; session idle TTL 12 hours; session absolute TTL 24 hours; rate
+counters at most 1 hour; content-free logs 7 days; aggregated metrics 30 days. Cleanup must cover
+queued, running, failed, cancelled, expired, and completed jobs. Production privacy and legal review
+remains pending.
+
 ---
 
 ### D-023 — Git initialization and hosting
 
-**Status:** Proposed — precondition for T-001
+**Status:** Accepted design (owner, 2026-12-13) — owner configures the remote and commits
 
 **Context:** A local Git repository now exists (initialized on 2026-12-13) but has no commits and no
 remote. Implementation without versioned review is unsafe; the planning rules prohibit the Manager
@@ -956,11 +1003,15 @@ planning package is committed. The owner must decide before implementation.
 
 **Approval needed:** Owner action.
 
+**Owner decision (2026-12-13):** Use a private GitHub repository. The owner configures the remote and
+creates commits. Do not initialize, commit, push, or modify Git configuration without explicit
+authorization.
+
 ---
 
 ### D-027 — Production hosting jurisdiction and provider
 
-**Status:** Proposed — blocks T-050
+**Status:** Deferred (owner, 2026-12-13)
 
 **Context:** Hosted inference means the operator processes plaintext. Jurisdiction, residency, and
 provider access affect the privacy notice and legal posture.
@@ -974,11 +1025,15 @@ rental. The choice must be recorded before production.
 
 **Approval needed:** Owner/legal.
 
+**Owner decision (2026-12-13):** Deferred. Production hosting provider, jurisdiction, and GPU budget
+will be decided after local benchmarking. Do not block unrelated development tasks. Production
+release remains blocked until these decisions are resolved.
+
 ---
 
 ### D-029 — Project license
 
-**Status:** Proposed — blocks public release
+**Status:** Proposed (owner recommends Apache-2.0, 2026-12-13) — subject to confirmation
 
 **Context:** The README says "to be decided." External inspiration/reuse and model licenses also
 matter.
@@ -992,11 +1047,15 @@ are compatible. Verify model licenses (Qwen3, embedding model) before distributi
 
 **Approval needed:** Owner/legal.
 
+**Owner proposal (2026-12-13):** Apache-2.0 is recommended as the project license, subject to owner
+confirmation and dependency/model license review. Do not assume external repository code can be
+reused.
+
 ---
 
 ### D-036 — Threshold and baseline registry with change control
 
-**Status:** Proposed — blocks T-013F and any AI task gate that cites an unapproved threshold
+**Status:** Accepted design (owner, 2026-12-13) — numeric thresholds still need approval (OQ-028)
 
 **Context:** `EVALS.md` proposes initial thresholds and regression tolerances. Without an approved
 registry, a task could pass by choosing a convenient number, and a failing implementation could
@@ -1019,6 +1078,12 @@ ad-hoc thresholds (inconsistent), no change control (gaming).
 
 **Approval needed:** Approve the initial thresholds and regression tolerances (OQ-028), and the
 change-control process.
+
+**Owner decision (2026-12-13):** Registry design approved. It separates (1) strict security and
+privacy gates, (2) AI quality targets calibrated against measured baselines, and (3) hardware-dependent
+performance and cost budgets. Initial accuracy percentages remain engineering targets until
+validated. Threshold changes require documented justification and owner approval. Never weaken
+thresholds or modify expected outputs to pass a failing implementation.
 
 **Revisit if:** the metric set or baseline methodology changes.
 
@@ -1050,22 +1115,18 @@ change-control process.
 
 ---
 
-## 6. Decisions requiring owner approval before implementation proceeds
+## 6. Outstanding owner decisions
 
-The following must be resolved before their dependent tasks can leave `BLOCKED`:
+The owner decided the 2026-12-13 packet. Remaining items:
 
-1. **D-003/D-004** — universal async jobs and Redis Streams worker. (T-024)
-2. **D-005** — in-memory-only checkpoints. (T-026)
-3. **D-007** — client-side PDF extraction/generation and no server PDF service. (T-020, T-038)
-4. **D-008** — no embeddings/vector DB in MVP. (T-032)
-5. **D-009** — inference engine/hardware benchmark gate. (T-017)
-6. **D-010** — vault cryptography parameters and no recovery. (T-040)
-7. **D-017** — session/retention TTLs and legal review. (T-008, T-011)
-8. **D-023** — Git initialization/hosting. (T-001 precondition)
-9. **D-027** — production jurisdiction/provider. (T-050)
-10. **D-029** — project license. (release)
-11. **D-036** — evaluation thresholds, regression tolerances, and baseline registry. (T-013F, all AI gates)
-12. **D-020** — Phase 2 OAuth design. (T-053+)
+1. **D-029** — project license: Apache-2.0 recommended; needs owner confirmation and dependency/model
+   license review. (release)
+2. **D-027** — production jurisdiction/provider and GPU budget: deferred until after local
+   benchmarking. (T-050, release)
+3. **D-020** — Phase 2 OAuth design. (T-053+)
+4. **Numeric thresholds and regression tolerances** under D-036 (OQ-028). (T-013F, all AI gates)
+5. **Judge model, evaluation hardware, annotation capacity** (OQ-023/OQ-024/OQ-025). (T-013E, T-017)
+6. **Target hardware/model artifacts** (OQ-001/OQ-003/OQ-020). (T-017, T-050)
 
 The owner may approve, modify, or reject each in writing. Until then, the plan is a draft, not an
 authorization to build.

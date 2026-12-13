@@ -312,7 +312,8 @@ Rules:
 2. Calibrate against a human-reviewed set of at least 50 examples per rubric.
 3. Report judge–human agreement (accuracy and Cohen's kappa; target ≥0.80 kappa, proposed).
 4. Use a judge model different from the generator. If the same model family must be used, record the
-   correlation risk and require human spot checks.
+   correlation risk and require human spot checks. The owner-approved judge candidate is Gemma 3 12B,
+   subject to hardware and calibration (OQ-023).
 5. Never use the judge as the sole evaluator for factual accuracy, evidence support, or security.
 6. Randomly human-review at least 10% of judge decisions in a gate run.
 7. Protect the judge from prompt injection: candidate text is delimited data; the judge has no tools;
@@ -445,9 +446,17 @@ not fail a change for noise; pre-register the minimum detectable effect.
 
 ### 7.7 Threshold change policy
 
+Per D-036 (owner-approved 2026-12-13), the registry separates three classes:
+
+1. **Strict security and privacy gates** — zero tolerance; never traded for quality.
+2. **AI quality targets** — calibrated against measured baselines.
+3. **Hardware-dependent performance and cost budgets** — tied to recorded hardware.
+
+Initial accuracy percentages in this document are engineering targets until validated. Changes:
+
 1. Propose the change with the current baseline, sample size, uncertainty, and reason.
 2. Record it in `DECISIONS.md` and `REVIEW.md`.
-3. Manager approves or rejects in writing.
+3. Manager approves or rejects in writing; the owner approves threshold changes.
 4. Re-run the full gate on a held-out dataset.
 5. Never change expected outputs or thresholds in the same change that is being evaluated.
 6. A threshold may be lowered only for a documented, accepted product trade-off—not to make a
@@ -517,6 +526,29 @@ assumed to be better.
 - `reports/benchmarks/ABLATION-<date>.md`
 - JSON results with per-example scores and aggregate metrics.
 - A decision record in `DECISIONS.md` if the architecture changes.
+
+### 9.5 Retrieval ablation (D-008, owner-approved 2026-12-13)
+
+No permanent vector database is introduced. The initial baseline is structured evidence selection plus
+BM25. Semantic embeddings are evaluated, not excluded.
+
+| ID | Strategy |
+|---|---|
+| R-A | Exact structured retrieval |
+| R-B | BM25 lexical retrieval |
+| R-C | Semantic embedding retrieval |
+| R-D | Hybrid lexical + semantic retrieval |
+| R-E | Hybrid retrieval with reranking (only if justified) |
+
+Controlled comparison:
+
+- Same evidence corpus, queries, gold relevance judgments, model, hardware, and harness.
+- Job-scoped in-memory vector storage only; never persisted or shared across jobs.
+- Report Retrieval Recall@K, precision@K, MRR, end-to-end accuracy, latency, token consumption,
+  memory usage, and inference cost.
+- At least 3 repetitions for stochastic metrics; report `n` and confidence intervals.
+- Adopt semantic retrieval (or reranking) only if the measured improvement justifies its complexity,
+  latency, memory, and cost. Otherwise keep the simpler baseline.
 
 ---
 
@@ -610,6 +642,14 @@ to interpret it.
 ---
 
 ## 13. Model comparison methodology
+
+Candidate lists are benchmark candidates, not final selections (D-009, owner-approved 2026-12-13):
+
+- Chat: Qwen3 8B, Qwen2.5 7B, Qwen2.5 3B.
+- Embeddings: BGE-small, nomic-embed-text.
+- Independent judge: Gemma 3 12B, subject to hardware availability and calibration (OQ-023).
+- One primary runtime model. The mock and Ollama providers are implemented first; vLLM is deferred
+  until benchmark or production throughput justifies it.
 
 1. Pin the dataset, prompt family, schema, and harness.
 2. Pin engine, engine version, model, and quantization.

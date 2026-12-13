@@ -38,7 +38,7 @@ Requirements marked **CONFIRMED** in `SPEC.md` are binding. Items marked **ASSUM
 - Defines evaluation requirements, datasets, metrics, baselines, and acceptance thresholds.
 - Creates and edits planning documents and task prompts.
 - Plans evaluation infrastructure before AI feature implementation.
-- Maintains baseline results and approves threshold changes with written justification.
+- Maintains baseline results and proposes threshold changes with written justification; the owner approves them.
 - Decides whether a task is ready, blocked, or verified.
 - May authorize a dependency, schema change, or architectural deviation **in writing**.
 - Is the only role allowed to mark a task `VERIFIED`.
@@ -151,7 +151,7 @@ Manager cannot mark a task `VERIFIED` based only on a Coder's report.
 5. Fast deterministic evaluations run in CI. Required real-model evaluations run separately on the
    pinned model/hardware. A mock must never silently replace a required real-model evaluation.
 6. Do not modify expected results, datasets, or thresholds to make an implementation pass. Threshold
-   changes require documented Manager approval and justification.
+   changes require documented justification and owner approval.
 7. Security/privacy violations, unauthorized actions, and accepted fabricated professional claims
    are blocking findings regardless of other metric improvements.
 8. A task cannot be `VERIFIED` if mandatory evaluations fail or cannot be executed.

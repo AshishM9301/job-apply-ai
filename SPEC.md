@@ -450,8 +450,8 @@ the operator can deploy, monitor, and clean up the system without a persistent u
 | ID | Question | Owner | Blocks |
 |---|---|---|---|
 | OQ-001 | What production GPU/hardware and hosting environment will be used, and what is the monthly budget? | Owner | T-017, T-050 |
-| OQ-002 | Is Ollama or vLLM the production inference engine? | Owner + AI lead | T-017, T-050 |
-| OQ-003 | Which model and quantization pass the benchmark? | AI lead | T-017, T-030+ |
+| OQ-002 | Is Ollama or vLLM the production inference engine? **Partially resolved (D-009):** mock + Ollama are implemented first; vLLM is deferred until benchmarks justify it. | Owner + AI lead | T-017, T-050 |
+| OQ-003 | Which model and quantization pass the benchmark? **Candidates (D-009):** Qwen3 8B, Qwen2.5 7B, Qwen2.5 3B; one primary runtime model. | AI lead | T-017, T-030+ |
 | OQ-004 | Is the unified async job/Redis Streams architecture approved? | Owner | T-024 |
 | OQ-005 | Are the proposed vault KDF parameters and no-recovery policy approved? | Owner + security reviewer | T-040 |
 | OQ-006 | Are the default session/retention periods acceptable for the target jurisdiction? | Owner/legal | T-008, T-011 |
@@ -464,14 +464,14 @@ the operator can deploy, monitor, and clean up the system without a persistent u
 | OQ-013 | Where will the Git repository and CI run? | Owner | T-001, T-006 |
 | OQ-014 | What license will ApplySmart use? | Owner | Release |
 | OQ-015 | Is self-hosted metrics/monitoring required, or are logs sufficient? | Owner/operator | T-012, T-050 |
-| OQ-016 | Does the owner want embeddings/RAG beyond structured+lexical retrieval? | Owner/AI lead | T-032 |
+| OQ-016 | Does the owner want embeddings/RAG beyond structured+lexical retrieval? **Resolved (D-008, modified):** no permanent vector DB; run an A–E retrieval ablation and adopt semantic retrieval only if justified. | Owner/AI lead | T-032 |
 | OQ-017 | Is non-English support required in the first release? | Owner | T-030+ |
 | OQ-018 | Is an SLA/support commitment required? | Owner | T-050 |
 | OQ-019 | Should the vault support a recovery key? | Owner/security | T-040 |
 | OQ-020 | Which exact model artifacts/quantizations are approved for distribution? | Owner/AI lead | T-017, T-050 |
 | OQ-021 | Are hashed IP buckets acceptable? | Owner/legal | T-010 |
 | OQ-022 | Log and metric retention periods? | Owner/operator | T-012 |
-| OQ-023 | Which separate open-weight judge model and token budget are approved? | Owner/AI lead | T-013E |
+| OQ-023 | Which separate open-weight judge model and token budget are approved? **Candidate (D-009):** Gemma 3 12B, subject to hardware and calibration. | Owner/AI lead | T-013E |
 | OQ-024 | What evaluation hardware is available, and how often must real-model gates run? | Owner | T-017, T-048 |
 | OQ-025 | What human annotation capacity exists for gold labels and judge calibration? | Owner | T-013, T-013E |
 | OQ-026 | Is an evaluation framework (DeepEval/Ragas) needed, or are custom evaluators sufficient? | AI lead | T-015 |

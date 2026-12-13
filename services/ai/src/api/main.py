@@ -1,5 +1,7 @@
 """FastAPI application factory and uvicorn entry point."""
 
+import logging
+
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -14,13 +16,22 @@ from api.readiness import ReadinessRegistry
 from api.routes.health import router as health_router
 from config.settings import ConfigurationError, Settings, get_settings
 
+logger = logging.getLogger("applysmart.ai.config")
+
 
 def _load_settings() -> Settings:
     try:
-        return get_settings()
+        settings = get_settings()
     except ConfigurationError as exc:
         # Names the field(s) only; the supplied value never reaches stderr.
         raise SystemExit(str(exc)) from None
+    summary = " ".join(f"{name}={value}" for name, value in settings.to_safe_dict().items())
+    logger.info(
+        "config loaded %s missing_production_required=[%s]",
+        summary,
+        ", ".join(settings.missing_production_required()),
+    )
+    return settings
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:

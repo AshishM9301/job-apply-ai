@@ -1,0 +1,204 @@
+"""Environment contract tests for the AI settings (T-004)."""
+
+import logging
+from collections.abc import Iterator
+
+import pytest
+
+from api.main import create_app
+from config.durations import MAX_DURATION_SECONDS, parse_duration
+from config.settings import ConfigurationError, Settings, get_settings, load_settings
+
+SENTINEL = "CANARY_SECRET_VALUE_do_not_log"
+
+_SHARED_REQUIRED = (
+    "APPLYSMART_REDIS_URL",
+    "APPLYSMART_INTERNAL_HMAC_SECRET",
+)
+
+_CONTRACT_VARIABLES = (
+    "APPLYSMART_APP_ENV",
+    "APPLYSMART_LOG_LEVEL",
+    "APPLYSMART_REDIS_URL",
+    "APPLYSMART_INTERNAL_HMAC_SECRET",
+    "APPLYSMART_RESULT_RETENTION",
+    "APPLYSMART_AI_INFERENCE_PROVIDER",
+    "APPLYSMART_AI_INFERENCE_BASE_URL",
+    "APPLYSMART_AI_INFERENCE_TIMEOUT",
+    "APPLYSMART_AI_JOB_DEADLINE",
+)
+
+
+@pytest.fixture(autouse=True)
+def _isolated_settings(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    for name in _CONTRACT_VARIABLES + (
+        "APPLYSMART_AI_APP_ENV",
+        "APPLYSMART_AI_LOG_LEVEL",
+        "APPLYSMART_AI_INFERENCE_TIMEOUT_SECONDS",
+        "APPLYSMART_AI_JOB_DEADLINE_SECONDS",
+    ):
+        monkeypatch.delenv(name, raising=False)
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
+
+
+def _set_production_base(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("APPLYSMART_APP_ENV", "production")
+    monkeypatch.setenv("APPLYSMART_REDIS_URL", "redis://127.0.0.1:6379/0")
+    monkeypatch.setenv("APPLYSMART_INTERNAL_HMAC_SECRET", "a" * 32)
+
+
+@pytest.mark.parametrize(
+    ("value", "seconds"),
+    [
+        ("90s", 90),
+        ("30m", 1800),
+        ("12h", 43200),
+        ("1d", 86400),
+        ("45", 45),
+        (" 90s ", 90),
+        (45, 45),
+    ],
+)
+def test_parse_duration_accepts(value: str | int, seconds: int) -> None:
+    assert parse_duration(value) == seconds
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["0", "0s", "-5", "abc", "10w", "1.5h", "", 0, -1, MAX_DURATION_SECONDS + 1],
+)
+def test_parse_duration_rejects(value: str | int) -> None:
+    with pytest.raises(ValueError):
+        parse_duration(value)
+
+
+def test_shared_variables_are_read_from_unprefixed_names(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("APPLYSMART_APP_ENV", "test")
+    monkeypatch.setenv("APPLYSMART_LOG_LEVEL", "WARNING")
+    monkeypatch.setenv("APPLYSMART_REDIS_URL", "redis://127.0.0.1:6379/0")
+    monkeypatch.setenv("APPLYSMART_INTERNAL_HMAC_SECRET", "a" * 32)
+    monkeypatch.setenv("APPLYSMART_RESULT_RETENTION", "15m")
+
+    settings = Settings()
+
+    assert settings.app_env == "test"
+    assert settings.log_level == "WARNING"
+    assert settings.redis_url is not None
+    assert settings.redis_url.get_secret_value() == "redis://127.0.0.1:6379/0"
+    assert settings.internal_hmac_secret is not None
+    assert settings.result_retention == 900
+
+
+def test_alias_precedence_prefers_unprefixed_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("APPLYSMART_APP_ENV", "test")
+    monkeypatch.setenv("APPLYSMART_AI_APP_ENV", "production")
+    assert Settings().app_env == "test"
+
+
+def test_legacy_prefixed_names_still_parse(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("APPLYSMART_AI_APP_ENV", "test")
+    monkeypatch.setenv("APPLYSMART_AI_INFERENCE_TIMEOUT_SECONDS", "120")
+    settings = Settings()
+    assert settings.app_env == "test"
+    assert settings.inference_timeout_seconds == 120
+
+
+def test_inference_timeout_prefers_contract_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("APPLYSMART_AI_INFERENCE_TIMEOUT", "45s")
+    monkeypatch.setenv("APPLYSMART_AI_INFERENCE_TIMEOUT_SECONDS", "120")
+    assert Settings().inference_timeout_seconds == 45
+
+
+def test_defaults_apply_to_an_empty_environment() -> None:
+    settings = Settings()
+    assert settings.app_env == "development"
+    assert settings.log_level == "INFO"
+    assert settings.result_retention == 1800
+    assert settings.inference_timeout_seconds == 90
+    assert settings.job_deadline_seconds == 240
+
+
+@pytest.mark.parametrize("missing_name", _SHARED_REQUIRED)
+def test_production_requires_shared_secrets(
+    monkeypatch: pytest.MonkeyPatch, missing_name: str
+) -> None:
+    _set_production_base(monkeypatch)
+    monkeypatch.delenv(missing_name)
+
+    with pytest.raises(ConfigurationError) as excinfo:
+        load_settings()
+
+    assert missing_name in str(excinfo.value)
+
+
+def test_inference_base_url_required_for_non_mock_provider(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("APPLYSMART_AI_INFERENCE_PROVIDER", "ollama")
+
+    with pytest.raises(ConfigurationError) as excinfo:
+        load_settings()
+
+    assert "inference_base_url" in str(excinfo.value)
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "field"),
+    [
+        ("APPLYSMART_APP_ENV", "CANARY_INVALID_VALUE", "app_env"),
+        ("APPLYSMART_RESULT_RETENTION", "0", "result_retention"),
+        ("APPLYSMART_AI_INFERENCE_TIMEOUT", "not-a-duration", "inference_timeout_seconds"),
+        ("APPLYSMART_AI_JOB_DEADLINE", "-5", "job_deadline_seconds"),
+    ],
+)
+def test_invalid_values_name_the_variable_not_the_value(
+    monkeypatch: pytest.MonkeyPatch, name: str, value: str, field: str
+) -> None:
+    monkeypatch.setenv(name, value)
+
+    with pytest.raises(ConfigurationError) as excinfo:
+        load_settings()
+
+    message = str(excinfo.value)
+    assert field in message
+    assert name in message
+    assert value not in message
+
+
+def test_safe_dict_redacts_secrets(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("APPLYSMART_REDIS_URL", f"redis://:{SENTINEL}@127.0.0.1:6379/0")
+    monkeypatch.setenv("APPLYSMART_INTERNAL_HMAC_SECRET", SENTINEL + "-" + "a" * 32)
+
+    safe = Settings().to_safe_dict()
+
+    assert safe["redis_url"] == "[REDACTED]"
+    assert safe["internal_hmac_secret"] == "[REDACTED]"
+    assert SENTINEL not in str(safe)
+
+
+def test_startup_summary_is_redacted(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setenv("APPLYSMART_REDIS_URL", f"redis://:{SENTINEL}@127.0.0.1:6379/0")
+    monkeypatch.setenv("APPLYSMART_INTERNAL_HMAC_SECRET", SENTINEL + "-" + "a" * 32)
+
+    with caplog.at_level(logging.INFO, logger="applysmart.ai.config"):
+        create_app()
+
+    assert "[REDACTED]" in caplog.text
+    assert "missing_production_required" in caplog.text
+    assert SENTINEL not in caplog.text
+
+
+def test_startup_summary_lists_missing_production_names(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with caplog.at_level(logging.INFO, logger="applysmart.ai.config"):
+        create_app()
+
+    for name in _SHARED_REQUIRED:
+        assert name in caplog.text

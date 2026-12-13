@@ -27,20 +27,20 @@ board remains unchanged until the Manager records it.
 
 | Status | Count |
 |---|---:|
-| `READY` | 0 |
-| `TODO` | 46 |
-| `BLOCKED` | 15 |
+| `READY` | 2 |
+| `TODO` | 50 |
+| `BLOCKED` | 8 |
 | `IN_PROGRESS` | 0 |
 | `IMPLEMENTED` | 0 |
 | `IN_REVIEW` | 0 |
-| `VERIFIED` | 3 |
-| **Total** | **64** |
+| `VERIFIED` | 5 |
+| **Total** | **65** |
 
 ### Phase summary
 
 | Phase | Tasks | Focus |
 |---|---|---|
-| 0 — Foundations | T-001–T-012 + T-002A (13) | Repository, web/AI bootstrap, structure-verifier revision, config, Compose, CI, contracts, sessions, internal auth, limits, cleanup, observability |
+| 0 — Foundations | T-001–T-012 + T-002A + T-002B (14) | Repository, web/AI bootstrap, verifier revision, E2E determinism, config, Compose, CI, contracts, sessions, internal auth, limits, cleanup, observability |
 | 1 — Contracts, evaluation, inference | T-013–T-019 + T-013A–T-013F (13) | Dataset governance, component/workflow/E2E/adversarial/judge/regression suites, provider abstraction, harness, structured outputs, benchmark and A–E ablation, prompts, evidence model |
 | 2 — Intake and job runtime | T-020–T-029 (10) | PDF extraction, resume/JD schemas, redaction, queue/worker, polling, LangGraph wrapper, cleanup, UI shell |
 | 3 — Core tools | T-030–T-039 (10) | Resume/JD analyzers, retrieval, Gap Finder, Questionnaire, Resume Creator, verifier, Cover Letter, PDF, UI |
@@ -52,21 +52,21 @@ board remains unchanged until the Manager records it.
 
 ```text
 T-001
-  → T-002 → T-002A (verifier compatibility fix) → T-002 re-review
-  → T-003 (parallel with T-002/T-002A)
+  → T-002 → T-002A (verifier fix) → T-002 re-review → T-002B (E2E determinism) → T-002 re-review
+  → T-003 (parallel)
   → T-004 (config; requires T-002 and T-003)
   → T-005 (Compose)
   → T-007 (contracts) + T-008 (sessions) + T-009 (internal auth)
   → T-010 + T-011
   → T-012 (observability)
   → T-013 (datasets) → T-013A–T-013F (evaluation suites and gates) + T-014 → T-015/T-016
-  → T-017 (real-model benchmark + A–E ablation) [needs D-009/OQ-024]
-  → T-024 (jobs/worker)            [needs D-003/D-004 approval]
-  → T-025 + T-026 (polling/LangGraph) [D-005 for T-026]
+  → T-017 (real-model benchmark + A–E ablation) [needs OQ-001/OQ-024 hardware]
+  → T-024 (jobs/worker)
+  → T-025 + T-026 (polling/LangGraph)
   → T-030 + T-031 (analyzers)
-  → T-032 (retrieval) [D-008] → T-033/T-035
+  → T-032 (retrieval baseline + A–E retrieval ablation) → T-033/T-035
   → T-036 (verifier) → T-039 (UI)
-  → T-040–T-045 (vault) [D-010]
+  → T-040–T-045 (vault)
   → T-046–T-050 (security/privacy/benchmark/deploy)
   → T-051 (release readiness)
 ```
@@ -75,42 +75,35 @@ T-017 (inference benchmark and A–E ablation) runs once T-015/T-016 and the com
 gates model-dependent quality work. Tool tasks depend on the relevant evaluation suite, not only on
 the harness.
 
-**Current bottleneck:** T-002 must be re-reviewed against the revised verifier before T-004 (and
-everything downstream of the web app) can start. T-002A and T-003 are verified.
+**Current bottleneck:** T-004 (configuration contract) is the active foundation task; T-020
+(client-side PDF extraction) is also `READY` now that D-007 is approved. T-001, T-002, T-002A, T-002B,
+and T-003 are `VERIFIED`.
 
 ### Decisions that must be approved before dependent tasks start
 
 | Decision | Blocks |
 |---|---|
-| D-003 / D-004 — universal async jobs + Redis Streams | T-024 |
-| D-005 — in-memory-only checkpoints | T-026 |
-| D-007 — client-side PDF extraction/rendering | T-020, T-038 |
-| D-008 — no embeddings/vector DB | T-032 |
-| D-009 — inference engine/hardware gate | T-017 |
-| D-010 — vault crypto/no recovery | T-040 |
-| D-017 — retention/session TTLs | T-008, T-011 |
-| D-023 — Git initialization/hosting | T-001 review evidence (owner action recommended) |
 | D-027 / D-029 — hosting/license | T-050 / release |
-| D-036 — approved thresholds and regression tolerances | T-013F, all AI gates |
+| D-036 numeric thresholds and regression tolerances (OQ-028) | T-013F, all AI gates |
 | OQ-023 — judge model | T-013E |
 | OQ-024 — evaluation hardware | T-017, T-048 |
+| OQ-001 / OQ-003 / OQ-020 — hardware, model, artifacts | T-017, T-050 |
 | D-020 — Phase 2 OAuth | T-053+ |
 
 ### Blockers (current)
 
-1. **Git has no commits and no remote.** A local repository exists, but all planning files are
-   untracked. D-023 proposes owner action (initial commit, private remote, hosting). T-001 can create
-   files, but review/diff evidence is weaker until the planning package is committed.
-2. **No target GPU/hardware or engine decision.** T-017 and model-dependent performance work cannot
-   start.
-3. **No approval of the async job/queue design.** T-024 cannot start.
-4. **No approval of vault crypto parameters.** T-040 cannot start.
-5. **No legal/privacy review of retention and hosting.** T-008/T-011/T-050 cannot be finalized.
-6. **External repositories are not audited.** `job-apply-t3` is unavailable (404); `pdf-service` and
-   `gap-finder` have no detected license. No code may be copied.
-7. **No approved evaluation thresholds or judge model.** T-013E/T-013F and every AI quality gate
-   remain blocked until OQ-023/OQ-028 are resolved.
-8. **No confirmed evaluation hardware or human annotation capacity.** Real-model gates (T-017,
+1. **No Git remote.** Local commits exist; the owner has approved a private GitHub repository but has
+   not configured the remote. D-023 requires owner action; do not configure it automatically.
+2. **No target GPU/hardware or final model.** T-017 and model-dependent performance work cannot
+   start. The provider plan (mock + Ollama, vLLM deferred) is approved; model candidates are not
+   selections.
+3. **No legal/privacy review of retention and hosting.** T-008/T-011/T-050 cannot be finalized.
+4. **External repositories are not audited.** `job-apply-t3` is unavailable (404); `pdf-service` and
+   `gap-finder` have no detected license. No code may be copied. D-029 recommends Apache-2.0 but is
+   not confirmed.
+5. **No approved evaluation thresholds or judge model.** T-013E/T-013F and every AI quality gate
+   remain pending until OQ-023/OQ-028 are resolved.
+6. **No confirmed evaluation hardware or human annotation capacity.** Real-model gates (T-017,
    T-048) and gold-label review (T-013/T-013E) cannot be scheduled.
 
 ---
@@ -207,10 +200,15 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-002 — Web application bootstrap (T3 subset)
 
-- **Status:** `BLOCKED` (RV2-BLK-001; awaiting T-002A and re-review)
+- **Status:** `VERIFIED`
 - **Prompt:** `prompts/task-002.md`
 - **Implementation:** `reports/implementation/T-002.md` (PARTIAL)
-- **Review:** `reports/reviews/RV-002.md` (FAIL; every acceptance criterion except AC-12 passes)
+- **Reviews:** `reports/reviews/RV-002.md` (FAIL; AC-12), `reports/reviews/RV-005.md` (FAIL; AC-6),
+  `reports/reviews/RV-007.md` (final re-review PASS)
+- **Verification:** RV-007 PASS and Manager final gate on 2026-12-13: lint, typecheck, 6 Vitest tests,
+  build, `STRUCTURE OK` exit 0, and five consecutive `test:e2e` runs 5/5. Both prior blockers
+  (RV2-BLK-001, RV5-SF-001) were fixed under T-002A/T-002B and independently verified. Node 22
+  toolchain remains accepted review debt.
 - **Objective:** Bootstrap `apps/web` with Next.js App Router, strict TypeScript, Tailwind, tRPC,
   Vitest, Playwright, a health endpoint, and a minimal accessible shell. No product features.
 - **Requirements:** NFR-DEV-001, NFR-DEV-003, NFR-A11Y-001, D-001, D-014
@@ -269,6 +267,34 @@ implement the evaluation infrastructure itself and are verified by their own met
 - **Performance:** N/A; record verifier runtime for information only.
 - **Deliverables:** Revised verifier, regression harness, `reports/implementation/T-002A.md`.
 
+#### T-002B — Playwright E2E determinism (fix RV5-SF-001)
+
+- **Status:** `VERIFIED`
+- **Prompt:** `prompts/fix-T-002-02.md`
+- **Implementation:** `reports/implementation/T-002B.md`
+- **Review:** `reports/reviews/RV-006.md` (PASS)
+- **Verification:** RV-006 PASS and Manager final gate on 2026-12-13: five consecutive
+  `test:e2e` runs each 5/5 passed (exit 0), `pnpm run verify:structure` → `STRUCTURE OK` (exit 0).
+  No assertion was weakened; `retries` remains 0. Node 22 toolchain remains NOT VERIFIED (review
+  debt).
+- **Objective:** Make the default Playwright command deterministic without weakening assertions or
+  masking failures with retries.
+- **Requirements:** NFR-DEV-004, NFR-A11Y-001 (test reliability), AGENTS.md §3.8
+- **Dependencies:** T-002, T-002A (`VERIFIED`), RV-005
+- **Scope:** Playwright config and/or E2E spec changes: workers/parallelism, expect timeout, server
+  warm-up or built-server mode; per-run evidence.
+- **Allowed paths:** `apps/web/playwright.config.ts`, `apps/web/e2e/**`,
+  `reports/implementation/T-002B.md`
+- **Out of scope:** Product source changes, new dependencies, weakening assertions, retries as the
+  primary fix, other RV suggestions.
+- **Acceptance criteria:** Five consecutive default `test:e2e` runs pass 5/5; no skipped/weakened
+  tests; `retries` not used to hide flakes; Vitest/lint/typecheck/structure still pass.
+- **Required tests:** Five consecutive `pnpm --filter @applysmart/web test:e2e`; Vitest; lint;
+  typecheck; `pnpm run verify:structure`.
+- **Privacy/security:** No product behavior change; keep same-origin and header assertions.
+- **Performance:** Record run durations; no benchmark claim.
+- **Deliverables:** Deterministic E2E configuration, `reports/implementation/T-002B.md`.
+
 #### T-003 — AI service bootstrap (FastAPI)
 
 - **Status:** `VERIFIED`
@@ -301,7 +327,8 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-004 — Configuration, secrets, and environment contract
 
-- **Status:** `TODO`
+- **Status:** `READY`
+- **Prompt:** `prompts/task-004.md`
 - **Objective:** Define the environment contract with typed validation in web and AI, and a safe
   `.env.example` containing placeholder names only.
 - **Requirements:** NFR-SEC-014, NFR-DEV-003
@@ -309,8 +336,9 @@ implement the evaluation infrastructure itself and are verified by their own met
 - **Scope:** `.env.example`; Zod config for web; Pydantic settings for AI; required/optional/default
   handling; duration/int parsing; fail-fast; redacted startup logs; documentation of variable
   purpose (no values).
-- **Allowed paths:** `.env.example`, `apps/web/src/server/config/**`, `services/ai/src/config/**`,
-  `infrastructure/README.md`, `apps/web/**` and `services/ai/**` test files
+- **Allowed paths:** `.env.example`, `apps/web/src/server/config/**`, `apps/web/src/instrumentation.ts`
+  (startup log wiring), `services/ai/src/config/**`, `services/ai/src/api/main.py` (startup log
+  wiring), `infrastructure/README.md`, `apps/web/**` and `services/ai/**` test files
 - **Out of scope:** Real secrets, Compose, secret managers, production deployment.
 - **Acceptance criteria:** Missing required config fails with variable names only; invalid values
   fail; no secret value is printed; `.env.example` contains no real credentials; both services share
@@ -642,7 +670,7 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-013F — Regression gate, baseline registry, and threshold workflow
 
-- **Status:** `BLOCKED` (D-036, OQ-028)
+- **Status:** `BLOCKED` (OQ-028; D-036 registry design approved)
 - **Objective:** Make evaluation results actionable: approved baselines, thresholds, tolerances, and
   a gate that blocks regressions and unapproved threshold changes.
 - **Requirements:** NFR-EVAL-001, NFR-EVAL-009, NFR-EVAL-010, D-035, D-036
@@ -730,7 +758,7 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-017 — Inference runtime benchmark and model selection gate
 
-- **Status:** `BLOCKED` (D-009, OQ-001, OQ-002)
+- **Status:** `BLOCKED` (OQ-001 hardware, OQ-024 evaluation hardware; D-009 provider plan approved)
 - **Objective:** Benchmark candidate engines/models/quantizations on the target hardware and run the
   A–E architecture ablation, producing reproducible recommendations.
 - **Requirements:** NFR-PERF-003, NFR-PERF-005, NFR-COST-001, NFR-COST-002, NFR-EVAL-007,
@@ -799,7 +827,7 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-020 — Client-side PDF text extraction and normalization
 
-- **Status:** `BLOCKED` (D-007)
+- **Status:** `READY`
 - **Objective:** Extract text from text-based PDFs in the browser, normalize it, and send only text
   plus locators.
 - **Requirements:** FR-INGEST-001–003, NFR-COMP-002, D-007
@@ -883,7 +911,7 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-024 — Async job API, Redis Streams queue, and worker skeleton
 
-- **Status:** `BLOCKED` (D-003, D-004)
+- **Status:** `TODO` (D-003/D-004 approved; depends on T-008–T-011)
 - **Objective:** Implement the universal job lifecycle: submit, queue, claim, execute a stub, report
   status, cancel, purge, and clean up.
 - **Requirements:** FR-JOB-001–010, NFR-SEC-007, NFR-REL-001–004, D-003, D-004
@@ -928,7 +956,7 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-026 — LangGraph runtime wrapper and execution bounds
 
-- **Status:** `BLOCKED` (D-005)
+- **Status:** `TODO` (D-005 approved; depends on T-016, T-018, T-024)
 - **Objective:** Provide one wrapper that enforces graph limits, cancellation, deadlines, and in-memory
   checkpointing.
 - **Requirements:** FR-JOB-010, NFR-SEC-009, NFR-PERF-002, D-005, D-024
@@ -1058,7 +1086,7 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-032 — Evidence retrieval (structured + lexical)
 
-- **Status:** `BLOCKED` (D-008)
+- **Status:** `TODO` (D-008 approved as modified; depends on T-019, T-030, T-031)
 - **Objective:** Retrieve the most relevant evidence for a requirement/question using deterministic
   selection and BM25, without embeddings.
 - **Requirements:** FR-GAP-002, FR-QST-002, NFR-COST-003, D-008
@@ -1183,7 +1211,7 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-038 — Client-side PDF rendering and export
 
-- **Status:** `BLOCKED` (D-007)
+- **Status:** `TODO` (D-007 approved; depends on T-035)
 - **Objective:** Render a structured resume to a selectable-text, ATS-friendly PDF in the browser.
 - **Requirements:** FR-PDF-001–003, FR-GEN-005, D-007
 - **Dependencies:** T-035
@@ -1228,7 +1256,7 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-040 — Vault crypto core and test vectors
 
-- **Status:** `BLOCKED` (D-010)
+- **Status:** `TODO` (D-010 architecture approved; parameters/library validated at implementation; depends on T-002, T-006)
 - **Objective:** Implement the client-only vault cryptography: Argon2id KEK, wrapped vault key,
   per-record HKDF, AES-256-GCM.
 - **Requirements:** FR-VAULT-002/003/007/009, NFR-SEC-013, D-010

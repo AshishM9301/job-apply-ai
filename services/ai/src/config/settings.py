@@ -1,10 +1,37 @@
 """Typed environment configuration for the AI service."""
 
 from functools import lru_cache
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import AnyHttpUrl, Field, ValidationError
+from pydantic import (
+    AliasChoices,
+    AnyHttpUrl,
+    Field,
+    SecretStr,
+    ValidationError,
+    ValidationInfo,
+    field_validator,
+)
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from config.durations import MAX_DURATION_SECONDS, parse_duration
+
+REDACTED = "[REDACTED]"
+
+_MIN_SECRET_LENGTH = 32
+
+# Contract environment variable for each field, used in value-free errors.
+_FIELD_ENV_NAMES: dict[str, str] = {
+    "app_env": "APPLYSMART_APP_ENV",
+    "log_level": "APPLYSMART_LOG_LEVEL",
+    "redis_url": "APPLYSMART_REDIS_URL",
+    "internal_hmac_secret": "APPLYSMART_INTERNAL_HMAC_SECRET",
+    "result_retention": "APPLYSMART_RESULT_RETENTION",
+    "inference_provider": "APPLYSMART_AI_INFERENCE_PROVIDER",
+    "inference_base_url": "APPLYSMART_AI_INFERENCE_BASE_URL",
+    "inference_timeout_seconds": "APPLYSMART_AI_INFERENCE_TIMEOUT",
+    "job_deadline_seconds": "APPLYSMART_AI_JOB_DEADLINE",
+}
 
 
 class ConfigurationError(Exception):
@@ -16,22 +43,124 @@ class ConfigurationError(Exception):
 
 
 class Settings(BaseSettings):
-    """Minimal AI service settings.
+    """AI service settings for the shared environment contract.
 
-    T-004 owns the full environment contract. Every value has a safe default so
-    the service can start without any environment variables.
+    Shared variables use their unprefixed ``APPLYSMART_<NAME>`` aliases; the
+    T-003 prefixed names remain accepted as fallbacks. Fields are ordered so
+    that cross-field validation can rely on earlier values.
     """
 
     model_config = SettingsConfigDict(env_prefix="APPLYSMART_AI_", extra="forbid")
 
-    app_env: Literal["development", "test", "production"] = "development"
+    app_env: Literal["development", "test", "production"] = Field(
+        default="development",
+        validation_alias=AliasChoices("APPLYSMART_APP_ENV", "APPLYSMART_AI_APP_ENV"),
+    )
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = Field(
+        default="INFO",
+        validation_alias=AliasChoices("APPLYSMART_LOG_LEVEL", "APPLYSMART_AI_LOG_LEVEL"),
+    )
+    redis_url: SecretStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices("APPLYSMART_REDIS_URL"),
+    )
+    internal_hmac_secret: SecretStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices("APPLYSMART_INTERNAL_HMAC_SECRET"),
+    )
+    result_retention: int = Field(
+        default=1800,
+        gt=0,
+        le=MAX_DURATION_SECONDS,
+        validation_alias=AliasChoices("APPLYSMART_RESULT_RETENTION"),
+    )
+
     service_name: str = "ai"
     service_version: str = "0.1.0"
-    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+
     inference_provider: Literal["mock", "ollama", "vllm"] = "mock"
     inference_base_url: AnyHttpUrl | None = None
-    inference_timeout_seconds: int = Field(default=90, gt=0)
-    job_deadline_seconds: int = Field(default=240, gt=0)
+    inference_timeout_seconds: int = Field(
+        default=90,
+        gt=0,
+        le=MAX_DURATION_SECONDS,
+        validation_alias=AliasChoices(
+            "APPLYSMART_AI_INFERENCE_TIMEOUT",
+            "APPLYSMART_AI_INFERENCE_TIMEOUT_SECONDS",
+        ),
+    )
+    job_deadline_seconds: int = Field(
+        default=240,
+        gt=0,
+        le=MAX_DURATION_SECONDS,
+        validation_alias=AliasChoices(
+            "APPLYSMART_AI_JOB_DEADLINE",
+            "APPLYSMART_AI_JOB_DEADLINE_SECONDS",
+        ),
+    )
+
+    @field_validator(
+        "result_retention",
+        "inference_timeout_seconds",
+        "job_deadline_seconds",
+        mode="before",
+    )
+    @classmethod
+    def _parse_duration_fields(cls, value: Any) -> Any:
+        if isinstance(value, str | int) and not isinstance(value, bool):
+            return parse_duration(value)
+        return value
+
+    @field_validator("redis_url", "internal_hmac_secret")
+    @classmethod
+    def _validate_optional_secret(
+        cls, value: SecretStr | None, info: ValidationInfo
+    ) -> SecretStr | None:
+        if value is not None:
+            raw = value.get_secret_value()
+            if not raw:
+                value = None
+            elif info.field_name == "internal_hmac_secret" and len(raw) < _MIN_SECRET_LENGTH:
+                raise ValueError(f"must be at least {_MIN_SECRET_LENGTH} characters")
+            elif info.field_name == "redis_url" and not raw.startswith(("redis://", "rediss://")):
+                raise ValueError("must be a redis:// or rediss:// URL")
+        if value is None and info.data.get("app_env") == "production":
+            raise ValueError("is required in production")
+        return value
+
+    @field_validator("inference_base_url")
+    @classmethod
+    def _require_base_url_for_real_provider(
+        cls, value: AnyHttpUrl | None, info: ValidationInfo
+    ) -> AnyHttpUrl | None:
+        if value is None and info.data.get("inference_provider") != "mock":
+            raise ValueError("is required when the inference provider is not mock")
+        return value
+
+    def to_safe_dict(self) -> dict[str, str | int | None]:
+        """Return loggable values: secrets are redacted, never the raw env."""
+        return {
+            "app_env": self.app_env,
+            "log_level": self.log_level,
+            "inference_provider": self.inference_provider,
+            "inference_base_url": (
+                str(self.inference_base_url) if self.inference_base_url is not None else None
+            ),
+            "inference_timeout_seconds": self.inference_timeout_seconds,
+            "job_deadline_seconds": self.job_deadline_seconds,
+            "result_retention": self.result_retention,
+            "redis_url": REDACTED if self.redis_url is not None else None,
+            "internal_hmac_secret": REDACTED if self.internal_hmac_secret is not None else None,
+        }
+
+    def missing_production_required(self) -> list[str]:
+        """Names (never values) of production-required variables that are unset."""
+        missing: list[str] = []
+        if self.redis_url is None:
+            missing.append("APPLYSMART_REDIS_URL")
+        if self.internal_hmac_secret is None:
+            missing.append("APPLYSMART_INTERNAL_HMAC_SECRET")
+        return missing
 
 
 def load_settings() -> Settings:
@@ -40,9 +169,18 @@ def load_settings() -> Settings:
         return Settings()
     except ValidationError as exc:
         field_names = sorted({str(error["loc"][0]) for error in exc.errors() if error.get("loc")})
-        raise ConfigurationError(
-            "Invalid configuration for field(s): " + ", ".join(field_names)
-        ) from None
+        described = ", ".join(_describe(name) for name in field_names)
+        raise ConfigurationError("Invalid configuration for field(s): " + described) from None
+
+
+def _describe(name: str) -> str:
+    """Pair a field name with its contract variable, whichever the error used."""
+    if name in _FIELD_ENV_NAMES:
+        return f"{name} ({_FIELD_ENV_NAMES[name]})"
+    for field, env_name in _FIELD_ENV_NAMES.items():
+        if env_name == name:
+            return f"{name} ({field})"
+    return name
 
 
 @lru_cache
