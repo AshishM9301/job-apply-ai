@@ -148,8 +148,53 @@ if (Test-Path -LiteralPath $gitignorePath -PathType Leaf) {
     }
 }
 
-$allFiles = @(Get-ChildItem -LiteralPath $rootFull -Recurse -Force -File -ErrorAction SilentlyContinue)
-$allDirs = @(Get-ChildItem -LiteralPath $rootFull -Recurse -Force -Directory -ErrorAction SilentlyContinue)
+# Generated/ignored subtrees are pruned during traversal. They can legitimately
+# contain dependency files, caches, and .env fixtures that are not project secrets.
+$generatedDirNames = @(
+    'node_modules',
+    '.next',
+    '.venv',
+    '__pycache__',
+    '.pytest_cache',
+    '.ruff_cache',
+    '.mypy_cache',
+    'coverage',
+    '.pnpm-store',
+    'dist',
+    'build',
+    'out',
+    'test-results',
+    'playwright-report',
+    '.turbo',
+    '.cache'
+)
+
+$skippedGeneratedDirs = New-Object System.Collections.Generic.List[string]
+
+function Get-ProjectChildItem {
+    param([string]$Path)
+    $items = New-Object System.Collections.Generic.List[System.IO.FileSystemInfo]
+    $pending = New-Object System.Collections.Generic.Queue[string]
+    $pending.Enqueue($Path)
+    while ($pending.Count -gt 0) {
+        $current = $pending.Dequeue()
+        $children = @(Get-ChildItem -LiteralPath $current -Force -ErrorAction SilentlyContinue)
+        foreach ($child in $children) {
+            if ($child.PSIsContainer) {
+                if ($script:generatedDirNames -contains $child.Name) {
+                    $script:skippedGeneratedDirs.Add($child.FullName) | Out-Null
+                    continue
+                }
+                $pending.Enqueue($child.FullName)
+            }
+            $items.Add($child) | Out-Null
+        }
+    }
+    return $items
+}
+
+$allEntries = @(Get-ProjectChildItem -Path $rootFull)
+$allFiles = @($allEntries | Where-Object { -not $_.PSIsContainer })
 
 # Existence checks only: never open or print the contents of a secret-like file.
 foreach ($file in $allFiles) {
@@ -170,13 +215,6 @@ foreach ($file in $allFiles) {
     }
     if ($forbidden) {
         Add-Failure ('Forbidden file present: {0}' -f $file.FullName.Substring($rootFull.Length).TrimStart('\', '/'))
-    }
-}
-
-$forbiddenDirNames = @('node_modules', '.venv', '__pycache__', '.next')
-foreach ($dir in $allDirs) {
-    if ($forbiddenDirNames -contains $dir.Name) {
-        Add-Failure ('Generated directory present: {0}' -f $dir.FullName.Substring($rootFull.Length).TrimStart('\', '/'))
     }
 }
 
@@ -228,6 +266,7 @@ Write-Host ('Required directories checked: {0}' -f $requiredDirs.Count)
 Write-Host ('Required files checked: {0}' -f $requiredFiles.Count)
 Write-Host ('Empty leaf directories checked: {0}' -f $leafDirs.Count)
 Write-Host ('Created text files scanned: {0}' -f $createdTextFiles.Count)
+Write-Host ('Generated subtrees skipped: {0}' -f $skippedGeneratedDirs.Count)
 
 if ($failures.Count -gt 0) {
     Write-Host ('FAIL: {0} problem(s) found:' -f $failures.Count)

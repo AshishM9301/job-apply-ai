@@ -320,7 +320,8 @@ proposal until a reproducible baseline exists and the owner approves the gate.
 | Task | Status | Reviewer | Verdict | Date | Report |
 |---|---|---|---|---|---|
 | T-001 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-13 | `reports/reviews/RV-001.md` |
-| T-002 | READY | Independent QA | FAIL (AC-12) | 2026-12-13 | `reports/reviews/RV-002.md` |
+| T-002 | BLOCKED | Independent QA | FAIL (RV2-BLK-001, AC-12) | 2026-12-13 | `reports/reviews/RV-002.md` |
+| T-002A | READY | Independent QA | PASS | 2026-12-13 | `reports/reviews/RV-003.md` |
 | T-003–T-012 | TODO/BLOCKED | — | — | — | — |
 | T-013–T-019, T-013A–T-013F | TODO/BLOCKED | — | — | — | — |
 | T-020–T-057 | TODO/BLOCKED | — | — | — | — |
@@ -336,10 +337,21 @@ is not installed; this is recorded as review debt, not waived. Full findings:
 
 **T-002 review note (RV-002, 2026-12-13):** FAIL solely on AC-12: the T-001 verifier rejects the
 `node_modules`/`.next` directories that T-002 requires, so `pnpm run verify:structure` cannot pass
-post-install (exit 1, 516 generated-directory findings); a clean copy passes. All other acceptance
-criteria pass independently (lint, typecheck, 6 Vitest tests, build, 5 Playwright tests, Docker
-non-root/loopback/health). Manager action required: authorize a verifier revision or record a written
-AC-12 waiver. Full findings: `reports/reviews/RV-002.md`.
+post-install (exit 1, 516 generated-directory findings; reproduced by the Manager); a clean copy
+passes. All other acceptance criteria pass independently (lint, typecheck, 6 Vitest tests, build, 5
+Playwright tests, Docker non-root/loopback/health). Manager decision: no AC-12 waiver; T-002A
+(`prompts/fix-T-002-01.md`) revises the verifier and T-002 must then be re-reviewed. T-002 is
+`BLOCKED`. RV2-SUG-001–005 are non-blocking follow-ups. Full findings:
+`reports/reviews/RV-002.md`.
+
+**T-002A review note (RV-003, 2026-12-13):** PASS with 2 non-blocking suggestions
+(RV3-SUG-001–002; 0 blockers, 0 should-fix). The verifier now prunes the named generated subtrees
+during traversal, tolerates dependency `.env` fixtures, and still fails on project `.env`/key files,
+missing structure, empty leaves, and missing `.gitignore` patterns. Independently re-ran the
+V-01–V-09 harness (9/9), the real-repository verifier twice (`STRUCTURE OK`, exit 0, identical
+output, tree unchanged), and `pnpm run verify:structure` (exit 0). T-002 remains `BLOCKED` and
+requires a separate re-review before it can be verified. PowerShell 7 remains NOT VERIFIED
+(`pwsh` unavailable). Full findings: `reports/reviews/RV-003.md`.
 
 ### 8.5 Verified tasks
 
@@ -357,6 +369,9 @@ No other task has been marked `VERIFIED`.
 | Git initialization/hosting | No diff/review history | Owner | Next task review |
 | PowerShell 7 compatibility run | Verifier tested only on PS 5.1 | Platform Coder | When `pwsh` is available |
 | Verifier coverage gaps SUG-001–SUG-004 | Narrow false-negative risk in structure checks | Platform Coder | Optional hardening task |
+| T-001 verifier rejects post-install trees (RV2-BLK-001) | Blocks T-002 AC-12 and every later install/build task | Platform Coder | T-002A |
+| Web toolchain not run on pinned Node 22 | Host Node 24 may mask a Node-22-only incompatibility | Web Coder | T-002 re-review |
+| RV2-SUG-001–005 | Stale README, generated `AGENTS.md`, workspace entry, unused Slot, floating Dockerfile syntax | Web Coder | Optional cleanup |
 | Target hardware/engine benchmark | Unmeasured performance model | Owner/AI lead | T-017 |
 | Legal/privacy review | Retention/jurisdiction uncertainty | Owner/legal | T-008/T-011/T-050 |
 | External repository license audit | Copyright/reuse risk | Owner/legal | Any reuse |

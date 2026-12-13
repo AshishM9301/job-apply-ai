@@ -29,18 +29,18 @@ board remains unchanged until the Manager records it.
 |---|---:|
 | `READY` | 1 |
 | `TODO` | 47 |
-| `BLOCKED` | 14 |
+| `BLOCKED` | 15 |
 | `IN_PROGRESS` | 0 |
 | `IMPLEMENTED` | 0 |
 | `IN_REVIEW` | 0 |
 | `VERIFIED` | 1 |
-| **Total** | **63** |
+| **Total** | **64** |
 
 ### Phase summary
 
 | Phase | Tasks | Focus |
 |---|---|---|
-| 0 — Foundations | T-001–T-012 (12) | Repository, web/AI bootstrap, config, Compose, CI, contracts, sessions, internal auth, limits, cleanup, observability |
+| 0 — Foundations | T-001–T-012 + T-002A (13) | Repository, web/AI bootstrap, structure-verifier revision, config, Compose, CI, contracts, sessions, internal auth, limits, cleanup, observability |
 | 1 — Contracts, evaluation, inference | T-013–T-019 + T-013A–T-013F (13) | Dataset governance, component/workflow/E2E/adversarial/judge/regression suites, provider abstraction, harness, structured outputs, benchmark and A–E ablation, prompts, evidence model |
 | 2 — Intake and job runtime | T-020–T-029 (10) | PDF extraction, resume/JD schemas, redaction, queue/worker, polling, LangGraph wrapper, cleanup, UI shell |
 | 3 — Core tools | T-030–T-039 (10) | Resume/JD analyzers, retrieval, Gap Finder, Questionnaire, Resume Creator, verifier, Cover Letter, PDF, UI |
@@ -52,8 +52,9 @@ board remains unchanged until the Manager records it.
 
 ```text
 T-001
-  → T-002 + T-003
-  → T-004 (config)
+  → T-002 → T-002A (verifier compatibility fix) → T-002 re-review
+  → T-003 (parallel with T-002/T-002A)
+  → T-004 (config; requires T-002 and T-003)
   → T-005 (Compose)
   → T-007 (contracts) + T-008 (sessions) + T-009 (internal auth)
   → T-010 + T-011
@@ -203,8 +204,10 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-002 — Web application bootstrap (T3 subset)
 
-- **Status:** `READY`
+- **Status:** `BLOCKED` (RV2-BLK-001; awaiting T-002A and re-review)
 - **Prompt:** `prompts/task-002.md`
+- **Implementation:** `reports/implementation/T-002.md` (PARTIAL)
+- **Review:** `reports/reviews/RV-002.md` (FAIL; every acceptance criterion except AC-12 passes)
 - **Objective:** Bootstrap `apps/web` with Next.js App Router, strict TypeScript, Tailwind, tRPC,
   Vitest, Playwright, a health endpoint, and a minimal accessible shell. No product features.
 - **Requirements:** NFR-DEV-001, NFR-DEV-003, NFR-A11Y-001, D-001, D-014
@@ -225,6 +228,37 @@ implement the evaluation infrastructure itself and are verified by their own met
 - **Performance:** No latency claim; record bundle/build sizes for later comparison.
 - **Deliverables:** Working web skeleton, Dockerfile, tests,
   `reports/implementation/T-002.md`.
+
+#### T-002A — Structure verifier compatibility revision (fix RV2-BLK-001)
+
+- **Status:** `READY`
+- **Prompt:** `prompts/fix-T-002-01.md`
+- **Objective:** Make `scripts/verify-structure.ps1` usable after dependencies are installed and the
+  web app is built, while preserving its structure and secret-detection checks.
+- **Requirements:** NFR-DEV-004, NFR-SEC-014, D-015 (fast deterministic checks)
+- **Dependencies:** T-001 (verifier), T-002 (review finding RV2-BLK-001)
+- **Scope:** Skip generated/gitignored directories in the recursive scans; stop treating their
+  presence as failure; add a self-contained PowerShell regression harness; keep all existing
+  missing-path, empty-leaf, `.gitignore`, forbidden-secret-file, and private-key checks.
+- **Allowed paths:** `scripts/verify-structure.ps1`, `scripts/test-verify-structure.ps1`,
+  `reports/implementation/T-002A.md`
+- **Out of scope:** Changes to `apps/web/**`, `.gitignore`, root manifests, lockfile, planning
+  documents; resetting or deleting `node_modules`/`.next`; PowerShell 7-only syntax.
+- **Acceptance criteria:**
+  1. On the current installed repository (with `node_modules` and `.next`), the verifier exits 0 with
+     `STRUCTURE OK`.
+  2. `pnpm run verify:structure` exits 0.
+  3. The regression harness passes all cases: installed tree, missing directory, missing root file,
+     empty leaf, missing `.gitignore` pattern, project `.env`, `.env` only inside `node_modules`,
+     private-key marker in a project text file, idempotence.
+  4. Secret-like files in project source still fail; their contents are never printed.
+  5. No generated directory is deleted to make the check pass.
+  6. The report is complete and honest.
+- **Required tests:** `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-verify-structure.ps1`
+  and the two verifier runs above.
+- **Privacy/security:** Existence-only secret checks; canary values never printed; no network.
+- **Performance:** N/A; record verifier runtime for information only.
+- **Deliverables:** Revised verifier, regression harness, `reports/implementation/T-002A.md`.
 
 #### T-003 — AI service bootstrap (FastAPI)
 
