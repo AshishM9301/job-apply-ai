@@ -202,3 +202,41 @@ def test_startup_summary_lists_missing_production_names(
 
     for name in _SHARED_REQUIRED:
         assert name in caplog.text
+
+
+def test_inference_url_userinfo_is_never_logged(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setenv(
+        "APPLYSMART_AI_INFERENCE_BASE_URL", "http://user:SUPERSECRET@inference:11434"
+    )
+    safe = Settings().to_safe_dict()
+
+    with caplog.at_level(logging.INFO, logger="applysmart.ai.config"):
+        create_app()
+
+    assert safe["inference_base_url"] == "http://inference:11434/"
+    assert "SUPERSECRET" not in str(safe)
+    assert "SUPERSECRET" not in caplog.text
+    assert "user" not in str(safe["inference_base_url"])
+
+
+def test_unknown_ai_variable_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("APPLYSMART_AI_UNKNOWN_SETTING", SENTINEL)
+
+    with pytest.raises(ConfigurationError) as excinfo:
+        load_settings()
+
+    message = str(excinfo.value)
+    assert "APPLYSMART_AI_UNKNOWN_SETTING" in message
+    assert SENTINEL not in message
+
+
+def test_known_ai_variable_is_accepted(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("APPLYSMART_AI_INFERENCE_PROVIDER", "mock")
+    assert load_settings().inference_provider == "mock"
+
+
+def test_web_only_variable_is_ignored(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("APPLYSMART_PUBLIC_ORIGIN", "http://127.0.0.1:3000")
+    assert load_settings().app_env == "development"

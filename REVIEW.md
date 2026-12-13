@@ -324,7 +324,9 @@ proposal until a reproducible baseline exists and the owner approves the gate.
 | T-002A | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-13 | `reports/reviews/RV-003.md` |
 | T-002B | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-13 | `reports/reviews/RV-006.md` |
 | T-003 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-13 | `reports/reviews/RV-004.md` |
-| T-004 | READY | Independent QA | FAIL (web half blocked; RV8-SF-001/002) | 2026-12-13 | `reports/reviews/RV-008.md` |
+| T-004 | BLOCKED | Independent QA | FAIL (RV8-BLK-001, RV8-SF-001/002) | 2026-12-13 | `reports/reviews/RV-008.md` |
+| T-004A | BLOCKED | Independent QA | FAIL (RV9-SF-001) | 2026-12-13 | `reports/reviews/RV-009.md` |
+| T-004B | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-13 | `reports/reviews/RV-010.md` |
 | T-005–T-012 | TODO/BLOCKED | — | — | — | — |
 | T-013–T-019, T-013A–T-013F | TODO/BLOCKED | — | — | — | — |
 | T-020 | READY | — | — | — | — |
@@ -404,6 +406,38 @@ the inference base URL can be logged with embedded credentials (RV8-SF-001), and
 report nit (RV8-SUG-001: 32 contract tests, not 28). T-004 is not verified. Full findings:
 `reports/reviews/RV-008.md`.
 
+**T-004A review note (RV-009, 2026-12-13):** FAIL with one should-fix. RV8-BLK-001, RV8-SF-001,
+and RV8-SF-002 are independently confirmed fixed: `zod` 4.6.7 is an exact direct dependency and the
+frozen install passes; web 20 Vitest tests, lint, typecheck, and build without secrets pass; the AI
+container passes 57 tests with Ruff and mypy clean; the AI summary prints `http://inference:11434/`
+for a userinfo URL and rejects unknown `APPLYSMART_AI_*` names without values; the structure verifier
+exits 0. New finding **RV9-SF-001** (SHOULD FIX): the web schema accepts short (<32) session-cookie
+and HMAC secrets and a malformed Redis URL, although `.env.example` documents min 32 characters and
+`redis://` format (the AI side enforces them); a reviewer probe demonstrated all three accepted.
+RV9-SUG-001: instrumentation swallows `ConfigurationError` instead of failing fast at runtime.
+T-004 remains BLOCKED. Full findings: `reports/reviews/RV-009.md`.
+
+**T-004B review note (RV-010, 2026-12-13):** PASS (0 blockers, 0 should-fix, 0 suggestions).
+RV9-SF-001 and RV9-SUG-001 are independently confirmed fixed. The reviewer probe that failed in
+RV-009 now passes: short session-cookie/HMAC secrets and malformed or `http://` Redis URLs are
+rejected, while exactly-32-char secrets and `redis://`/`rediss://` URLs are accepted.
+`instrumentation.ts` now rethrows after a value-free log while keeping the build guard. Web 6
+files/30 tests, lint, typecheck, and build without secrets pass; AI container 57 tests, Ruff, and
+mypy pass; `pnpm run verify:structure` exits 0. Only the allowed files changed. T-004 is ready for
+its final re-review. Node 22 remains NOT VERIFIED. Full findings: `reports/reviews/RV-010.md`.
+
+**Manager decision (2026-12-13):** T-004A created (`prompts/fix-T-004-01.md`). `zod` is authorized as
+an exact-pinned direct dependency of `apps/web`; unknown `APPLYSMART_AI_*` variables must be rejected;
+`.env.example` names are canonical (`APPLYSMART_<NAME>` shared/web-owned, `APPLYSMART_AI_<NAME>`
+AI-only, `APPLYSMART_WEB_<NAME>` reserved for a future collision); URL userinfo must never be logged.
+T-004 stays `BLOCKED` until T-004A is implemented and T-004 is re-reviewed.
+
+**Manager decision (2026-12-13, after RV-009):** T-004B created (`prompts/fix-T-004-02.md`) to enforce
+the documented 32-character secret minimum and Redis URL scheme on the web side, and to make the
+instrumentation fail fast at runtime after a value-free log (RV9-SUG-001 included because fail-fast is
+an explicit T-004 objective). T-004A is `BLOCKED`; T-004 remains `BLOCKED` until T-004B is implemented
+and T-004 is re-reviewed.
+
 ### 8.5 Verified tasks
 
 | Task | Verified by | Date | Basis |
@@ -413,6 +447,7 @@ report nit (RV8-SUG-001: 32 contract tests, not 28). T-004 is not verified. Full
 | T-002A | Manager, after RV-003 PASS | 2026-12-13 | Independent review + Manager final gate (harness 9/9, verifier exit 0 twice, `pnpm run verify:structure` exit 0) |
 | T-003 | Manager, after RV-004 PASS | 2026-12-13 | Independent review + Manager final gate (21 Pytest tests in container, runtime health/readiness, uid 10001, loopback-only, fail-fast sentinel absent, structure verifier exit 0) |
 | T-002B | Manager, after RV-006 PASS | 2026-12-13 | Independent review + Manager final gate (five consecutive `test:e2e` runs 5/5, `pnpm run verify:structure` exit 0) |
+| T-004B | Manager, after RV-010 PASS | 2026-12-13 | Independent review + Manager final gate (web test/lint/typecheck/build exit 0, AI container 57 tests, structure verifier exit 0) |
 
 No other task has been marked `VERIFIED`. T-002 passed its final re-review (RV-007, 2026-12-13) and is
 recorded `VERIFIED`; T-004 is the next `READY` task.
@@ -421,16 +456,18 @@ recorded `VERIFIED`; T-004 is the next `READY` task.
 
 | Item | Risk | Owner | Required before |
 |---|---|---|---|
-| Owner approval of proposed decisions | Building the wrong architecture | Owner | T-024/T-040 etc. |
+| Owner approval of proposed decisions | ADR packet recorded; D-029 license and D-027 hosting remain | Owner | Before release |
 | Git initialization/hosting | Local commits exist, but no remote is configured | Owner | Before publishing/collaboration |
 | PowerShell 7 compatibility run | Verifier tested only on PS 5.1 | Platform Coder | When `pwsh` is available |
 | Verifier coverage gaps SUG-001–SUG-004 | Narrow false-negative risk in structure checks | Platform Coder | Optional hardening task |
 | T-001 verifier rejects post-install trees (RV2-BLK-001) | Blocks T-002 AC-12 and every later install/build task | Platform Coder | **Resolved by T-002A** (RV-005 confirmed AC-12 passes) |
-| Web toolchain not run on pinned Node 22 | Host Node 24 may mask a Node-22-only incompatibility | Web Coder | T-002 re-review |
+| Web toolchain not run on pinned Node 22 | Host Node 24 may mask a Node-22-only incompatibility | Web Coder | Before closing the debt |
 | Node 22 verification path | Determined feasible without host install: run the pnpm checks in a pinned `node:22` container with a clean dependency volume. NOT YET EXECUTED; compatibility stays unverified until it runs. | Web Coder | Before closing the debt |
 | RV2-SUG-001–005 | Stale README, generated `AGENTS.md`, workspace entry, unused Slot, floating Dockerfile syntax | Web Coder | Optional cleanup |
 | RV3-SUG-001–002 | Missing combined pruning+secret harness case; report wording | Platform Coder | Optional cleanup |
-| RV4-SUG-001 | FastAPI transitively pulls `opentelemetry-api` (no SDK/exporter); document and never add an exporter | AI Coder | T-004/T-049 |
+| RV4-SUG-001 | FastAPI transitively pulls `opentelemetry-api` (no SDK/exporter); document and never add an exporter | AI Coder | T-049 |
+| T-004 web half + AI config findings (RV8-BLK-001/SF-001/SF-002) | Contract enforced on one side; URL credential logging; unknown-variable mismatch | Web/AI Coder | **Resolved in T-004A** (RV-009 confirmed) |
+| Web secret/URL validation + runtime fail-fast (RV9-SF-001, RV9-SUG-001) | Weak production secret validation; server runs with invalid config | Web Coder | **Resolved by T-004B** (RV-010 PASS; Manager gate) |
 | E2E determinism (RV5-SF-001) | Required Playwright command was flaky and blocked T-002 verification | Web Coder | **Resolved by T-002B** (RV-006 PASS; Manager gate 5/5 ×5) |
 | Target hardware/engine benchmark | Unmeasured performance model | Owner/AI lead | T-017 |
 | Legal/privacy review | Retention/jurisdiction uncertainty | Owner/legal | T-008/T-011/T-050 |

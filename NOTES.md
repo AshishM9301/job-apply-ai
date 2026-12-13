@@ -27,14 +27,14 @@ board remains unchanged until the Manager records it.
 
 | Status | Count |
 |---|---:|
-| `READY` | 2 |
+| `READY` | 1 |
 | `TODO` | 50 |
-| `BLOCKED` | 8 |
+| `BLOCKED` | 10 |
 | `IN_PROGRESS` | 0 |
 | `IMPLEMENTED` | 0 |
 | `IN_REVIEW` | 0 |
-| `VERIFIED` | 5 |
-| **Total** | **65** |
+| `VERIFIED` | 6 |
+| **Total** | **67** |
 
 ### Phase summary
 
@@ -327,8 +327,10 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-004 — Configuration, secrets, and environment contract
 
-- **Status:** `READY`
+- **Status:** `BLOCKED` (RV8-BLK-001, RV8-SF-001, RV8-SF-002; awaiting T-004A and re-review)
 - **Prompt:** `prompts/task-004.md`
+- **Implementation:** `reports/implementation/T-004.md` (PARTIAL)
+- **Review:** `reports/reviews/RV-008.md` (FAIL)
 - **Objective:** Define the environment contract with typed validation in web and AI, and a safe
   `.env.example` containing placeholder names only.
 - **Requirements:** NFR-SEC-014, NFR-DEV-003
@@ -348,6 +350,58 @@ implement the evaluation infrastructure itself and are verified by their own met
 - **Performance:** Config validation is startup-only; no runtime claim.
 - **Deliverables:** Config modules, `.env.example`, tests,
   `reports/implementation/T-004.md`.
+
+#### T-004A — Environment contract completion and AI config corrections
+
+- **Status:** `BLOCKED` (RV9-SF-001; awaiting T-004B and re-review)
+- **Prompt:** `prompts/fix-T-004-01.md`
+- **Implementation:** `reports/implementation/T-004A.md`
+- **Review:** `reports/reviews/RV-009.md` (FAIL; RV8 findings resolved, web secret/URL validation gap)
+- **Objective:** Complete the web configuration half (authorized `zod` dependency), fix AI URL
+  redaction and unknown-variable handling, and prove cross-service duration semantics.
+- **Requirements:** NFR-SEC-014, NFR-PRIV-008, NFR-DEV-003
+- **Dependencies:** T-002, T-003, T-004 (partial), RV-008
+- **Scope:** Add exact-pinned `zod` to `apps/web`; web config module + instrumentation + tests; AI
+  `to_safe_dict` URL sanitization; reject unknown `APPLYSMART_AI_*`; docs alignment.
+- **Allowed paths:** `apps/web/src/server/config/**`, `apps/web/src/instrumentation.ts`,
+  `apps/web/package.json`, `pnpm-lock.yaml`, `apps/web/**` test files, `services/ai/src/config/**`,
+  `services/ai/src/api/main.py`, `services/ai/tests/**`, `.env.example`, `infrastructure/README.md`,
+  `reports/implementation/T-004A.md`
+- **Out of scope:** Other app code, planning documents, rewriting the T-004 report.
+- **Acceptance criteria:** Web config exists and is tested; no URL userinfo in logs; unknown AI
+  variables rejected; shared duration vectors identical; build without secrets; all suites pass.
+- **Required tests:** Web Vitest/lint/typecheck/build; AI container Pytest/Ruff/mypy; sentinel
+  redaction; structure verifier.
+- **Privacy/security:** Secrets and URL userinfo never logged; server-only boundary test.
+- **Performance:** N/A.
+- **Deliverables:** Web config module, AI fixes, tests, `reports/implementation/T-004A.md`.
+
+#### T-004B — Web secret/URL validation and runtime fail-fast
+
+- **Status:** `VERIFIED`
+- **Prompt:** `prompts/fix-T-004-02.md`
+- **Implementation:** `reports/implementation/T-004B.md`
+- **Review:** `reports/reviews/RV-010.md` (PASS)
+- **Verification:** RV-010 PASS and Manager final gate on 2026-12-13: web test/lint/typecheck/build
+  exit 0, AI container 57 tests passed, `pnpm run verify:structure` → `STRUCTURE OK` (exit 0).
+  Node 22 toolchain remains NOT VERIFIED (review debt).
+- **Objective:** Enforce the documented 32-character secret minimum and Redis URL scheme on the web
+  side, and make instrumentation fail fast at runtime.
+- **Requirements:** NFR-SEC-014, NFR-PRIV-008
+- **Dependencies:** T-004A, RV-009
+- **Scope:** Web schema refinements, Redis URL validation, instrumentation rethrow, tests.
+- **Allowed paths:** `apps/web/src/server/config/env.ts`, `env.test.ts`, `parsers.ts` (if needed),
+  `apps/web/src/instrumentation.ts`, `apps/web/src/instrumentation.test.ts` (if feasible),
+  `reports/implementation/T-004B.md`
+- **Out of scope:** AI code, `.env.example`, manifests, lockfile, planning documents, old reports.
+- **Acceptance criteria:** Short secrets and malformed Redis URL rejected with variable-only messages;
+  valid `redis://`/`rediss://` accepted; empty values absent in dev and required in production;
+  instrumentation rethrows at runtime but stays build-safe; all suites pass; structure verifier OK.
+- **Required tests:** Web Vitest/lint/typecheck/build; instrumentation fail-fast; AI container
+  regression; structure verifier.
+- **Privacy/security:** Redaction preserved; sentinel values never printed.
+- **Performance:** N/A.
+- **Deliverables:** Updated web config/instrumentation, tests, `reports/implementation/T-004B.md`.
 
 #### T-005 — Docker Compose topology and network isolation
 
@@ -834,7 +888,11 @@ implement the evaluation infrastructure itself and are verified by their own met
 - **Dependencies:** T-002
 - **Scope:** PDF.js worker; page/line reconstruction; limits (size/pages/chars); encrypted/scanned/
   empty detection; control-character cleanup; locator model; tests with synthetic PDFs.
-- **Allowed paths:** `apps/web/src/features/intake/**`, `apps/web/**` tests, `packages/ui/**`
+- **Allowed paths:** `apps/web/src/features/intake/**`, `apps/web/src/app/(tools)/intake/**`,
+  `apps/web/e2e/**`, `apps/web/**` tests, `packages/ui/**`, `apps/web/package.json`, `pnpm-lock.yaml`
+- **Manager authorization (2026-12-13):** `pdfjs-dist` may be added as an exact-pinned direct web
+  dependency with the lockfile update. A minimal `/intake` page is allowed so that browser-level
+  extraction and no-upload checks can run; T-029 extends it into the shared tool input.
 - **Out of scope:** Server upload, OCR, PDF generation (T-038), tool forms.
 - **Acceptance criteria:** Text PDF extracts correctly with page/line locators; scanned/encrypted/
   oversized files are rejected with actionable messages; no PDF binary is uploaded; XSS text is

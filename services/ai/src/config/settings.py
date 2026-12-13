@@ -1,5 +1,7 @@
 """Typed environment configuration for the AI service."""
 
+import os
+from collections.abc import Mapping
 from functools import lru_cache
 from typing import Any, Literal
 
@@ -17,6 +19,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from config.durations import MAX_DURATION_SECONDS, parse_duration
 
 REDACTED = "[REDACTED]"
+
+_ENV_PREFIX = "APPLYSMART_AI_"
 
 _MIN_SECRET_LENGTH = 32
 
@@ -144,7 +148,9 @@ class Settings(BaseSettings):
             "log_level": self.log_level,
             "inference_provider": self.inference_provider,
             "inference_base_url": (
-                str(self.inference_base_url) if self.inference_base_url is not None else None
+                _safe_url(self.inference_base_url)
+                if self.inference_base_url is not None
+                else None
             ),
             "inference_timeout_seconds": self.inference_timeout_seconds,
             "job_deadline_seconds": self.job_deadline_seconds,
@@ -163,8 +169,42 @@ class Settings(BaseSettings):
         return missing
 
 
+def _known_ai_variables() -> set[str]:
+    """Every environment name the settings model can consume."""
+    known: set[str] = set()
+    for name, field in Settings.model_fields.items():
+        alias = field.validation_alias
+        if isinstance(alias, AliasChoices):
+            known.update(choice for choice in alias.choices if isinstance(choice, str))
+        elif isinstance(alias, str):
+            known.add(alias)
+        else:
+            known.add(_ENV_PREFIX + name.upper())
+    return known
+
+
+def _unknown_ai_variables(environ: Mapping[str, str] | None = None) -> list[str]:
+    """AI-prefixed variables that no setting declares; other prefixes are ignored."""
+    source = os.environ if environ is None else environ
+    known = _known_ai_variables()
+    return sorted(
+        name for name in source if name.startswith(_ENV_PREFIX) and name not in known
+    )
+
+
+def _safe_url(url: AnyHttpUrl) -> str:
+    """Log scheme, host, port, and path only; URL userinfo is never emitted."""
+    port = f":{url.port}" if url.port is not None else ""
+    return f"{url.scheme}://{url.host}{port}{url.path}"
+
+
 def load_settings() -> Settings:
     """Load settings, converting validation errors into a value-free error."""
+    unknown = _unknown_ai_variables()
+    if unknown:
+        raise ConfigurationError(
+            "Invalid configuration for variable(s): " + ", ".join(unknown)
+        )
     try:
         return Settings()
     except ValidationError as exc:
