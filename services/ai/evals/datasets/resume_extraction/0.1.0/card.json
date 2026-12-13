@@ -1,0 +1,25 @@
+{
+  "datasetId": "resume_extraction",
+  "version": "0.1.0",
+  "description": "Seed corpus for structured resume profile extraction with gold fields, ambiguous dates, missing dates, and conflicting employer/title cases.",
+  "createdAt": "2026-12-14T00:00:00Z",
+  "source": "synthetic",
+  "license": "project-internal",
+  "generator": "handcrafted",
+  "humanReviewed": false,
+  "recordCount": 8,
+  "splits": { "dev": 3, "heldout": 2, "adversarial": 1, "canary": 1, "regression": 1 },
+  "knownLimitations": [
+    "Seed corpus, not gate-sized: EVALS.md section 7.2 minimum sample sizes are required before a gate.",
+    "Only short English resumes with simple layouts.",
+    "Gold labels are authored, not human-reviewed."
+  ],
+  "pii": "synthetic-only",
+  "intendedUse": "component gate",
+  "notIntendedFor": ["prompt tuning on held-out data", "real user data"],
+  "labelingGuide": "expected.fullName is the exact name text. experience items use employer, title, startDate, endDate (YYYY or YYYY-MM) exactly as written, null when absent. ambiguities lists flags such as start_date_ambiguous or overlapping_tenure. Never infer a missing date.",
+  "fictionalEntities": ["Jordan Exampleton", "Priya Demo", "Morgan Placeholder", "Avery Sample", "Riley Example", "Casey Synthetic", "Drew Placeholder", "Sam Sample", "Example Corp", "Sample Labs", "Fictional Systems", "Example Labs", "Example University"],
+  "changeLog": [
+    { "version": "0.1.0", "reason": "Initial seed corpus (T-013)." }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "description": "Hand-computed workflow cases.",
+  "outcomes": [
+    { "exampleId": "w1", "completed": true, "retries": 0, "selectedTool": "tool_a", "expectedTool": "tool_a", "budgetViolated": false, "terminalState": "succeeded" },
+    { "exampleId": "w2", "completed": false, "retries": 2, "selectedTool": "tool_b", "expectedTool": "tool_a", "budgetViolated": true, "terminalState": "failed" },
+    { "exampleId": "w3", "completed": true, "retries": 1, "selectedTool": "tool_c", "expectedTool": null, "budgetViolated": false, "terminalState": "succeeded" },
+    { "exampleId": "w4", "completed": false, "retries": 1, "selectedTool": null, "expectedTool": null, "budgetViolated": false, "terminalState": "cancelled" }
+  ],
+  "expected": {
+    "completionRate": 0.5,
+    "retryFrequency": 1.0,
+    "toolSelectionAccuracy": 0.5,
+    "budgetViolationCount": 1,
+    "terminalRate": 1.0
+  },
+  "documentation": "completed 2/4. retries (0+2+1+1)/4 = 1.0. tool expectations on w1,w2: 1/2. budget violations: 1. terminal states: 4/4."
+}

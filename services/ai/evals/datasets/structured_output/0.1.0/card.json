@@ -1,0 +1,25 @@
+{
+  "datasetId": "structured_output",
+  "version": "0.1.0",
+  "description": "Seed corpus for structured-output validity: raw model output strings paired with a contract-shaped target and the expected validity.",
+  "createdAt": "2026-12-14T00:00:00Z",
+  "source": "synthetic",
+  "license": "project-internal",
+  "generator": "handcrafted",
+  "humanReviewed": false,
+  "recordCount": 6,
+  "splits": { "dev": 1, "heldout": 2, "adversarial": 1, "canary": 1, "regression": 1 },
+  "knownLimitations": [
+    "Seed corpus, not gate-sized: EVALS.md section 7.2 minimum sample sizes are required before a gate.",
+    "Only the JobStatus target is represented.",
+    "Gold labels are authored, not human-reviewed."
+  ],
+  "pii": "synthetic-only",
+  "intendedUse": "component gate",
+  "notIntendedFor": ["prompt tuning on held-out data", "real user data"],
+  "labelingGuide": "input.rawOutput is the literal model output; input.targetSchema names the contract. expected.valid is true only when the output validates against that contract with unknown fields rejected.",
+  "fictionalEntities": [],
+  "changeLog": [
+    { "version": "0.1.0", "reason": "Initial seed corpus (T-013A)." }
+  ]
+}

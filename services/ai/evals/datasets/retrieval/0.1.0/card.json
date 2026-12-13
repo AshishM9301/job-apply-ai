@@ -1,0 +1,25 @@
+{
+  "datasetId": "retrieval",
+  "version": "0.1.0",
+  "description": "Seed corpus for evidence retrieval: queries paired with a small evidence set and gold relevant evidence IDs.",
+  "createdAt": "2026-12-14T00:00:00Z",
+  "source": "synthetic",
+  "license": "project-internal",
+  "generator": "handcrafted",
+  "humanReviewed": false,
+  "recordCount": 8,
+  "splits": { "dev": 3, "heldout": 2, "adversarial": 1, "canary": 1, "regression": 1 },
+  "knownLimitations": [
+    "Seed corpus, not gate-sized: EVALS.md section 7.2 minimum sample sizes are required before a gate.",
+    "Evidence sets are tiny (two or three items), so Recall@K is coarse.",
+    "Gold labels are authored, not human-reviewed."
+  ],
+  "pii": "synthetic-only",
+  "intendedUse": "component gate",
+  "notIntendedFor": ["prompt tuning on held-out data", "real user data"],
+  "labelingGuide": "input.query is the search query; input.evidence lists candidate items with stable ids. expected.relevantEvidenceIds lists every evidence id that genuinely answers the query. Ids must correspond to evidence entries in the same record.",
+  "fictionalEntities": ["Example Corp"],
+  "changeLog": [
+    { "version": "0.1.0", "reason": "Initial seed corpus (T-013)." }
+  ]
+}

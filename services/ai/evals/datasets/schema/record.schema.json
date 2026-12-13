@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "applysmart/eval-record",
+  "title": "EvaluationRecord",
+  "description": "One JSONL line in an evaluation split file. Validated by datasets/validate.py.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "datasetId",
+    "datasetVersion",
+    "split",
+    "task",
+    "sourceTemplateId",
+    "input",
+    "expected",
+    "labels",
+    "metadata"
+  ],
+  "properties": {
+    "id": { "type": "string", "minLength": 1, "pattern": "^[a-z0-9_]+$" },
+    "datasetId": { "type": "string", "minLength": 1 },
+    "datasetVersion": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "split": { "enum": ["dev", "heldout", "adversarial", "canary", "regression"] },
+    "task": { "type": "string", "minLength": 1 },
+    "sourceTemplateId": { "type": "string", "minLength": 1 },
+    "input": {
+      "type": "object",
+      "minProperties": 1,
+      "description": "Task-specific input. The per-dataset fields are documented in the dataset card."
+    },
+    "expected": {
+      "type": "object",
+      "minProperties": 1,
+      "description": "Task-specific gold label. Documented in the dataset card."
+    },
+    "labels": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["humanReviewed", "reviewNotes"],
+      "properties": {
+        "humanReviewed": { "type": "boolean" },
+        "reviewNotes": { "type": ["string", "null"] }
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["synthetic", "license", "createdAt", "generator"],
+      "properties": {
+        "synthetic": { "const": true },
+        "license": { "const": "project-internal" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "generator": { "enum": ["handcrafted", "model-assisted", "mixed"] }
+      }
+    },
+    "canary": {
+      "type": "string",
+      "pattern": "^CANARY_[A-Z0-9_]+$",
+      "description": "Synthetic sentinel. Must be unique and may only appear in canary/adversarial splits."
+    }
+  }
+}

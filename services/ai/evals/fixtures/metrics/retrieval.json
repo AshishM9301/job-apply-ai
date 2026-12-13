@@ -1,0 +1,74 @@
+{
+  "description": "Hand-computed retrieval cases over ranked ID lists.",
+  "cases": [
+    {
+      "id": "perfect_recall",
+      "metric": "recall_at_k",
+      "ranked": ["a", "b"],
+      "relevant": ["a", "b"],
+      "k": 2,
+      "expected": { "value": 1.0, "n": 2 },
+      "documentation": "2 of 2 relevant in top 2 -> 1.0"
+    },
+    {
+      "id": "partial_recall",
+      "metric": "recall_at_k",
+      "ranked": ["a", "c"],
+      "relevant": ["a", "b"],
+      "k": 2,
+      "expected": { "value": 0.5, "n": 2 },
+      "documentation": "1 of 2 relevant -> 0.5"
+    },
+    {
+      "id": "partial_precision",
+      "metric": "precision_at_k",
+      "ranked": ["a", "c"],
+      "relevant": ["a", "b"],
+      "k": 2,
+      "expected": { "value": 0.5, "n": 2 },
+      "documentation": "1 relevant of 2 returned -> 0.5"
+    },
+    {
+      "id": "mrr_second",
+      "metric": "mrr",
+      "ranked": ["x", "a"],
+      "relevant": ["a"],
+      "expected": { "value": 0.5, "n": 1 },
+      "documentation": "first relevant at rank 2 -> 1/2"
+    },
+    {
+      "id": "mrr_none",
+      "metric": "mrr",
+      "ranked": ["x"],
+      "relevant": ["a"],
+      "expected": { "value": 0.0, "n": 1 },
+      "documentation": "no relevant id in the ranking -> 0.0"
+    },
+    {
+      "id": "empty_relevant",
+      "metric": "recall_at_k",
+      "ranked": ["a"],
+      "relevant": [],
+      "k": 1,
+      "expected": { "value": null, "n": 0, "undefinedReason": "no relevant ids" },
+      "documentation": "no gold relevant ids -> undefined"
+    },
+    {
+      "id": "duplicate_ranked_ids",
+      "metric": "recall_at_k",
+      "ranked": ["a", "a"],
+      "relevant": ["a"],
+      "k": 1,
+      "expected": { "error": "duplicate ranked ids are not allowed" },
+      "documentation": "duplicates are an input error, not an undefined metric"
+    },
+    {
+      "id": "tie_ranking",
+      "metric": "rank_ids",
+      "ids": ["a", "b", "c"],
+      "scores": [1.0, 2.0, 1.0],
+      "expected": { "ranking": ["b", "a", "c"] },
+      "documentation": "b wins on score; a and c tie at 1.0 and keep input order"
+    }
+  ]
+}

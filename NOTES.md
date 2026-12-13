@@ -27,14 +27,14 @@ board remains unchanged until the Manager records it.
 
 | Status | Count |
 |---|---:|
-| `READY` | 0 |
-| `TODO` | 49 |
+| `READY` | 1 |
+| `TODO` | 47 |
 | `BLOCKED` | 12 |
 | `IN_PROGRESS` | 0 |
 | `IMPLEMENTED` | 0 |
 | `IN_REVIEW` | 0 |
-| `VERIFIED` | 8 |
-| **Total** | **69** |
+| `VERIFIED` | 10 |
+| **Total** | **70** |
 
 ### Phase summary
 
@@ -452,10 +452,14 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-007 — Contract pipeline (Pydantic → JSON Schema → Zod/TypeScript)
 
-- **Status:** `BLOCKED` (RV12-SF-001, RV12-SF-002; awaiting T-007A and re-review)
+- **Status:** `VERIFIED`
 - **Prompt:** `prompts/task-007.md`
 - **Implementation:** `reports/implementation/T-007.md`
-- **Review:** `reports/reviews/RV-012.md` (FAIL; all 11 ACs pass, two implementation-rule findings)
+- **Reviews:** `reports/reviews/RV-012.md` (FAIL), `RV-013` (FAIL), `RV-014` (T-007B PASS), `RV-015.md`
+  (final re-review PASS)
+- **Verification:** RV-015 PASS and Manager final gate on 2026-12-14: AI container 69 passed, contracts
+  test/typecheck/build exit 0, drift `-Check` exit 0, web 48 passed, `STRUCTURE OK`. All prior findings
+  resolved. Node 22 toolchain remains NOT VERIFIED.
 - **Objective:** Establish the single-source-of-truth schema pipeline and the base job/error envelope.
 - **Requirements:** FR-JOB-009, NFR-DEV-003, D-006
 - **Dependencies:** T-002, T-003
@@ -625,7 +629,13 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-013 — Evaluation dataset schema and synthetic seed corpus
 
-- **Status:** `TODO`
+- **Status:** `VERIFIED`
+- **Prompt:** `prompts/task-013.md`
+- **Implementation:** `reports/implementation/T-013.md`
+- **Review:** `reports/reviews/RV-016.md` (PASS)
+- **Verification:** RV-016 PASS and Manager final gate on 2026-12-14: validator `VALIDATION OK` (exit 0),
+  mounted dataset Pytest 13 passed, `STRUCTURE OK`. RV14-SUG-001 (malformed card JSON traceback) is an
+  accepted non-blocking follow-up.
 - **Objective:** Establish evaluation dataset governance and create a versioned synthetic seed corpus
   with gold labels, edge cases, injection cases, and split hashes.
 - **Requirements:** NFR-EVAL-001, NFR-EVAL-003, NFR-EVAL-012, NFR-EVAL-014, D-015, D-031
@@ -634,7 +644,7 @@ implement the evaluation infrastructure itself and are verified by their own met
   missing-data, and contradictory cases; prompt-injection corpus; `dev`/`heldout`/`adversarial`/
   `canary`/`regression` splits; split-by-source and dedupe rules; validator; PII/canary scan; dataset
   version and SHA-256 registry; no-tuning-on-held-out policy.
-- **Allowed paths:** `services/ai/evals/**`
+- **Allowed paths:** `services/ai/evals/**`, `services/ai/tests/**` (dataset validator tests only)
 - **Out of scope:** Eval harness (T-015), metric adapters (T-013A), real user data, live model runs.
 - **Acceptance criteria:** All records validate; splits are disjoint and hashed; labels are documented
   and human-reviewable; no real PII; canary strings are unique; injection cases are safe sentinels;
@@ -648,7 +658,10 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-013A — Component datasets and deterministic metric adapters
 
-- **Status:** `TODO`
+- **Status:** `BLOCKED` (RV17-SF-001, RV17-SF-002; awaiting T-013A1 and re-review)
+- **Prompt:** `prompts/task-013A.md`
+- **Implementation:** `reports/implementation/T-013A.md`
+- **Review:** `reports/reviews/RV-017.md` (FAIL; metric layer green, two metric-rule findings)
 - **Objective:** Build the per-component datasets and unit-tested metric evaluators used by every
   component gate.
 - **Requirements:** NFR-EVAL-002, NFR-EVAL-004, NFR-EVAL-008, D-031, D-032
@@ -671,7 +684,23 @@ implement the evaluation infrastructure itself and are verified by their own met
 - **Deliverables:** Component datasets, evaluators, fixtures, tests,
   `reports/implementation/T-013A.md`.
 
-#### T-013B — Workflow evaluation suite
+#### T-013A1 — Verifier FP/FN definitions and metric intervals
+
+- **Status:** `READY`
+- **Prompt:** `prompts/fix-T-013A-01.md`
+- **Objective:** Correct the swapped verifier FP/FN metrics, add Wilson/bootstrap intervals per policy, unify undefined-input handling, and record macro-averaging policy.
+- **Requirements:** NFR-EVAL-004, NFR-EVAL-008, D-032
+- **Dependencies:** T-013A, RV-017
+- **Scope:** Evaluator modules, metric fixtures, evaluator tests, mutated fixture, report.
+- **Allowed paths:** `services/ai/evals/evaluators/**`, `services/ai/evals/fixtures/**`, `services/ai/evals/tests/**`, `reports/implementation/T-013A1.md`
+- **Out of scope:** Datasets, validator, planning documents, old reports.
+- **Acceptance criteria:** FP/FN match EVALS and a swap-detecting test exists; all proportion metrics carry Wilson intervals and F1/macro/MRR carry seeded bootstrap intervals; undefined handling is consistent; macro policy documented; mutated fixture rejected; all suites pass.
+- **Required tests:** Mounted evaluator Pytest, Ruff/mypy, validator, existing AI suite, structure verifier.
+- **Privacy/security:** Synthetic fixtures; ID-only details; no network or secrets.
+- **Performance:** N/A.
+- **Deliverables:** Corrected metrics, fixtures, tests, `reports/implementation/T-013A1.md`.
+
+#### T-013B - Workflow evaluation suite
 
 - **Status:** `TODO`
 - **Objective:** Evaluate graph state transitions, routing, tool selection, retries, failure recovery,

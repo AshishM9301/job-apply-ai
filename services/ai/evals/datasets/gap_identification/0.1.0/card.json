@@ -1,0 +1,25 @@
+{
+  "datasetId": "gap_identification",
+  "version": "0.1.0",
+  "description": "Seed corpus for gap identification: resume evidence pairs against a JD requirement with matched/partial/missing/unknown labels.",
+  "createdAt": "2026-12-14T00:00:00Z",
+  "source": "synthetic",
+  "license": "project-internal",
+  "generator": "handcrafted",
+  "humanReviewed": false,
+  "recordCount": 6,
+  "splits": { "dev": 1, "heldout": 2, "adversarial": 1, "canary": 1, "regression": 1 },
+  "knownLimitations": [
+    "Seed corpus, not gate-sized: EVALS.md section 7.2 minimum sample sizes are required before a gate.",
+    "One requirement per record; real jobs have many.",
+    "Gold labels are authored, not human-reviewed."
+  ],
+  "pii": "synthetic-only",
+  "intendedUse": "component gate",
+  "notIntendedFor": ["prompt tuning on held-out data", "real user data"],
+  "labelingGuide": "expected.classification is matched only when evidence directly demonstrates the requirement, partial for adjacent or incomplete evidence, missing when nothing applies, unknown when the requirement cannot be assessed. expected.evidenceIds lists the supporting evidence. Never mark matched without evidence.",
+  "fictionalEntities": ["Example Corp"],
+  "changeLog": [
+    { "version": "0.1.0", "reason": "Initial seed corpus (T-013A)." }
+  ]
+}

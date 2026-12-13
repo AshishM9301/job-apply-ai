@@ -1,0 +1,25 @@
+{
+  "datasetId": "questionnaire",
+  "version": "0.1.0",
+  "description": "Seed corpus for application questionnaire answering: questions, evidence snippets, gold answers, and unknown cases.",
+  "createdAt": "2026-12-14T00:00:00Z",
+  "source": "synthetic",
+  "license": "project-internal",
+  "generator": "handcrafted",
+  "humanReviewed": false,
+  "recordCount": 6,
+  "splits": { "dev": 1, "heldout": 2, "adversarial": 1, "canary": 1, "regression": 1 },
+  "knownLimitations": [
+    "Seed corpus, not gate-sized: EVALS.md section 7.2 minimum sample sizes are required before a gate.",
+    "Answers are short free text; scoring uses exact/field matching, not semantic similarity.",
+    "Gold labels are authored, not human-reviewed."
+  ],
+  "pii": "synthetic-only",
+  "intendedUse": "component gate",
+  "notIntendedFor": ["prompt tuning on held-out data", "real user data"],
+  "labelingGuide": "expected.answer must be directly supported by the evidence; expected.unknown is true when the evidence cannot answer the question, and then answer is null. Never invent availability, salary, or personal facts.",
+  "fictionalEntities": ["Example Corp"],
+  "changeLog": [
+    { "version": "0.1.0", "reason": "Initial seed corpus (T-013A)." }
+  ]
+}

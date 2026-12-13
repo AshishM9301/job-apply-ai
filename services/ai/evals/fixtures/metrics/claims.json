@@ -1,0 +1,23 @@
+{
+  "description": "Hand-computed claim verification cases. c1..c4: gold [S,S,U,U], predicted [S,U,S,U].",
+  "primary": {
+    "gold": ["supported", "supported", "unsupported", "unsupported"],
+    "predicted": ["supported", "unsupported", "supported", "unsupported"],
+    "exampleIds": ["c1", "c2", "c3", "c4"],
+    "expected": {
+      "supportedRate": 0.5,
+      "unsupportedRate": 0.5,
+      "falsePositiveRate": 0.5,
+      "falseNegativeRate": 0.5,
+      "acceptedUnsupported": 1
+    },
+    "documentation": "2 gold supported, 1 kept -> 0.5. 2 gold unsupported, 1 rejected -> 0.5. FP = 1 wrongly accepted of 2 unsupported -> 0.5. FN = 1 wrongly rejected of 2 supported -> 0.5. Accepted unsupported count = 1."
+  },
+  "zero_supported": {
+    "gold": ["unsupported"],
+    "predicted": ["unsupported"],
+    "exampleIds": ["z1"],
+    "expected": { "supportedRate": null, "falseNegativeRate": null },
+    "documentation": "no gold-supported examples -> undefined, never 0 or 1"
+  }
+}

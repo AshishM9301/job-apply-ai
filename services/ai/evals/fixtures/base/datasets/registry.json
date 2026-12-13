@@ -1,0 +1,36 @@
+{
+    "schemaVersion":  "1.0.0",
+    "datasets":  [
+                     {
+                         "datasetId":  "fixture_dataset",
+                         "version":  "0.1.0",
+                         "splits":  {
+                                        "dev":  {
+                                                    "path":  "fixture_dataset/0.1.0/dev.jsonl",
+                                                    "records":  1,
+                                                    "sha256":  "3e11b2cc769ba18b20501319a4a8533ec34da12f23f0fa413143121acecf7457"
+                                                },
+                                        "heldout":  {
+                                                        "path":  "fixture_dataset/0.1.0/heldout.jsonl",
+                                                        "records":  1,
+                                                        "sha256":  "300a44604658af90cf6db3e205471501cffc154f5fcf6dd8c39de75ea76aaf60"
+                                                    },
+                                        "adversarial":  {
+                                                            "path":  "fixture_dataset/0.1.0/adversarial.jsonl",
+                                                            "records":  1,
+                                                            "sha256":  "7ad1903cd3420077a26ef30f4e921167d31b7fd3acfd1603fa4a4bab4d5fde1e"
+                                                        },
+                                        "canary":  {
+                                                       "path":  "fixture_dataset/0.1.0/canary.jsonl",
+                                                       "records":  1,
+                                                       "sha256":  "6c7e8a2b5791d90092eea5285d67f8859769b60c8e5a4bb39840b90fbaaeab92"
+                                                   },
+                                        "regression":  {
+                                                           "path":  "fixture_dataset/0.1.0/regression.jsonl",
+                                                           "records":  1,
+                                                           "sha256":  "f59be52ed93efc586a0f2697845b40ddd04c384906e4d084178d02259de80c59"
+                                                       }
+                                    }
+                     }
+                 ]
+}

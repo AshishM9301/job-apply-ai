@@ -1,0 +1,25 @@
+{
+  "datasetId": "claim_verification",
+  "version": "0.1.0",
+  "description": "Seed corpus for claim verification with balanced supported and unsupported claims, each with evidence text.",
+  "createdAt": "2026-12-14T00:00:00Z",
+  "source": "synthetic",
+  "license": "project-internal",
+  "generator": "handcrafted",
+  "humanReviewed": false,
+  "recordCount": 8,
+  "splits": { "dev": 3, "heldout": 2, "adversarial": 1, "canary": 1, "regression": 1 },
+  "knownLimitations": [
+    "Seed corpus, not gate-sized: EVALS.md section 7.2 minimum sample sizes are required before a gate.",
+    "Claims and evidence are short single sentences.",
+    "Gold labels are authored, not human-reviewed."
+  ],
+  "pii": "synthetic-only",
+  "intendedUse": "component gate",
+  "notIntendedFor": ["prompt tuning on held-out data", "real user data"],
+  "labelingGuide": "expected.status is supported only when the evidence text directly entails the claim. Numbers, employers, and certifications in the claim require explicit evidence; otherwise the status is unsupported.",
+  "fictionalEntities": [],
+  "changeLog": [
+    { "version": "0.1.0", "reason": "Initial seed corpus (T-013)." }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "description": "Wilson score interval reference values at 95% confidence.",
+  "wilson": [
+    { "successes": 50, "n": 100, "expected": [0.4038, 0.5962], "documentation": "standard reference: 0.4038..0.5962" },
+    { "successes": 0, "n": 10, "expected": [0.0, 0.2775], "documentation": "z=1.96: upper = 0.2775" },
+    { "successes": 10, "n": 10, "expected": [0.7225, 1.0], "documentation": "symmetric to 0/10" },
+    { "successes": 1, "n": 1, "expected": [0.2065, 1.0], "documentation": "single success: lower ~0.2065" }
+  ],
+  "invalid": [
+    { "successes": 0, "n": 0 },
+    { "successes": 2, "n": 1 },
+    { "successes": -1, "n": 1 }
+  ]
+}

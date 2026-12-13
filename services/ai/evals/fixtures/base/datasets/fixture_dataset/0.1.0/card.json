@@ -1,0 +1,19 @@
+{
+  "datasetId": "fixture_dataset",
+  "version": "0.1.0",
+  "description": "Minimal valid corpus used by the dataset validator tests.",
+  "createdAt": "2026-12-14T00:00:00Z",
+  "source": "synthetic",
+  "license": "project-internal",
+  "generator": "handcrafted",
+  "humanReviewed": false,
+  "recordCount": 5,
+  "splits": { "dev": 1, "heldout": 1, "adversarial": 1, "canary": 1, "regression": 1 },
+  "knownLimitations": ["Test fixture only."],
+  "pii": "synthetic-only",
+  "intendedUse": "validator tests",
+  "notIntendedFor": ["any model evaluation"],
+  "labelingGuide": "Fixture records are correct by construction.",
+  "fictionalEntities": ["Fixture Person"],
+  "changeLog": [{ "version": "0.1.0", "reason": "Initial fixture." }]
+}

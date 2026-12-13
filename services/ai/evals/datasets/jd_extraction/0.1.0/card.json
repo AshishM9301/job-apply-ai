@@ -1,0 +1,25 @@
+{
+  "datasetId": "jd_extraction",
+  "version": "0.1.0",
+  "description": "Seed corpus for job description extraction with mandatory/optional requirements, responsibilities, and contradictory requirements.",
+  "createdAt": "2026-12-14T00:00:00Z",
+  "source": "synthetic",
+  "license": "project-internal",
+  "generator": "handcrafted",
+  "humanReviewed": false,
+  "recordCount": 8,
+  "splits": { "dev": 3, "heldout": 2, "adversarial": 1, "canary": 1, "regression": 1 },
+  "knownLimitations": [
+    "Seed corpus, not gate-sized: EVALS.md section 7.2 minimum sample sizes are required before a gate.",
+    "Requirements are normalized to short phrases, not a skill taxonomy.",
+    "Gold labels are authored, not human-reviewed."
+  ],
+  "pii": "synthetic-only",
+  "intendedUse": "component gate",
+  "notIntendedFor": ["prompt tuning on held-out data", "real user data"],
+  "labelingGuide": "expected.role and company come from the text. mandatory lists explicit required items; optional lists nice-to-have/bonus items. ambiguities flags contradictions such as contradictory_experience. Never add a requirement absent from the text.",
+  "fictionalEntities": ["Example Corp", "Sample Labs", "Fictional Systems", "Example Labs", "Placeholder Industries"],
+  "changeLog": [
+    { "version": "0.1.0", "reason": "Initial seed corpus (T-013)." }
+  ]
+}

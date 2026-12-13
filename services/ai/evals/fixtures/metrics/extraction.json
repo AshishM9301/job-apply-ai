@@ -1,0 +1,17 @@
+{
+  "description": "Hand-computed extraction cases with documented normalization.",
+  "cases": [
+    {
+      "id": "mixed_fields",
+      "references": [{ "skills": ["Python", "SQL"], "title": "Engineer" }],
+      "predictions": [{ "skills": ["Python"], "title": "engineer " }],
+      "fields": ["skills", "title"],
+      "expectedExactMatch": { "value": 0.5, "n": 2 },
+      "expectedPrecision": { "skills": 1.0, "title": 1.0 },
+      "expectedRecall": { "skills": 0.5, "title": 1.0 },
+      "expectedF1": { "skills": 0.6666666667, "title": 1.0 },
+      "expectedAccounting": { "missing": 1, "extra": 0, "incorrect": 1 },
+      "documentation": "title matches after case/whitespace normalization. skills: tp=1 fn=1 -> recall 1/2, precision 1/1, f1 2/3. Accounting counts the missing skill and the differing non-empty field."
+    }
+  ]
+}

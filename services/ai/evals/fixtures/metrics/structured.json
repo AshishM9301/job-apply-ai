@@ -1,0 +1,15 @@
+{
+  "description": "Hand-computed structured-output cases.",
+  "outcomes": [
+    { "exampleId": "s1", "firstPassValid": true, "repairedValid": false, "accepted": true },
+    { "exampleId": "s2", "firstPassValid": false, "repairedValid": true, "accepted": true },
+    { "exampleId": "s3", "firstPassValid": false, "repairedValid": false, "accepted": false },
+    { "exampleId": "s4", "firstPassValid": false, "repairedValid": false, "accepted": true }
+  ],
+  "expected": {
+    "validity": 0.25,
+    "postRepairValidity": 0.5,
+    "invalidAccepted": 1
+  },
+  "documentation": "first pass valid: 1/4. valid after repair: 2/4. accepted while invalid: s4 -> 1."
+}

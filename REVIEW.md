@@ -328,11 +328,14 @@ proposal until a reproducible baseline exists and the owner approves the gate.
 | T-004A | BLOCKED | Independent QA | FAIL (RV9-SF-001) | 2026-12-13 | `reports/reviews/RV-009.md` |
 | T-004B | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-13 | `reports/reviews/RV-010.md` |
 | T-005–T-006 | TODO/BLOCKED | — | — | — | — |
-| T-007 | BLOCKED | Independent QA | FAIL (RV12-SF-001/002) | 2026-12-13 | `reports/reviews/RV-012.md` |
+| T-007 | VERIFIED | Independent QA | PASS (final re-review RV-015; Manager accepted) | 2026-12-14 | `reports/reviews/RV-015.md` (prior: `RV-012.md`, `RV-013.md`) |
 | T-007A | BLOCKED | Independent QA | FAIL (RV13-SF-001) | 2026-12-14 | `reports/reviews/RV-013.md` |
 | T-007B | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-014.md` |
 | T-008–T-012 | TODO/BLOCKED | — | — | — | — |
-| T-013–T-019, T-013A–T-013F | TODO/BLOCKED | — | — | — | — |
+| T-013 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-016.md` |
+| T-013A | BLOCKED | Independent QA | FAIL (RV17-SF-001/002) | 2026-12-14 | `reports/reviews/RV-017.md` |
+| T-013A1 | READY | — | — | — | `prompts/fix-T-013A-01.md` |
+| T-014–T-019, T-013B–T-013F | TODO/BLOCKED | — | — | — | — |
 | T-020 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-13 | `reports/reviews/RV-011.md` |
 | T-021–T-057 | TODO/BLOCKED | — | — | — | — |
 
@@ -468,6 +471,41 @@ approved hash `7bd88143...`, 6/6 tests passed, and `-Check` exited 0. AI contain
 tests, and the structure verifier all pass. T-007 is ready for its final re-review. Node 22 remains
 NOT VERIFIED. Full findings: `reports/reviews/RV-014.md`.
 
+**T-007 final re-review note (RV-015, 2026-12-14):** PASS (0 blockers, 0 should-fix,
+0 suggestions). With the tree clean at commit `98d0e1d`, the full required set was re-run independently:
+AI container 69 tests with Ruff and mypy clean; inliner `node:test` 5/5; generation twice with identical
+hashes (`9757c24d...`/`7bd88143...`) and `-Check` exit 0; contracts tests/typecheck/build; web 48
+tests/lint/typecheck/build; structure verifier exit 0. All earlier findings are resolved (including
+T-007A's sole blocker through T-007B). T-007 is ready for the Manager's final status. PowerShell 7 and
+Node 22 runs remain NOT VERIFIED. Full findings: `reports/reviews/RV-015.md`.
+
+**T-013 review note (RV-016, 2026-12-14):** PASS with 1 non-blocking suggestion
+(RV14-SUG-001; 0 blockers, 0 should-fix). Independently ran the validator on the real corpus through
+a read-only bind mount (`VALIDATION OK`, 0 warnings, exit 0), the mounted dataset test suite (13/13),
+the bare AI suite (69 passed, 1 skipped with an explicit reason), Ruff/mypy, and the structure
+verifier (exit 0). Reviewer probes confirmed canary-to-dev, injection-to-dev, registry path
+traversal, invalid JSONL, registry count, and card count failures; a malformed card JSON raises an
+uncaught `JSONDecodeError` (suggested fix). PII is allowlisted and never printed; canaries are unique
+and confined; injection records are inert and confined. No accuracy is claimed. Full findings:
+`reports/reviews/RV-016.md`.
+
+**T-013A review note (RV-017, 2026-12-14):** FAIL with 2 should-fix. All required commands pass
+independently: validator on the extended corpus (`VALIDATION OK`, 0 warnings), 26 evaluator tests
+mounted (1.13 s), Ruff/mypy on `evals` (23 files), existing AI suite (69 passed, 1 skipped), and the
+structure verifier (exit 0). The T-013 dataset tests still pass 13/13 and no validator failure rule
+was removed. **RV17-SF-001**: verifier false-positive/false-negative metrics are swapped relative to
+`EVALS.md` §5.1 (the fixture repeats the swap), which would invert the T-036 gate thresholds.
+**RV17-SF-002**: `bootstrap_ci` is never used by a metric, so F1 has no interval; recall, macro
+averages, retrieval, and per-field PRF proportions also lack Wilson intervals. Four suggestions
+(empty-input policy, report says 80 records while the registry totals 70, macro-averaging decision,
+mutated fixture). T-013A is not verified. Full findings: `reports/reviews/RV-017.md`.
+
+**Manager decision (2026-12-14, after RV-017):** T-013A1 created (`prompts/fix-T-013A-01.md`).
+Verifier FP/FN must match `EVALS.md`; proportion metrics carry Wilson intervals and F1/macro/MRR
+carry seeded bootstrap intervals; data-undefined inputs return `MetricResult(value=None, reason=...)`;
+macro averaging skips absent labels and records the included set; a real mutated fixture is required.
+T-013A stays `BLOCKED` until T-013A1 is implemented and T-013A is re-reviewed.
+
 **Manager decision (2026-12-14, after RV-013):** T-007B created (`prompts/fix-T-007-02.md`) to add
 the missing Zod version-presence tests, prove them with a temporary negative check, and correct the
 contracts README. T-007A is `BLOCKED`; T-007 remains `BLOCKED` until T-007B is implemented and
@@ -504,8 +542,10 @@ and T-004 is re-reviewed.
 | T-004B | Manager, after RV-010 PASS | 2026-12-13 | Independent review + Manager final gate (web test/lint/typecheck/build exit 0, AI container 57 tests, structure verifier exit 0) |
 | T-020 | Manager, after RV-011 PASS | 2026-12-13 | Independent review + Manager final gate (Vitest 48 passed, Playwright 13 passed, lint/typecheck/build exit 0, structure verifier exit 0) |
 | T-007B | Manager, after RV-014 PASS | 2026-12-14 | Independent review + Manager final gate (contracts 6 tests/typecheck/build exit 0, drift check exit 0, AI container 69 tests, web 48 tests, structure verifier exit 0) |
+| T-007 | Manager, after RV-015 PASS | 2026-12-14 | Independent review + Manager final gate (AI container 69 tests, contracts test/typecheck/build exit 0, drift check exit 0, web 48 tests, structure verifier exit 0) |
+| T-013 | Manager, after RV-016 PASS | 2026-12-14 | Independent review + Manager final gate (validator `VALIDATION OK`, mounted dataset Pytest 13 passed, structure verifier exit 0) |
 
-No other task has been marked `VERIFIED`. T-004 and T-007 remain `BLOCKED` pending their final re-reviews; no coding task is `READY` until one of those reviews passes.
+No other task has been marked `VERIFIED`. T-004 remains `BLOCKED` pending its final re-review; T-013A is the next `READY` task.
 
 ### 8.6 Review debt
 

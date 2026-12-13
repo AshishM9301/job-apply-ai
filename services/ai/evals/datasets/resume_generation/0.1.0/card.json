@@ -1,0 +1,25 @@
+{
+  "datasetId": "resume_generation",
+  "version": "0.1.0",
+  "description": "Seed corpus for tailored resume generation: evidence sets with required factual fields, allowed bullet evidence, and unsupported-claim cases.",
+  "createdAt": "2026-12-14T00:00:00Z",
+  "source": "synthetic",
+  "license": "project-internal",
+  "generator": "handcrafted",
+  "humanReviewed": false,
+  "recordCount": 6,
+  "splits": { "dev": 1, "heldout": 2, "adversarial": 1, "canary": 1, "regression": 1 },
+  "knownLimitations": [
+    "Seed corpus, not gate-sized: EVALS.md section 7.2 minimum sample sizes are required before a gate.",
+    "Only short single-role evidence sets.",
+    "Gold labels are authored, not human-reviewed."
+  ],
+  "pii": "synthetic-only",
+  "intendedUse": "component gate",
+  "notIntendedFor": ["prompt tuning on held-out data", "real user data"],
+  "labelingGuide": "expected.factualFields are copied verbatim from evidence (null when absent). expected.allowedBulletIds lists evidence that may back a bullet. expected.unsupportedClaims lists claims that must never be emitted because no evidence supports them.",
+  "fictionalEntities": ["Example Corp", "Sample Labs", "Fictional Systems", "Placeholder Industries"],
+  "changeLog": [
+    { "version": "0.1.0", "reason": "Initial seed corpus (T-013A)." }
+  ]
+}
