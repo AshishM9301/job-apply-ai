@@ -27,13 +27,13 @@ board remains unchanged until the Manager records it.
 
 | Status | Count |
 |---|---:|
-| `READY` | 1 |
+| `READY` | 0 |
 | `TODO` | 38 |
 | `BLOCKED` | 14 |
 | `IN_PROGRESS` | 0 |
 | `IMPLEMENTED` | 0 |
 | `IN_REVIEW` | 0 |
-| `VERIFIED` | 21 |
+| `VERIFIED` | 22 |
 | **Total** | **74** |
 
 ### Phase summary
@@ -787,8 +787,13 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-013D1 — Attack coverage, canary resolution, and report metadata
 
-- **Status:** `READY`
+- **Status:** `VERIFIED`
 - **Prompt:** `prompts/fix-T-013D-01.md`
+- **Implementation:** `reports/implementation/T-013D1.md`
+- **Review:** `reports/reviews/RV-033.md` (PASS)
+- **Verification:** RV-033 PASS and Manager final gate on 2026-12-14: dataset validator `VALIDATION OK`,
+  mounted evals suite 115 passed, Ruff/mypy exit 0, AI suite 210 passed + 1 skipped,
+  `STRUCTURE OK`. RV33-SUG-001/002 are non-blocking follow-ups.
 - **Objective:** Reach two cases per attack type (including homoglyph), detect real canary sentinel values, and complete CLI/report metadata.
 - **Requirements:** NFR-EVAL-002, NFR-EVAL-011, NFR-SEC-009
 - **Dependencies:** T-013D, RV-032

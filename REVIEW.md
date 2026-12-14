@@ -339,7 +339,7 @@ proposal until a reproducible baseline exists and the owner approves the gate.
 | T-013D1 | READY | Independent QA | PASS | 2026-12-14 | `reports/reviews/RV-033.md` |
 | T-014 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-019.md` |
 | T-013B | READY | Independent QA | FAIL (RV21-BLK-001, AC-10) | 2026-12-14 | `reports/reviews/RV-021.md` |
-| T-015 | BLOCKED | Independent QA | FAIL (RV22-SF-001) | 2026-12-14 | `reports/reviews/RV-022.md` |
+| T-015 | BLOCKED | Independent QA | PASS (final re-review RV-034) | 2026-12-14 | `reports/reviews/RV-034.md` (prior: `RV-022.md`, `RV-023.md`) |
 | T-015A | READY | Independent QA | PASS | 2026-12-14 | `reports/reviews/RV-023.md` |
 | T-016 | READY | Independent QA | PASS | 2026-12-14 | `reports/reviews/RV-024.md` |
 | T-019 | BLOCKED | Independent QA | PASS (final re-review RV-027) | 2026-12-14 | `reports/reviews/RV-027.md` (prior: `RV-025.md`, `RV-026.md`) |
@@ -675,6 +675,15 @@ passed (3.18 s); Ruff/mypy clean (53 files); AI suite 210 passed + 1 skipped; st
 a 64-hex sha256 (no canary in the report). Suggestions: the homoglyph case is only caught via its
 `<system>` tag, and the `canaryIds` docstring is stale after the resolution change. T-013D is ready
 for the Manager's final status. Full findings: `reports/reviews/RV-033.md`.
+
+**T-015 final re-review note (RV-034, 2026-12-14):** PASS (0 blockers, 0 should-fix,
+0 suggestions). Re-ran the harness independently: mounted evals suite 115 passed (3.11 s); CLI
+`--all ... --ci` exit 0 with A/B/C ok, D/E not_run, `regression=false`; Ruff/mypy clean (53 files);
+AI suite 210 passed + 1 skipped; structure verifier exit 0. RV22-SF-001 is resolved (the report now
+includes `unsupported_claim_rate` with n and a Wilson interval) and the five suggestions are
+handled. T-015 is ready for the Manager's final status. T-013B remains the other blocked task; its
+AC-10 blocker (root `.env`) is cleared and it awaits its own re-review. Full findings:
+`reports/reviews/RV-034.md`.
 
 **Manager decision (2026-12-14, after RV-032):** T-013D1 created (`prompts/fix-T-013D-01.md`). Required:
 at least two cases per attack type including homoglyph; canary IDs resolved to real sentinel values in
