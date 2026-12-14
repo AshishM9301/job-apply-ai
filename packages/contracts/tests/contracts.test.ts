@@ -9,6 +9,7 @@ import {
   EvidenceItemSchema,
   JobCreatedSchema,
   JobStatusSchema,
+  ResumeProfileSchema,
 } from "../src/index";
 import type { ClaimLedger } from "../src/index";
 
@@ -19,6 +20,7 @@ const schemas = {
   EvidenceItem: EvidenceItemSchema,
   Claim: ClaimSchema,
   ClaimLedger: ClaimLedgerSchema,
+  ResumeProfile: ResumeProfileSchema,
 };
 
 type ModelName = keyof typeof schemas;

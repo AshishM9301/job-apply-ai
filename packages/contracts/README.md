@@ -70,6 +70,47 @@ Semantic versioning:
 
 A breaking change requires a new task and a version bump in the Pydantic model.
 
+## Evidence and claim ledger
+
+`EvidenceItem`, `Claim`, and `ClaimLedger` (generated from `services/ai/src/schemas/evidence.py`)
+model the evidence behind every generated professional claim:
+
+- `EvidenceItem`: one quoted source excerpt with `sourceType` (`resume`, `jd`, `answer`,
+  `userConfirmed`), an opaque `sourceId`, an optional locator (required for document evidence), and
+  bounded text.
+- `Claim`: an assertion with a `kind`, a `status` (`supported`, `unsupported`, `userConfirmed`,
+  `unknown`) and unique `evidenceIds`.
+- `ClaimLedger`: the versioned envelope (`schemaVersion: "1.0.0"`) carrying claims, evidence, and
+  warnings.
+
+Stable IDs: `ev_` plus the first 16 hex characters of SHA-256 over the canonical payload
+`{sourceType, sourceId, locator, text}` (sorted keys, compact separators, UTF-8, non-ASCII preserved;
+text normalized with CRLF/CR to LF, NFKC, whitespace collapse, trim). IDs are job-scoped hashes, not
+global identifiers, and the ledger validator recomputes them, rejecting mismatches and duplicate
+IDs.
+
+Compatibility: a breaking change to these models (removed or renamed field, stricter type, changed
+meaning) bumps the major `schemaVersion`; additive changes bump minor; editorial changes bump patch.
+Regenerate and drift-check with the commands above before committing any change.
+
+## Resume profile
+
+`ResumeProfile` (from `services/ai/src/schemas/resume.py`) is the structured
+resume v1 envelope (`schemaVersion: "1.0.0"`) with `contact`, `summary`,
+`experience`, `education`, `skills`, `projects`, `certifications`, and
+`warnings`. Items carry `evidenceIds`; dates keep the source text in
+`PartialDate.raw` alongside optional parsed components.
+
+Rules: optional text is `null` or absent - never `""`, `"N/A"`, `"unknown"`,
+`"not provided"`, or `"-"` (both sides reject `minLength` violations; the
+placeholder set is enforced by the Python model). Unknown facts stay `null`;
+nothing is inferred. The deterministic validator in
+`services/ai/src/validators/resume.py` checks evidence existence, fact/date
+support, and invented metrics, and reports field paths and IDs only.
+
+A breaking change to this contract bumps the major `schemaVersion`; additive
+changes bump minor; editorial changes bump patch.
+
 ## Conventions
 
 - Python attribute names are snake_case; wire names are camelCase via the

@@ -340,10 +340,12 @@ proposal until a reproducible baseline exists and the owner approves the gate.
 | T-015 | BLOCKED | Independent QA | FAIL (RV22-SF-001) | 2026-12-14 | `reports/reviews/RV-022.md` |
 | T-015A | READY | Independent QA | PASS | 2026-12-14 | `reports/reviews/RV-023.md` |
 | T-016 | READY | Independent QA | PASS | 2026-12-14 | `reports/reviews/RV-024.md` |
-| T-019 | READY | Independent QA | FAIL (RV25-SF-001/002) | 2026-12-14 | `reports/reviews/RV-025.md` |
+| T-019 | BLOCKED | Independent QA | PASS (final re-review RV-027) | 2026-12-14 | `reports/reviews/RV-027.md` (prior: `RV-025.md`, `RV-026.md`) |
+| T-019A | READY | Independent QA | PASS | 2026-12-14 | `reports/reviews/RV-026.md` |
 | T-014–T-019, T-013B–T-013F | TODO/BLOCKED | — | — | — | — |
 | T-020 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-13 | `reports/reviews/RV-011.md` |
-| T-021–T-057 | TODO/BLOCKED | — | — | — | — |
+| T-021 | READY | Independent QA | PASS | 2026-12-14 | `reports/reviews/RV-028.md` |
+| T-022-T-057 | TODO/BLOCKED | - | - | - | - |
 
 **T-001 review note (RV-001, 2026-12-13):** PASS with 5 non-blocking suggestions
 (0 blockers, 0 should-fix). The Manager independently confirmed the acceptance criteria and re-ran the
@@ -585,6 +587,38 @@ compares raw payloads, so whitespace variants that share a stable ID (`ev_4cbde2
 derivation-checked nor deduped (a mismatched ID validated as `valid=True`). T-019 is not verified.
 Full findings: `reports/reviews/RV-025.md`.
 
+**T-019A review note (RV-026, 2026-12-14):** PASS (0 blockers, 0 should-fix, 0 suggestions).
+RV25-SF-001, RV25-SF-002, and RV25-SUG-001 are independently confirmed fixed. The README now
+documents the evidence/claim/ledger contract, the stable-ID rule, `schemaVersion`, the compatibility
+policy, and the regeneration commands. Probe results: whitespace variants merge to one item (first
+wins); a true same-ID/different-canonical-payload collision raises; a mismatched evidence ID and
+duplicate evidence IDs both yield `valid=False` with recorded ID lists, while a correct ledger stays
+valid. AI container 155 passed + 1 skipped; Ruff/mypy clean (32 files); contracts
+tests/typecheck/build exit 0; drift check exit 0; structure verifier exit 0. T-019 is ready for its
+re-review. Full findings: `reports/reviews/RV-026.md`.
+
+**T-019 final re-review note (RV-027, 2026-12-14):** PASS (0 blockers, 0 should-fix,
+0 suggestions). Re-ran on the current tree: AI suite 155 passed + 1 skipped; Ruff/mypy clean
+(32 files); contracts tests/typecheck/build exit 0; drift check exit 0; structure verifier exit 0.
+All prior findings (RV25-SF-001/002, RV25-SUG-001) are resolved and re-verified. T-019 is ready for
+the Manager's final status. Full findings: `reports/reviews/RV-027.md`.
+
+**T-021 review note (RV-028, 2026-12-14):** PASS with 3 non-blocking suggestions
+(RV28-SUG-001–003; 0 blockers, 0 should-fix). Independently verified: AI container 176 passed + 1
+skipped; Ruff/mypy clean (34 files); contracts tests/typecheck/build exit 0; drift check exit 0;
+structure verifier exit 0. The resume contract is exported (21 `$defs`) and drift-checked;
+placeholder and unknown-field rejection is tested on both sides; dates, employers, titles, degrees,
+and certifications are evidence-checked; fabricated facts, unsupported dates, and invented metrics
+are flagged; dangling/missing evidence fails; the sentinel never appears in results or logs.
+Suggestions: overlap warning ignores open-ended current roles; the "optional field without
+evidence" warning covers only skills/projects; list-item strings (links, bullets, warnings) are not
+fully stripped/bounded. Node 22 / PS7 debt remains. Full findings: `reports/reviews/RV-028.md`.
+
+**Manager decision (2026-12-14, after RV-025):** T-019A created (`prompts/fix-T-019-01.md`). Add the
+contract README section; compare canonical payloads in dedupe; and require evidence-ID derivation
+verification plus uniqueness in a ledger (the suggestion is required because it closes a spoofing
+path). T-019 stays `BLOCKED` until T-019A is implemented and T-019 is re-reviewed.
+
 **Manager decision (2026-12-14, after RV-022):** T-015A created (`prompts/fix-T-015-01.md`). The
 unsupported claim rate must be added with `n` and a Wilson interval; baseline updates require a
 reason; limited runs record both full and evaluated hashes; percentiles use a correct small-sample
@@ -660,6 +694,7 @@ No other task has been marked `VERIFIED`. T-004 and T-013A remain `BLOCKED` pend
 | Zod version-presence test + doc overclaim (RV13-SF-001) | Envelope rule untested on the TS side | Contracts Coder | **Resolved by T-007B** (RV-014 PASS; Manager gate) |
 | Verifier FP/FN swap + missing metric intervals (RV17-SF-001/002) | Gates would target the wrong failure modes; F1/proportions lack uncertainty | AI Coder | **Resolved by T-013A1** (RV-018 PASS; Manager gate) |
 | Harness unsupported-rate + correctness items (RV22-SF-001, RV22-SUG-001–005) | Incomplete required metric; reproducibility/percentile/accepted-flag gaps | AI Coder | T-015A, then T-015 re-review |
+| Evidence contract README, dedupe, ID integrity (RV25-SF-001/002, RV25-SUG-001) | Missing docs; false conflicts; unverified evidence IDs | AI Coder | T-019A, then T-019 re-review |
 | RV12-SUG-001–004 | Fixtures location (accepted), report wording, doc/field mismatch, image freshness | AI/Contracts Coder | **Resolved by T-007A** (RV-013 confirmed; SUG-001 accepted) |
 | E2E determinism (RV5-SF-001) | Required Playwright command was flaky and blocked T-002 verification | Web Coder | **Resolved by T-002B** (RV-006 PASS; Manager gate 5/5 ×5) |
 | Target hardware/engine benchmark | Unmeasured performance model | Owner/AI lead | T-017 |

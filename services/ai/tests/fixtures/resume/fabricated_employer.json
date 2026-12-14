@@ -1,0 +1,41 @@
+{
+  "sources": {
+    "src_resume_0001": "Jordan Exampleton\nSoftware Engineer at Example Corp\n2019-01 to 2022-06\nImproved latency by 40%."
+  },
+  "evidence": [
+    {
+      "sourceType": "resume",
+      "sourceId": "src_resume_0001",
+      "locator": { "page": 1, "lineStart": 2, "lineEnd": 2 },
+      "text": "Software Engineer at Example Corp"
+    },
+    {
+      "sourceType": "resume",
+      "sourceId": "src_resume_0001",
+      "locator": { "page": 1, "lineStart": 3, "lineEnd": 3 },
+      "text": "2019-01 to 2022-06"
+    }
+  ],
+  "profile": {
+    "contact": {},
+    "summary": null,
+    "experience": [
+      {
+        "company": "Fabricated Corp",
+        "title": "Software Engineer",
+        "dates": {
+          "start": { "raw": "2019-01", "year": 2019, "month": 1 },
+          "end": { "raw": "2022-06", "year": 2022, "month": 6 },
+          "isCurrent": false
+        },
+        "bullets": [],
+        "evidenceIds": ["@evidence_0", "@evidence_1"]
+      }
+    ],
+    "education": [],
+    "skills": [],
+    "projects": [],
+    "certifications": [],
+    "warnings": []
+  }
+}

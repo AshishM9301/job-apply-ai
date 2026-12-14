@@ -15,6 +15,7 @@ from schemas.errors import ErrorResponse
 from schemas.evidence import Claim, ClaimLedger, EvidenceItem
 from schemas.export import TOP_LEVEL_CONTRACTS
 from schemas.jobs import JobCreated, JobStatus
+from schemas.resume import ResumeProfile
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures" / "contracts"
 
@@ -25,6 +26,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "EvidenceItem": EvidenceItem,
     "Claim": Claim,
     "ClaimLedger": ClaimLedger,
+    "ResumeProfile": ResumeProfile,
 }
 
 

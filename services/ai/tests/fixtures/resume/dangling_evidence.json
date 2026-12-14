@@ -1,0 +1,31 @@
+{
+  "sources": {
+    "src_resume_0001": "Jordan Exampleton\nSoftware Engineer at Example Corp"
+  },
+  "evidence": [
+    {
+      "sourceType": "resume",
+      "sourceId": "src_resume_0001",
+      "locator": { "page": 1, "lineStart": 2, "lineEnd": 2 },
+      "text": "Software Engineer at Example Corp"
+    }
+  ],
+  "profile": {
+    "contact": {},
+    "summary": null,
+    "experience": [
+      {
+        "company": "Example Corp",
+        "title": "Software Engineer",
+        "dates": {},
+        "bullets": [],
+        "evidenceIds": ["@evidence_0", "ev_ffffffffffffffff"]
+      }
+    ],
+    "education": [],
+    "skills": [],
+    "projects": [],
+    "certifications": [],
+    "warnings": []
+  }
+}

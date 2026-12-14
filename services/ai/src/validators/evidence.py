@@ -1,7 +1,13 @@
-"""Evidence deduplication and conflict detection (T-019)."""
+"""Evidence deduplication and conflict detection (T-019A).
+
+Conflicts are detected on the canonical payload used for ID derivation, not
+on raw serialized models: normalization-equivalent duplicates share an ID and
+merge (first wins), while a true collision (same ID, different canonical
+payload) raises.
+"""
 
 from schemas.evidence import EvidenceItem, EvidenceSourceType, SourceLocator
-from validators.evidence_ids import evidence_id
+from validators.evidence_ids import canonical_evidence_payload, evidence_id
 
 
 class EvidenceConflictError(Exception):
@@ -29,11 +35,13 @@ def build_evidence_item(
 
 
 def dedupe_evidence(items: list[EvidenceItem]) -> list[EvidenceItem]:
-    """Keep the first occurrence of each ID in order; different payloads raise."""
+    """Keep the first occurrence of each ID in order; canonical conflicts raise."""
     seen: dict[str, str] = {}
     result: list[EvidenceItem] = []
     for item in items:
-        payload = item.model_dump_json(exclude={"id"})
+        payload = canonical_evidence_payload(
+            item.source_type, item.source_id, item.locator, item.text
+        )
         if item.id in seen:
             if seen[item.id] != payload:
                 raise EvidenceConflictError(item.id)

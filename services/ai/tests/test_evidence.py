@@ -70,6 +70,20 @@ def test_conflicting_duplicate_raises_and_names_the_id_only() -> None:
     assert SENTINEL not in str(excinfo.value)
 
 
+def test_normalization_equivalent_duplicates_merge() -> None:
+    first = build_evidence_item(EvidenceSourceType.RESUME, "src_1", LOCATOR, "Built it.")
+    equivalent = EvidenceItem(
+        id=first.id,
+        source_type=EvidenceSourceType.RESUME,
+        source_id="src_1",
+        locator=LOCATOR,
+        text="Built  it.",
+    )
+    result = dedupe_evidence([first, equivalent])
+    assert len(result) == 1
+    assert result[0] is first
+
+
 def test_document_evidence_requires_a_locator_pair() -> None:
     with pytest.raises(ValidationError, match="locator pair"):
         EvidenceItem(

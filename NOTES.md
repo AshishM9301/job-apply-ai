@@ -28,13 +28,13 @@ board remains unchanged until the Manager records it.
 | Status | Count |
 |---|---:|
 | `READY` | 1 |
-| `TODO` | 42 |
+| `TODO` | 41 |
 | `BLOCKED` | 13 |
 | `IN_PROGRESS` | 0 |
 | `IMPLEMENTED` | 0 |
 | `IN_REVIEW` | 0 |
-| `VERIFIED` | 15 |
-| **Total** | **71** |
+| `VERIFIED` | 17 |
+| **Total** | **72** |
 
 ### Phase summary
 
@@ -978,8 +978,12 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-019 — Evidence model and claim ledger contract
 
-- **Status:** `READY`
+- **Status:** `VERIFIED`
 - **Prompt:** `prompts/task-019.md`
+- **Implementation:** `reports/implementation/T-019.md`
+- **Reviews:** `reports/reviews/RV-025.md` (FAIL), `RV-026` (T-019A PASS), `RV-027.md` (final re-review PASS)
+- **Verification:** RV-027 PASS and Manager final gate on 2026-12-14: AI container 155 passed + 1
+  skipped, Ruff/mypy exit 0, drift check exit 0, contracts tests exit 0, `STRUCTURE OK`.
 - **Objective:** Implement the structured evidence and claim model used by all tools.
 - **Requirements:** FR-EVID-001–005, FR-GEN-003, D-006
 - **Dependencies:** T-007, T-013, T-013A
@@ -997,6 +1001,26 @@ implement the evaluation infrastructure itself and are verified by their own met
 - **Performance:** Linear scan per evidence set; bounded by input limits.
 - **Deliverables:** Evidence/claim contract, validator, tests,
   `reports/implementation/T-019.md`.
+
+#### T-019A — Evidence contract documentation, dedupe, and ID integrity
+
+- **Status:** `VERIFIED`
+- **Prompt:** `prompts/fix-T-019-01.md`
+- **Implementation:** `reports/implementation/T-019A.md`
+- **Review:** `reports/reviews/RV-026.md` (PASS)
+- **Verification:** RV-026 PASS and Manager final gate on 2026-12-14: AI container 155 passed + 1
+  skipped, Ruff/mypy exit 0, drift check exit 0, contracts tests exit 0, `STRUCTURE OK`.
+- **Objective:** Document the evidence/claim contract, compare canonical payloads in dedupe, and verify evidence ID derivation and uniqueness.
+- **Requirements:** FR-EVID-001–005, D-006
+- **Dependencies:** T-019, RV-025
+- **Scope:** Contracts README section, dedupe conflict rule, ledger ID verification/uniqueness, tests, report.
+- **Allowed paths:** `packages/contracts/README.md`, `services/ai/src/validators/evidence.py`, `services/ai/src/validators/claims.py`, `services/ai/src/schemas/evidence.py` (if needed), `services/ai/tests/**`, `reports/implementation/T-019A.md`
+- **Out of scope:** Planning documents, old reports, tool workflows, retrieval, UI.
+- **Acceptance criteria:** README section present; normalized duplicates merge; true collisions raise; mismatched and duplicate evidence IDs fail; all suites and drift check pass.
+- **Required tests:** Whitespace-variant merge, forced collision, ID mismatch, duplicate IDs, existing suites, drift check, structure verifier.
+- **Privacy/security:** ID/count-only results; no text logging; synthetic fixtures.
+- **Performance:** N/A.
+- **Deliverables:** Updated contract docs/validators/tests, `reports/implementation/T-019A.md`.
 
 ---
 
@@ -1035,7 +1059,8 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-021 — Resume schema v1 and validators
 
-- **Status:** `TODO`
+- **Status:** `READY`
+- **Prompt:** `prompts/task-021.md`
 - **Objective:** Define the structured resume profile with evidence references and deterministic
   validators.
 - **Requirements:** FR-RESUME-001–005, FR-GEN-004

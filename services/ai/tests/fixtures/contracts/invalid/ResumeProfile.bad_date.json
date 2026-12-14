@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "1.0.0",
+  "contact": {},
+  "summary": null,
+  "experience": [
+    {
+      "company": "Example Corp",
+      "title": "Software Engineer",
+      "dates": {
+        "start": { "raw": "2019-13", "year": 2019, "month": 13 },
+        "end": null,
+        "isCurrent": false
+      },
+      "bullets": [],
+      "evidenceIds": []
+    }
+  ],
+  "education": [],
+  "skills": [],
+  "projects": [],
+  "certifications": [],
+  "warnings": []
+}

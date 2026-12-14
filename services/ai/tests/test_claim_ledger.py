@@ -131,6 +131,31 @@ def test_missing_evidence_id_is_fabricated() -> None:
     assert result.fabricated_evidence_ids == ["ev_ffffffffffffffff"]
 
 
+def test_mismatched_evidence_id_fails() -> None:
+    genuine = document_evidence()
+    spoofed = EvidenceItem(
+        id="ev_0000000000000000",
+        source_type=genuine.source_type,
+        source_id=genuine.source_id,
+        locator=genuine.locator,
+        text=genuine.text,
+    )
+    result = validate_ledger(
+        ledger([claim(ClaimStatus.SUPPORTED, [spoofed.id])], [spoofed]), SOURCES
+    )
+    assert result.valid is False
+    assert result.id_mismatch_evidence_ids == ["ev_0000000000000000"]
+
+
+def test_duplicate_evidence_ids_fail() -> None:
+    item = document_evidence()
+    result = validate_ledger(
+        ledger([claim(ClaimStatus.SUPPORTED, [item.id])], [item, item]), SOURCES
+    )
+    assert result.valid is False
+    assert result.duplicate_evidence_ids == [item.id]
+
+
 def test_validation_never_contains_evidence_text(caplog: pytest.LogCaptureFixture) -> None:
     item = document_evidence(SENTINEL)
     result = validate_ledger(ledger([claim(ClaimStatus.SUPPORTED, [item.id])], [item]), SOURCES)

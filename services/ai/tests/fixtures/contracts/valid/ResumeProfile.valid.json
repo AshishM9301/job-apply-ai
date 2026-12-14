@@ -1,0 +1,55 @@
+{
+  "schemaVersion": "1.0.0",
+  "contact": {
+    "fullName": "Jordan Exampleton",
+    "email": "jordan@example.invalid",
+    "phone": "(415) 555-0100",
+    "links": ["https://example.invalid/portfolio"]
+  },
+  "summary": "Backend engineer focused on payments.",
+  "experience": [
+    {
+      "company": "Example Corp",
+      "title": "Software Engineer",
+      "location": "Remote",
+      "dates": {
+        "start": { "raw": "2019-01", "year": 2019, "month": 1 },
+        "end": { "raw": "2022-06", "year": 2022, "month": 6 },
+        "isCurrent": false
+      },
+      "bullets": ["Built the billing migration."],
+      "evidenceIds": ["ev_daac6c81df37355a"]
+    }
+  ],
+  "education": [
+    {
+      "institution": "Example University",
+      "degree": "BSc Computer Science",
+      "fieldOfStudy": null,
+      "dates": {
+        "start": { "raw": "2013", "year": 2013 },
+        "end": { "raw": "2017", "year": 2017 },
+        "isCurrent": false
+      },
+      "evidenceIds": ["ev_daac6c81df37355a"]
+    }
+  ],
+  "skills": [{ "name": "Python", "evidenceIds": ["ev_daac6c81df37355a"] }],
+  "projects": [
+    {
+      "name": "Example Project",
+      "description": "A small CLI.",
+      "url": "https://example.invalid/project",
+      "evidenceIds": ["ev_daac6c81df37355a"]
+    }
+  ],
+  "certifications": [
+    {
+      "name": "Example Certificate",
+      "issuer": "Example Institute",
+      "date": { "raw": "2021", "year": 2021 },
+      "evidenceIds": ["ev_daac6c81df37355a"]
+    }
+  ],
+  "warnings": []
+}

@@ -8,11 +8,12 @@ trim, then casefold. Punctuation is preserved and word order is unchanged, so
 a paraphrase cannot pass as a quote.
 """
 
+from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
-from schemas.evidence import ClaimLedger, ClaimStatus, EvidenceSourceType
-from validators.evidence_ids import normalize_evidence_text
+from schemas.evidence import ClaimLedger, ClaimStatus, EvidenceItem, EvidenceSourceType
+from validators.evidence_ids import evidence_id, normalize_evidence_text
 
 
 def normalize_for_matching(text: str) -> str:
@@ -29,6 +30,8 @@ class LedgerValidation:
     unknown_claim_ids: list[str] = field(default_factory=list)
     fabricated_evidence_ids: list[str] = field(default_factory=list)
     user_confirmed_claim_ids: list[str] = field(default_factory=list)
+    id_mismatch_evidence_ids: list[str] = field(default_factory=list)
+    duplicate_evidence_ids: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     counts: dict[str, int] = field(default_factory=dict)
 
@@ -38,7 +41,19 @@ def validate_ledger(
     sources: Mapping[str, str],
 ) -> LedgerValidation:
     """Check claim statuses against evidence and original source text."""
-    evidence_by_id = {item.id: item for item in ledger.evidence}
+    id_counts = Counter(item.id for item in ledger.evidence)
+    duplicate_evidence_ids = sorted(
+        evidence_id_value for evidence_id_value, count in id_counts.items() if count > 1
+    )
+    id_mismatch_evidence_ids = [
+        item.id
+        for item in ledger.evidence
+        if evidence_id(item.source_type, item.source_id, item.locator, item.text) != item.id
+    ]
+
+    evidence_by_id: dict[str, EvidenceItem] = {}
+    for item in ledger.evidence:
+        evidence_by_id.setdefault(item.id, item)
 
     unsupported: list[str] = []
     unknown: list[str] = []
@@ -70,14 +85,14 @@ def validate_ledger(
                 warnings.append(f"unknown claim {claim.id} cites evidence")
             continue
 
-        cited = [evidence_by_id.get(evidence_id) for evidence_id in claim.evidence_ids]
+        cited = [evidence_by_id.get(cited_id) for cited_id in claim.evidence_ids]
         missing = [
-            evidence_id
-            for evidence_id, item in zip(claim.evidence_ids, cited, strict=True)
+            cited_id
+            for cited_id, item in zip(claim.evidence_ids, cited, strict=True)
             if item is None
         ]
-        for evidence_id in missing:
-            add_fabricated(evidence_id)
+        for missing_id in missing:
+            add_fabricated(missing_id)
 
         if claim.status is ClaimStatus.USER_CONFIRMED:
             confirmed = [
@@ -103,23 +118,23 @@ def validate_ledger(
             continue
 
         quote_failed = False
-        for item in cited:
-            if item is None:
+        for cited_item in cited:
+            if cited_item is None:
                 continue
-            if item.source_type is EvidenceSourceType.USER_CONFIRMED:
+            if cited_item.source_type is EvidenceSourceType.USER_CONFIRMED:
                 quote_failed = True
                 warnings.append(
-                    f"supported claim {claim.id} cites user_confirmed evidence {item.id}"
+                    f"supported claim {claim.id} cites user_confirmed evidence {cited_item.id}"
                 )
                 continue
-            source_text = normalized_source(item.source_id)
+            source_text = normalized_source(cited_item.source_id)
             if source_text is None:
                 quote_failed = True
-                warnings.append(f"source missing for evidence {item.id}")
+                warnings.append(f"source missing for evidence {cited_item.id}")
                 continue
-            if normalize_for_matching(item.text) not in source_text:
+            if normalize_for_matching(cited_item.text) not in source_text:
                 quote_failed = True
-                add_fabricated(item.id)
+                add_fabricated(cited_item.id)
         if quote_failed:
             unsupported.append(claim.id)
 
@@ -130,13 +145,22 @@ def validate_ledger(
         "unknown": len(unknown),
         "userConfirmed": len(user_confirmed),
         "fabricatedEvidence": len(fabricated),
+        "idMismatchEvidence": len(id_mismatch_evidence_ids),
+        "duplicateEvidence": len(duplicate_evidence_ids),
     }
     return LedgerValidation(
-        valid=not unsupported and not fabricated,
+        valid=(
+            not unsupported
+            and not fabricated
+            and not id_mismatch_evidence_ids
+            and not duplicate_evidence_ids
+        ),
         unsupported_claim_ids=unsupported,
         unknown_claim_ids=unknown,
         fabricated_evidence_ids=fabricated,
         user_confirmed_claim_ids=user_confirmed,
+        id_mismatch_evidence_ids=id_mismatch_evidence_ids,
+        duplicate_evidence_ids=duplicate_evidence_ids,
         warnings=warnings,
         counts=counts,
     )
