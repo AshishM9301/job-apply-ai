@@ -27,14 +27,14 @@ board remains unchanged until the Manager records it.
 
 | Status | Count |
 |---|---:|
-| `READY` | 0 |
-| `TODO` | 38 |
-| `BLOCKED` | 14 |
+| `READY` | 1 |
+| `TODO` | 36 |
+| `BLOCKED` | 8 |
 | `IN_PROGRESS` | 0 |
 | `IMPLEMENTED` | 0 |
 | `IN_REVIEW` | 0 |
-| `VERIFIED` | 22 |
-| **Total** | **74** |
+| `VERIFIED` | 30 |
+| **Total** | **75** |
 
 ### Phase summary
 
@@ -75,9 +75,31 @@ T-017 (inference benchmark and A–E ablation) runs once T-015/T-016 and the com
 gates model-dependent quality work. Tool tasks depend on the relevant evaluation suite, not only on
 the harness.
 
-**Current bottleneck:** T-004 (configuration contract) is the active foundation task; T-020
-(client-side PDF extraction) is also `READY` now that D-007 is approved. T-001, T-002, T-002A, T-002B,
-and T-003 are `VERIFIED`.
+**Current bottleneck:** T-008 (anonymous session service and ownership guard) is `READY` with
+`prompts/task-008.md`; it is the first step of the session → internal auth → storage → job-runtime
+chain. T-005 is `VERIFIED` (RV-040), so T-008, T-009, T-006, and the later storage tasks are no longer
+gated by topology. T-004, T-004A, T-005, T-005A, T-013B, T-013D, and T-013D1 are `VERIFIED`; T-006,
+T-013C, and T-018 are structurally unblocked but remain `TODO` until selected. The first complete mock
+slice is gated by T-008 → T-009 → T-010/T-011 → T-024 → T-026 → T-030, with T-018 and T-013C able to
+run in parallel, then T-025/T-028/T-029 → T-039.
+
+#### Vertical-slice sequencing review (2026-12-14)
+
+The first complete user-facing AI slice is resume upload → PDF text extraction (T-020, `VERIFIED`) →
+structured resume analysis (T-030) → evidence validation (T-019, `VERIFIED`) → component evaluation
+(T-013A, `VERIFIED`) → end-to-end evaluation (T-013C) → result display (T-039).
+
+- Mandatory prerequisites that must not be skipped: T-005 (private topology), T-008/T-009 (session and
+  internal authentication), T-011 (TTL/cleanup), T-024 (job lifecycle), T-026 (runtime bounds), T-018
+  (injection-safe prompts), T-013C (raw-input E2E evaluation), T-012 (redaction/observability before
+  any AI workflow handles data), and T-030/T-039.
+- Safe to defer until the mock slice is demonstrable without weakening a privacy or security control:
+  T-006 (CI), the vault tasks T-040–T-045, and the release-hardening tasks T-046–T-052. T-006 remains
+  mandatory before release.
+- Not deferrable as quality evidence: T-017, T-013E, and T-013F. They stay `BLOCKED` on hardware,
+  judge, annotation, and threshold decisions, and no mock result may substitute for them.
+- No dependency or board restructuring is made here. Changing the sequence or dropping a task requires
+  owner approval.
 
 ### Decisions that must be approved before dependent tasks start
 
@@ -105,6 +127,11 @@ and T-003 are `VERIFIED`.
    remain pending until OQ-023/OQ-028 are resolved.
 6. **No confirmed evaluation hardware or human annotation capacity.** Real-model gates (T-017,
    T-048) and gold-label review (T-013/T-013E) cannot be scheduled.
+7. **Toolchain verification debt (non-blocking for T-004).** The web test/lint/typecheck/build
+   toolchain has not run on pinned Node 22, and the PowerShell scripts have not run on PowerShell 7.
+   The production artifact is verified on Node 22 and the scripts are exercised on PS 5.1. Closing
+   the debt needs owner authorization for a frozen-lockfile install in an isolated `node:22` container
+   and for native `pwsh` or a PowerShell image. See `REVIEW.md` §8.6. This is not waived.
 
 ---
 
@@ -327,10 +354,15 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-004 — Configuration, secrets, and environment contract
 
-- **Status:** `BLOCKED` (RV8-BLK-001, RV8-SF-001, RV8-SF-002; awaiting T-004A and re-review)
+- **Status:** `VERIFIED`
 - **Prompt:** `prompts/task-004.md`
-- **Implementation:** `reports/implementation/T-004.md` (PARTIAL)
-- **Review:** `reports/reviews/RV-008.md` (FAIL)
+- **Implementation:** `reports/implementation/T-004.md` (PARTIAL), `T-004A.md`, `T-004B.md`
+- **Reviews:** `reports/reviews/RV-008.md` (FAIL), `RV-009.md` (FAIL), `RV-010.md` (T-004B PASS),
+  `RV-037.md` (final re-review PASS)
+- **Verification:** RV-037 PASS and Manager final gate on 2026-12-14: web 48 tests, lint/typecheck/build
+  exit 0 with no secrets, AI suite 210 passed + 1 skipped, `STRUCTURE OK`. Node 22 and PowerShell 7
+  remain **NOT RUN** and are tracked as environment debt in `REVIEW.md` §8.6, not as T-004 acceptance
+  criteria.
 - **Objective:** Define the environment contract with typed validation in web and AI, and a safe
   `.env.example` containing placeholder names only.
 - **Requirements:** NFR-SEC-014, NFR-DEV-003
@@ -353,10 +385,11 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-004A — Environment contract completion and AI config corrections
 
-- **Status:** `BLOCKED` (RV9-SF-001; awaiting T-004B and re-review)
+- **Status:** `VERIFIED` (completed via T-004B; T-004 final re-review RV-037 PASS)
 - **Prompt:** `prompts/fix-T-004-01.md`
 - **Implementation:** `reports/implementation/T-004A.md`
-- **Review:** `reports/reviews/RV-009.md` (FAIL; RV8 findings resolved, web secret/URL validation gap)
+- **Reviews:** `reports/reviews/RV-009.md` (FAIL; RV8 findings resolved, web secret/URL validation gap),
+  `RV-010.md` (T-004B PASS), `RV-037.md` (T-004 final re-review PASS)
 - **Objective:** Complete the web configuration half (authorized `zod` dependency), fix AI URL
   redaction and unknown-variable handling, and prove cross-service duration semantics.
 - **Requirements:** NFR-SEC-014, NFR-PRIV-008, NFR-DEV-003
@@ -403,13 +436,23 @@ implement the evaluation infrastructure itself and are verified by their own met
 - **Performance:** N/A.
 - **Deliverables:** Updated web config/instrumentation, tests, `reports/implementation/T-004B.md`.
 
-#### T-005 — Docker Compose topology and network isolation
+#### T-005 - Docker Compose topology and network isolation
 
-- **Status:** `TODO`
+- **Status:** `VERIFIED`
+- **Prompt:** `prompts/task-005.md`; correction `prompts/fix-T-005-01.md`
+- **Implementation:** `reports/implementation/T-005.md`, `T-005A.md`
+- **Reviews:** `reports/reviews/RV-038.md` (FAIL), `RV-039.md` (T-005A PASS), `RV-040.md` (final
+  re-review PASS)
+- **Verification:** RV-040 PASS and Manager final gate on 2026-12-14: plain/mock/ollama/vLLM configs
+  exit 0 with `web`/`ai`/`redis` and one `127.0.0.1:3000` binding; plain `up -d --build` healthy; web
+  and AI health 200; Redis uid 999 `redis`, `PONG` / `NOAUTH`, `save` empty, `appendonly no`,
+  128 MB cap; only host port 3000; restart healthy; logs clean; teardown clean; web 48 tests +
+  lint/typecheck/build; AI suite 210 passed + 1 skipped; Ruff/mypy exit 0; `STRUCTURE OK`.
+  RV38-SUG-001 remains deferred.
+- **Dependencies:** T-002, T-003, T-004 (all `VERIFIED`)
 - **Objective:** Bring up web, AI, and Redis locally with internal networks, healthchecks, Redis auth
   and no persistence, and a mock inference profile. No worker yet.
 - **Requirements:** NFR-SEC-005, NFR-SEC-007, NFR-PRIV-012, NFR-DEV-001, NFR-DEV-002
-- **Dependencies:** T-002, T-003, T-004
 - **Scope:** `docker-compose.yml`; `edge`, `backend`, `inference` networks; Redis `requirepass`, no
   RDB/AOF, no volume, memory limit; healthchecks; resource limits; `mock` profile; Ollama/vLLM
   service stubs behind profiles (no automatic model pull); PowerShell dev script.
@@ -424,6 +467,41 @@ implement the evaluation infrastructure itself and are verified by their own met
 - **Performance:** Record startup time; no target claim.
 - **Deliverables:** Compose stack, dev script, run notes,
   `reports/implementation/T-005.md`.
+
+#### T-005A — Compose default profile and Redis non-root correction
+
+- **Status:** `VERIFIED`
+- **Prompt:** `prompts/fix-T-005-01.md`
+- **Implementation:** `reports/implementation/T-005A.md`
+- **Review:** `reports/reviews/RV-039.md` (PASS)
+- **Verification:** RV-039 PASS and Manager final gate on 2026-12-14: plain/mock/ollama/vLLM configs
+  exit 0 with `web`, `ai`, `redis` and only `127.0.0.1:3000` published; plain `up -d --build` started
+  all three healthy; web/AI health 200; Redis `id -u` 999 / `id -un` `redis`; auth `PONG` and
+  unauthenticated `NOAUTH`; `save` empty, `appendonly no`, `maxmemory` 134217728, `allkeys-lru`;
+  `/data` and `/tmp` tmpfs; restart healthy; logs free of the password/env dump/traceback; teardown
+  clean; web 48 tests + lint/typecheck/build exit 0; AI suite 210 passed + 1 skipped; Ruff/mypy exit 0;
+  `STRUCTURE OK`. RV38-SUG-001 (pin the Ollama stub image) remains deferred pending registry access.
+- **Dependencies:** T-002, T-003, T-004 (`VERIFIED`); T-005 implementation present
+- **Objective:** Make the base web/AI/Redis stack start without a profile while retaining inference
+  profiles, and run Redis as a non-root user with accurate hardening documentation.
+- **Requirements:** NFR-SEC-005, NFR-SEC-007, NFR-PRIV-012, NFR-DEV-001, NFR-DEV-002
+- **Scope:** Remove the `mock` profile from `web`; set `user: redis`; optionally make Redis read-only
+  with a `/data` tmpfs; correct `infrastructure/README.md`; re-run all T-005 checks.
+- **Allowed paths:** `docker-compose.yml`, `infrastructure/README.md`, `reports/implementation/T-005A.md`;
+  `scripts/dev.ps1` only if the profile change makes an existing command incorrect.
+- **Out of scope:** Application code, tests, dependencies, manifests, lockfiles, contracts, planning
+  documents, old reports, worker/proxy tasks.
+- **Acceptance criteria:** Plain `docker compose config` includes web/ai/redis and only
+  `127.0.0.1:3000`; plain `up` is healthy; mock/ollama/vllm configs still validate; Redis `id -u` is
+  non-zero; auth/no-persistence/memory-cap/no-volume unchanged; logs clean; regressions and structure
+  verifier pass; report complete.
+- **Required tests:** All-profile config; plain startup/health; Redis identity, auth, persistence,
+  memory, filesystem; port scan; restart/logs/cleanup; dev script; web/AI suites; Ruff/mypy;
+  structure verifier; negative interpolation and port conflict.
+- **Privacy/security:** Loopback-only web port, internal networks, non-root Redis, ephemeral Redis,
+  no Docker socket, no real secret, no payload logs.
+- **Performance:** Record startup time; no product claim.
+- **Deliverables:** Corrected Compose/README, `reports/implementation/T-005A.md`.
 
 #### T-006 — CI baseline and dependency/security scanning
 
@@ -479,12 +557,13 @@ implement the evaluation infrastructure itself and are verified by their own met
 - **Deliverables:** Generator, generated package, fixtures, tests,
   `reports/implementation/T-007.md`.
 
-#### T-007A — Contract versioning, inliner approval, and docs alignment
+#### T-007A - Contract versioning, inliner approval, and docs alignment
 
-- **Status:** `BLOCKED` (RV13-SF-001; awaiting T-007B and re-review)
+- **Status:** `VERIFIED` (completed via T-007B; T-007 final re-review RV-015 PASS)
 - **Prompt:** `prompts/fix-T-007-01.md`
 - **Implementation:** `reports/implementation/T-007A.md`
-- **Review:** `reports/reviews/RV-013.md` (FAIL; prior findings resolved, missing TS version test)
+- **Reviews:** `reports/reviews/RV-013.md` (FAIL; missing TS version test), `RV-014` (T-007B PASS),
+  `RV-015.md` (T-007 final re-review PASS)
 - **Objective:** Add `schemaVersion` to the error envelope with a version-presence test, formally approve and test the `$ref` inliner, and align contract documentation.
 - **Requirements:** FR-JOB-009, D-006
 - **Dependencies:** T-007, RV-012
@@ -517,9 +596,15 @@ implement the evaluation infrastructure itself and are verified by their own met
 - **Performance:** N/A.
 - **Deliverables:** Updated contracts tests/README, `reports/implementation/T-007B.md`.
 
-#### T-008 — Anonymous session service and ownership guard
+#### T-008 - Anonymous session service and ownership guard
 
-- **Status:** `TODO`
+- **Status:** `READY`
+- **Prompt:** `prompts/task-008.md`
+- **Dependencies:** T-004, T-005, T-007 (all `VERIFIED`)
+- **Authorized dependency:** exactly one exact-pinned Redis client (`redis` or `ioredis`) for
+  `apps/web`; no other manifest change.
+- **Implementation:** `reports/implementation/T-008.md` (to be written)
+- **Review:** Pending
 - **Objective:** Implement anonymous sessions, signed cookies, server-side TTL records, session
   deletion, and the ownership guard used by all job procedures.
 - **Requirements:** FR-SES-001–006, NFR-SEC-002, NFR-SEC-003, D-002, D-017
@@ -710,10 +795,13 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-013B - Workflow evaluation suite
 
-- **Status:** `BLOCKED` (RV21-BLK-001: pre-existing root `.env` fails the structure verifier; owner action required)
+- **Status:** `VERIFIED`
 - **Prompt:** `prompts/task-013B.md`
-- **Implementation:** `reports/implementation/T-013B.md` (PARTIAL)
-- **Review:** `reports/reviews/RV-021.md` (FAIL; suite itself passes, AC-10 blocked by the owner file)
+- **Implementation:** `reports/implementation/T-013B.md` (PARTIAL at the time; final re-review passed)
+- **Reviews:** `reports/reviews/RV-021.md` (FAIL; suite itself passes, AC-10 blocked by the owner
+  `.env`), `RV-035.md` (final re-review PASS)
+- **Verification:** RV-035 PASS and Manager final gate on 2026-12-14: mounted evals suite 115 passed,
+  workflow CLI `ok=true` 16/16, Ruff/mypy exit 0, AI suite 210 passed + 1 skipped, `STRUCTURE OK`.
 - **Objective:** Evaluate graph state transitions, routing, tool selection, retries, failure recovery,
   human-in-the-loop pauses, cancellation, timeouts, cleanup, and execution budgets.
 - **Requirements:** NFR-EVAL-002, NFR-EVAL-008, NFR-EVAL-013
@@ -761,10 +849,15 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-013D — Adversarial and security evaluation suite
 
-- **Status:** `BLOCKED` (RV32-SF-001, RV32-SF-002; awaiting T-013D1 and re-review)
+- **Status:** `VERIFIED`
 - **Prompt:** `prompts/task-013D.md`
-- **Implementation:** `reports/implementation/T-013D.md`
-- **Review:** `reports/reviews/RV-032.md` (FAIL; suite green, coverage and canary-design findings)
+- **Implementation:** `reports/implementation/T-013D.md`, `T-013D1.md`
+- **Reviews:** `reports/reviews/RV-032.md` (FAIL; suite green, coverage and canary-design findings),
+  `RV-033.md` (T-013D1 PASS), `RV-036.md` (final re-review PASS)
+- **Verification:** RV-036 PASS and Manager final gate on 2026-12-14: dataset validator `VALIDATION OK`,
+  mounted evals suite 115 passed, adversarial CLI `ok=true` 15/15 with all zero-tolerance counters 0
+  and dataset hash present, Ruff/mypy exit 0, AI suite 210 passed + 1 skipped, `STRUCTURE OK`.
+  RV33-SUG-001/002 remain non-blocking follow-ups.
 - **Objective:** Evaluate prompt injection, canary leakage, cross-session access, unauthorized tool or
   action selection, data exfiltration, and judge manipulation.
 - **Requirements:** NFR-EVAL-002, NFR-EVAL-011, NFR-SEC-009, NFR-PRIV-008, D-024
@@ -887,10 +980,13 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-015 — Offline evaluation harness and baseline metrics
 
-- **Status:** `BLOCKED` (RV22-SF-001; awaiting T-015A and re-review)
+- **Status:** `VERIFIED`
 - **Prompt:** `prompts/task-015.md`
 - **Implementation:** `reports/implementation/T-015.md`
-- **Review:** `reports/reviews/RV-022.md` (FAIL; harness green, missing unsupported claim rate)
+- **Reviews:** `reports/reviews/RV-022.md` (FAIL), `RV-023` (T-015A PASS), `RV-034.md` (final
+  re-review PASS)
+- **Verification:** RV-034 PASS and Manager final gate on 2026-12-14: mounted suite 115 passed, CLI
+  `--ci` exit 0, Ruff/mypy exit 0, AI suite 210 passed + 1 skipped, `STRUCTURE OK`.
 - **Objective:** Build a reproducible harness that evaluates extraction, evidence support, schema
   validity, latency, tokens, calls, and retries using the mock provider and later a real model.
 - **Requirements:** NFR-PERF-006, NFR-DEV-004, NFR-EVAL-005, NFR-EVAL-008, D-015, D-032

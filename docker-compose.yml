@@ -1,0 +1,160 @@
+# ApplySmart local mock topology (T-005).
+# Development only. The Redis password below is a non-production placeholder
+# used solely to exercise authentication in local Compose; never reuse it.
+
+x-app-env: &app-env
+  APPLYSMART_APP_ENV: ${APPLYSMART_APP_ENV:-development}
+  APPLYSMART_LOG_LEVEL: ${APPLYSMART_LOG_LEVEL:-INFO}
+  APPLYSMART_REDIS_URL: redis://:dev-only-local-redis-password@redis:6379/0
+  APPLYSMART_RESULT_RETENTION: ${APPLYSMART_RESULT_RETENTION:-30m}
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    image: applysmart-web:compose-dev
+    # Base services are always on: plain `docker compose up` starts the mock-capable
+    # stack. Only inference stubs are profile-gated (RV38-SF-001).
+    environment:
+      <<: *app-env
+      APPLYSMART_PUBLIC_ORIGIN: ${APPLYSMART_PUBLIC_ORIGIN:-http://127.0.0.1:3000}
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks:
+      - edge
+      - backend
+    depends_on:
+      ai:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then((r)=>{process.exit(r.ok?0:1)}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+
+  ai:
+    build:
+      context: services/ai
+      dockerfile: Dockerfile
+      target: runtime
+    image: applysmart-ai:compose-dev
+    # No host ports: the AI service is reachable only on backend/inference.
+    networks:
+      - backend
+      - inference
+    environment:
+      <<: *app-env
+      APPLYSMART_AI_INFERENCE_PROVIDER: mock
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/internal/v1/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+
+  redis:
+    image: redis:7.2
+    # Run as the image's non-root user (RV38-SF-002). No host ports, no volume,
+    # no RDB/AOF; root filesystem is read-only with writable tmpfs mounts.
+    user: redis
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+      - /data:rw,noexec,nosuid,size=16m
+    command:
+      - redis-server
+      - --requirepass
+      - dev-only-local-redis-password
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+      - --maxmemory
+      - 128mb
+      - --maxmemory-policy
+      - allkeys-lru
+    environment:
+      REDIS_PASSWORD: dev-only-local-redis-password
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli PING"]
+      interval: 10s
+      timeout: 3s
+      start_period: 5s
+      retries: 5
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 192M
+
+  # Stub profiles only. No local Ollama/vLLM image is available, no model is
+  # pulled, and neither service is part of the mock profile.
+  inference-ollama:
+    image: ollama/ollama
+    profiles: ["ollama"]
+    networks:
+      - inference
+    restart: "no"
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+
+  inference-vllm:
+    image: applysmart-vllm:stub-not-runnable
+    profiles: ["vllm"]
+    networks:
+      - inference
+    restart: "no"
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+
+networks:
+  edge:
+    name: applysmart-edge
+  backend:
+    name: applysmart-backend
+    internal: true
+  inference:
+    name: applysmart-inference
+    internal: true

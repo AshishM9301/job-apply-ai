@@ -324,32 +324,35 @@ proposal until a reproducible baseline exists and the owner approves the gate.
 | T-002A | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-13 | `reports/reviews/RV-003.md` |
 | T-002B | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-13 | `reports/reviews/RV-006.md` |
 | T-003 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-13 | `reports/reviews/RV-004.md` |
-| T-004 | BLOCKED | Independent QA | FAIL (RV8-BLK-001, RV8-SF-001/002) | 2026-12-13 | `reports/reviews/RV-008.md` |
-| T-004A | BLOCKED | Independent QA | FAIL (RV9-SF-001) | 2026-12-13 | `reports/reviews/RV-009.md` |
+| T-004 | VERIFIED | Independent QA | PASS (final re-review RV-037; Manager accepted; Node 22 / PS 7 debt) | 2026-12-14 | `reports/reviews/RV-037.md` (prior: `RV-008.md`, `RV-009.md`, `RV-010.md`) |
+| T-004A | VERIFIED | Independent QA | Completed via T-004B; final re-review RV-037 PASS | 2026-12-14 | `reports/reviews/RV-009.md`, `RV-010.md`, `RV-037.md` |
 | T-004B | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-13 | `reports/reviews/RV-010.md` |
-| T-005–T-006 | TODO/BLOCKED | — | — | — | — |
+| T-005 | VERIFIED | Independent QA | PASS (final re-review RV-040; Manager accepted) | 2026-12-14 | `reports/reviews/RV-040.md` (prior: `RV-038.md`, `RV-039.md`) |
+| T-005A | VERIFIED | Independent QA | PASS (RV-039; Manager accepted) | 2026-12-14 | `reports/reviews/RV-039.md` |
+| T-006 | TODO | — | — | — | — |
 | T-007 | VERIFIED | Independent QA | PASS (final re-review RV-015; Manager accepted) | 2026-12-14 | `reports/reviews/RV-015.md` (prior: `RV-012.md`, `RV-013.md`) |
-| T-007A | BLOCKED | Independent QA | FAIL (RV13-SF-001) | 2026-12-14 | `reports/reviews/RV-013.md` |
+| T-007A | VERIFIED | Independent QA | PASS via T-007B + final re-review RV-015 | 2026-12-14 | `reports/reviews/RV-013.md`, `RV-014.md`, `RV-015.md` |
 | T-007B | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-014.md` |
-| T-008–T-012 | TODO/BLOCKED | — | — | — | — |
+| T-008 | READY | — | — | — | `prompts/task-008.md` |
+| T-009–T-012 | TODO/BLOCKED | — | — | — | — |
 | T-013 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-016.md` |
-| T-013A | BLOCKED | Independent QA | PASS (final re-review RV-020) | 2026-12-14 | `reports/reviews/RV-020.md` (prior: `RV-017.md`, `RV-018.md`) |
+| T-013A | VERIFIED | Independent QA | PASS (final re-review RV-020; Manager accepted) | 2026-12-14 | `reports/reviews/RV-020.md` (prior: `RV-017.md`, `RV-018.md`) |
 | T-013A1 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-018.md` |
-| T-013D | BLOCKED | Independent QA | PASS (re-review RV-033) | 2026-12-14 | `reports/reviews/RV-033.md` (prior: `RV-032.md`) |
-| T-013D1 | READY | Independent QA | PASS | 2026-12-14 | `reports/reviews/RV-033.md` |
+| T-013D | VERIFIED | Independent QA | PASS (final re-review RV-036; Manager accepted) | 2026-12-14 | `reports/reviews/RV-036.md` (prior: `RV-032.md`, `RV-033.md`) |
+| T-013D1 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-033.md` |
 | T-014 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-019.md` |
-| T-013B | READY | Independent QA | FAIL (RV21-BLK-001, AC-10) | 2026-12-14 | `reports/reviews/RV-021.md` |
-| T-015 | BLOCKED | Independent QA | PASS (final re-review RV-034) | 2026-12-14 | `reports/reviews/RV-034.md` (prior: `RV-022.md`, `RV-023.md`) |
-| T-015A | READY | Independent QA | PASS | 2026-12-14 | `reports/reviews/RV-023.md` |
-| T-016 | READY | Independent QA | PASS | 2026-12-14 | `reports/reviews/RV-024.md` |
-| T-019 | BLOCKED | Independent QA | PASS (final re-review RV-027) | 2026-12-14 | `reports/reviews/RV-027.md` (prior: `RV-025.md`, `RV-026.md`) |
-| T-019A | READY | Independent QA | PASS | 2026-12-14 | `reports/reviews/RV-026.md` |
-| T-014–T-019, T-013B–T-013F | TODO/BLOCKED | — | — | — | — |
+| T-013B | VERIFIED | Independent QA | PASS (final re-review RV-035; Manager accepted) | 2026-12-14 | `reports/reviews/RV-035.md` (prior: `RV-021.md`) |
+| T-015 | VERIFIED | Independent QA | PASS (final re-review RV-034; Manager accepted) | 2026-12-14 | `reports/reviews/RV-034.md` (prior: `RV-022.md`, `RV-023.md`) |
+| T-015A | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-023.md` |
+| T-016 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-024.md` |
+| T-019 | VERIFIED | Independent QA | PASS (final re-review RV-027; Manager accepted) | 2026-12-14 | `reports/reviews/RV-027.md` (prior: `RV-025.md`, `RV-026.md`) |
+| T-019A | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-026.md` |
+| T-017, T-013E, T-013F | BLOCKED | — | — | — | — |
 | T-020 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-13 | `reports/reviews/RV-011.md` |
-| T-021 | READY | Independent QA | PASS | 2026-12-14 | `reports/reviews/RV-028.md` |
-| T-022 | BLOCKED | Independent QA | PASS (re-review RV-030) | 2026-12-14 | `reports/reviews/RV-030.md` (prior: `RV-029.md`) |
-| T-022A | READY | — | — | — | `prompts/fix-T-022-01.md` |
-| T-023 | READY | Independent QA | PASS | 2026-12-14 | `reports/reviews/RV-031.md` |
+| T-021 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-028.md` |
+| T-022 | VERIFIED | Independent QA | PASS (re-review RV-030; Manager accepted) | 2026-12-14 | `reports/reviews/RV-030.md` (prior: `RV-029.md`) |
+| T-022A | VERIFIED | Independent QA | Completed T-022 deliverable; RV-030 PASS | 2026-12-14 | `reports/reviews/RV-030.md` |
+| T-023 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-031.md` |
 | T-024-T-057 | TODO/BLOCKED | - | - | - | - |
 
 **T-001 review note (RV-001, 2026-12-13):** PASS with 5 non-blocking suggestions
@@ -685,6 +688,88 @@ handled. T-015 is ready for the Manager's final status. T-013B remains the other
 AC-10 blocker (root `.env`) is cleared and it awaits its own re-review. Full findings:
 `reports/reviews/RV-034.md`.
 
+**Independent re-review cycle (RV-035–RV-037, 2026-12-14):** The three pending re-reviews were completed.
+- **T-013B (RV-035): PASS.** Root `.env` blocker cleared (no `.env` exists; never opened); mounted evals 115 passed; workflow CLI 16/16; Ruff/mypy clean; AI suite 210 passed + 1 skipped; structure verifier exit 0; no secrets in evaluation artifacts.
+- **T-013D (RV-036): PASS.** 15 cases with >=2 per attack type; adversarial CLI ok=true, zero-tolerance all 0, dataset block present, no canary in report; canary violating traces carry the sentinel; mounted evals 115 passed; Ruff/mypy, AI suite, structure verifier pass.
+- **T-004 (RV-037): PASS** for its 12 acceptance criteria (web 48 tests/lint/typecheck/build with no secrets; AI container 210 passed + 1 skipped; config probes confirm URL sanitization, field-only errors, unknown-variable rejection; structure verifier exit 0). **Node 22 and PowerShell 7 remain NOT RUN**: the pinned `node:22-alpine` digest image is available, but the Windows pnpm workspace cannot execute in it and a container reinstall needs unauthorized network access; `pwsh` is not installed and no local PowerShell image exists. Owner action is required to close these two debt items.
+
+**T-005 review note (RV-038, 2026-12-14):** FAIL with 2 should-fix. Independently brought the mock
+stack up and down: all three services healthy; web `/health` 200; AI health 200 from inside; Redis
+authenticated PING `PONG`, unauthenticated `NOAUTH`; `save` empty, `appendonly no`, `maxmemory`
+128 MB; only `127.0.0.1:3000` published (8000/6379 not listening); restart returns all healthy; logs
+contain no password/env dump/traceback; `down` removes containers and networks; `dev.ps1`
+status/down exit 0 on PS 5.1; negative interpolation and port-conflict paths fail clearly.
+**RV38-SF-001**: plain `docker compose config` omits `web` (only web has `profiles: ["mock"]`), so
+the required `127.0.0.1:3000` binding is not shown and the mock workflow is not the default.
+**RV38-SF-002**: `redis:7.2` runs as root (uid 0), contrary to the report's non-root claim; set
+`user: redis`. Three suggestions (pin the Ollama stub image, document unset dev-optional secrets,
+optional Redis read-only). Ollama/vLLM startup is NOT RUN; PS7/Node22 debt remains. Full findings:
+`reports/reviews/RV-038.md`.
+
+**T-005A review note (RV-039, 2026-12-14):** PASS (0 blockers, 0 should-fix, 1 deferred
+suggestion). RV38-SF-001 and RV38-SF-002 are independently confirmed fixed. Plain
+`docker compose config` now resolves web/ai/redis with exactly one published port
+(127.0.0.1:3000); `--profile mock` remains the same three; ollama/vllm configs validate without
+adding inference to the default stack. The plain stack was started and verified: all three healthy,
+web/AI health 200, Redis uid 999 (`redis`), authenticated PING PONG, unauthenticated NOAUTH, save
+empty, appendonly no, 128 MB cap, /data and /tmp tmpfs with a read-only root, only 3000 on the host;
+restart healthy, logs clean, teardown complete; `dev.ps1` status/up/down exit 0;
+missing-interpolation negative exits 1. AI suite 210 passed + 1 skipped; structure verifier exit 0.
+RV38-SUG-001 (pin the Ollama stub) remains deferred pending registry authorization. Ollama/vLLM
+startup is NOT RUN; PS7/Node22 debt remains. Full findings: `reports/reviews/RV-039.md`.
+
+**T-005 final re-review note (RV-040, 2026-12-14):** PASS (0 blockers, 0 should-fix). Re-ran on the
+current tree: plain config resolves web/ai/redis with exactly one published port (127.0.0.1:3000);
+Redis is `user: redis` + `read_only: true`; the stack starts with all three healthy, web 200, Redis
+uid 999 (`redis`) and authenticated PING `PONG`; teardown is clean. Together with RV-038/RV-039
+(internal networks, no AI/Redis host ports, no persistence/volume, restart, log hygiene, dev script,
+negative paths) all 12 T-005 acceptance criteria pass. RV38-SUG-001 remains deferred; Ollama/vLLM
+startup is NOT RUN; PS7/Node22 debt remains. Full findings: `reports/reviews/RV-040.md`.
+
+**Manager acceptance (2026-12-14, after RV-040):** T-005 is `VERIFIED`. Manager final gate rerun
+independently on the current tree: `docker compose config` -> `redis,ai,web` with exactly one published
+port `3000`; mock config -> same three; ollama/vLLM configs exit 0 with no inference in the default
+stack; `up -d --build` -> all three healthy; web `/health` 200 and AI `/internal/v1/health` 200; Redis
+`id -u` 999 / `id -un` `redis`, authenticated `PONG`, unauthenticated `NOAUTH`, `save` empty,
+`appendonly no`, `maxmemory 134217728`; only host port 3000; restart healthy; logs free of the
+development password, environment dump, and traceback; teardown clean; web 48 tests,
+lint/typecheck/build exit 0; AI suite 210 passed + 1 skipped; Ruff/mypy exit 0; `STRUCTURE OK`.
+T-008 was selected as the next task (`prompts/task-008.md`), with exactly one exact-pinned Redis client
+authorized for the web app.
+
+**Manager acceptance (2026-12-14, after RV-039):** T-005A is `VERIFIED`. The Manager final gate was
+rerun independently on the current tree: plain `docker compose config` -> services `redis,ai,web` with
+exactly one published port `3000`; mock config -> the same three; ollama/vLLM configs exit 0 with no
+inference service in the default stack; `docker compose up -d --build` brought all three healthy; web
+`/health` 200 and AI `/internal/v1/health` 200; Redis `id -u` 999 and `id -un` `redis`; authenticated
+`PING` `PONG` and unauthenticated `NOAUTH`; `save` empty, `appendonly no`, `maxmemory` 134217728,
+`allkeys-lru`; `/data` and `/tmp` tmpfs on a read-only root; only host port 3000 listening; restart
+healthy; logs free of the development password, environment dump, and traceback; teardown complete;
+web 48 tests, lint/typecheck/build exit 0; AI suite 210 passed + 1 skipped; Ruff/mypy exit 0;
+`STRUCTURE OK`. At that point T-005 itself remained `BLOCKED` because RV-039 explicitly scoped its
+verdict to the fix task; RV-040 later supplied the T-005 final re-review and it is now `VERIFIED`.
+
+**Manager decision (2026-12-14, before T-008):** Exactly one Redis client (`redis` or `ioredis`) is
+authorized as an exact-pinned direct dependency of `apps/web` for T-008, changing only
+`apps/web/package.json` and `pnpm-lock.yaml`. No other dependency may be added, upgraded, or removed.
+The client must be constructed lazily so `next build` passes with no Redis and no secret, and an
+in-memory store plus injectable clock must keep tests deterministic and offline.
+
+**Manager decision (2026-12-14, after RV-038):** T-005A created (`prompts/fix-T-005-01.md`). Required:
+remove the `mock` profile from `web` so the base web/AI/Redis stack starts without a profile while
+inference remains profile-selected; set `user: redis` for a verified non-root Redis (uid/gid 999) and
+make Redis read-only with a `/data` tmpfs if feasible; correct the README hardening claim; re-run all
+T-005 checks. The three suggestions are optional. T-005 stays `BLOCKED` until T-005A is implemented
+and T-005 is re-reviewed.
+
+**Manager acceptance (2026-12-14, after RV-035–RV-037):** T-013B, T-013D, T-004, and T-004A are
+`VERIFIED`; T-013D1 was already `VERIFIED` via RV-033. Manager final gates were rerun independently:
+mounted evals suite 115 passed; workflow CLI `ok=true` 16/16; adversarial CLI `ok=true` 15/15 with all
+zero-tolerance counters 0; validator `VALIDATION OK`; web 48 tests, lint/typecheck/build exit 0; AI
+suite 210 passed + 1 skipped; Ruff/mypy exit 0; `STRUCTURE OK`. Node 22 and PowerShell 7 remain
+**NOT RUN**; they are separately tracked environment debt, not T-004 acceptance criteria, and are not
+waived. T-005 was selected as the next task and `prompts/task-005.md` was generated.
+
 **Manager decision (2026-12-14, after RV-032):** T-013D1 created (`prompts/fix-T-013D-01.md`). Required:
 at least two cases per attack type including homoglyph; canary IDs resolved to real sentinel values in
 memory so leaks are detectable; dataset metadata in the report; documented CLI `PYTHONPATH`. The
@@ -754,8 +839,28 @@ and T-004 is re-reviewed.
 | T-013 | Manager, after RV-016 PASS | 2026-12-14 | Independent review + Manager final gate (validator `VALIDATION OK`, mounted dataset Pytest 13 passed, structure verifier exit 0) |
 | T-013A1 | Manager, after RV-018 PASS | 2026-12-14 | Independent review + Manager final gate (validator `VALIDATION OK`, mounted evaluator suite 33 passed, Ruff/mypy exit 0, structure verifier exit 0) |
 | T-014 | Manager, after RV-019 PASS | 2026-12-14 | Independent review + Manager final gate (AI container 107 passed + 1 skipped, Ruff/mypy exit 0, structure verifier exit 0) |
+| T-007A | Manager, after RV-015 | 2026-12-14 | Completed via T-007B; T-007 final re-review PASS |
+| T-013A | Manager, after RV-020 PASS | 2026-12-14 | Independent review + Manager final gate (validator OK, evaluator 33 passed, Ruff/mypy exit 0, AI suite 107+1, structure exit 0) |
+| T-013D1 | Manager, after RV-033 PASS | 2026-12-14 | Independent review + Manager final gate (validator OK, mounted suite 115 passed, Ruff/mypy exit 0, AI suite 210+1, structure exit 0) |
+| T-015A | Manager, after RV-023 PASS | 2026-12-14 | Independent review + Manager final gate (mounted suite 97 passed, CLI --ci exit 0, Ruff/mypy exit 0, structure exit 0) |
+| T-015 | Manager, after RV-034 PASS | 2026-12-14 | Independent review + Manager final gate (mounted suite 115 passed, CLI --ci exit 0, Ruff/mypy exit 0, AI suite 210+1, structure exit 0) |
+| T-016 | Manager, after RV-024 PASS | 2026-12-14 | Independent review + Manager final gate (AI container 123 passed + 1 skipped, Ruff/mypy exit 0, structure exit 0) |
+| T-019 | Manager, after RV-027 PASS | 2026-12-14 | Independent review + Manager final gate (AI suite 155+1, Ruff/mypy exit 0, drift check exit 0, contracts exit 0, structure exit 0) |
+| T-019A | Manager, after RV-026 PASS | 2026-12-14 | Independent review + Manager final gate (AI suite 155+1, Ruff/mypy exit 0, drift check exit 0, contracts exit 0, structure exit 0) |
+| T-021 | Manager, after RV-028 PASS | 2026-12-14 | Independent review + Manager final gate (AI suite 176+1, Ruff/mypy exit 0, drift check exit 0, contracts exit 0, structure exit 0) |
+| T-022 | Manager, after RV-030 PASS | 2026-12-14 | Independent review + Manager final gate (AI suite 199+1, Ruff/mypy exit 0, drift check exit 0, contracts exit 0, structure exit 0) |
+| T-022A | Manager, after RV-030 PASS | 2026-12-14 | Completed the T-022 deliverable; combined re-review PASS |
+| T-023 | Manager, after RV-031 PASS | 2026-12-14 | Independent review + Manager final gate (AI suite 210+1, Ruff/mypy exit 0, structure exit 0) |
+| T-004 | Manager, after RV-037 PASS | 2026-12-14 | Independent review + Manager final gate (web 48 tests/lint/typecheck/build, AI suite 210+1, structure exit 0); Node 22 / PS 7 NOT RUN debt |
+| T-004A | Manager, after RV-037 PASS | 2026-12-14 | Completed via T-004B; T-004 final re-review PASS |
+| T-013B | Manager, after RV-035 PASS | 2026-12-14 | Independent review + Manager final gate (mounted suite 115 passed, workflow CLI 16/16, Ruff/mypy exit 0, AI suite 210+1, structure exit 0) |
+| T-013D | Manager, after RV-036 PASS | 2026-12-14 | Independent review + Manager final gate (validator OK, mounted suite 115 passed, adversarial CLI 15/15 with zero-tolerance 0, Ruff/mypy exit 0, AI suite 210+1, structure exit 0) |
+| T-005A | Manager, after RV-039 PASS | 2026-12-14 | Independent review + Manager final gate (plain/mock/ollama/vllm configs exit 0, plain stack healthy, web+AI health 200, Redis uid 999/`redis`, auth PONG/NOAUTH, save empty, appendonly no, 128 MB cap, `/data`+`/tmp` tmpfs, restart healthy, logs clean, teardown clean, web 48 tests + lint/typecheck/build, AI suite 210+1, Ruff/mypy exit 0, structure exit 0) |
+| T-005 | Manager, after RV-040 PASS | 2026-12-14 | Independent review + Manager final gate (plain/mock/ollama/vLLM configs exit 0, base stack healthy by default, one loopback port, web+AI health 200, Redis uid 999/`redis` with auth/no-persistence/cap/tmpfs, restart + logs + teardown clean, web 48 tests/lint/typecheck/build, AI suite 210+1, Ruff/mypy exit 0, `STRUCTURE OK`) |
 
-No other task has been marked `VERIFIED`. T-004 and T-013A remain `BLOCKED` pending their final re-reviews; no coding task is `READY` until one of those reviews passes.
+Remaining blocked tasks: T-017, T-013E, T-013F, and the deferred Phase 6 tasks T-053–T-057. T-008 is
+`READY` with `prompts/task-008.md`; T-006, T-013C, and T-018 are unblocked structurally but remain
+`TODO` until the Manager marks them `READY`.
 
 ### 8.6 Review debt
 
@@ -763,11 +868,11 @@ No other task has been marked `VERIFIED`. T-004 and T-013A remain `BLOCKED` pend
 |---|---|---|---|
 | Owner approval of proposed decisions | ADR packet recorded; D-029 license and D-027 hosting remain | Owner | Before release |
 | Git initialization/hosting | Local commits exist, but no remote is configured | Owner | Before publishing/collaboration |
-| PowerShell 7 compatibility run | Verifier tested only on PS 5.1 | Platform Coder | When `pwsh` is available |
+| PowerShell 7 compatibility run | `scripts/verify-structure.ps1`, `scripts/test-verify-structure.ps1`, `scripts/generate-contracts.ps1`, and the new `scripts/dev.ps1` have only been exercised on Windows PowerShell 5.1. A Linux `sh` run is not PS 7 evidence. | Platform Coder | Owner authorizes native `pwsh` or a PowerShell container image |
 | Verifier coverage gaps SUG-001–SUG-004 | Narrow false-negative risk in structure checks | Platform Coder | Optional hardening task |
 | T-001 verifier rejects post-install trees (RV2-BLK-001) | Blocks T-002 AC-12 and every later install/build task | Platform Coder | **Resolved by T-002A** (RV-005 confirmed AC-12 passes) |
-| Web toolchain not run on pinned Node 22 | Host Node 24 may mask a Node-22-only incompatibility | Web Coder | Before closing the debt |
-| Node 22 verification path | Determined feasible without host install: run the pnpm checks in a pinned `node:22` container with a clean dependency volume. NOT YET EXECUTED; compatibility stays unverified until it runs. | Web Coder | Before closing the debt |
+| Web toolchain not run on pinned Node 22 | Host Node 24 may mask a Node-22-only incompatibility; the production artifact runs on Node 22, but the test/lint/build toolchain does not | Web Coder | Owner authorizes registry access for a frozen-lockfile install |
+| Node 22 verification path | Use the pinned `node:22-alpine` digest, an isolated Linux-native dependency directory or Docker volume, `pnpm install --frozen-lockfile` (never reuse Windows `node_modules`, never edit the lockfile), then run web test/lint/typecheck/build. NOT YET EXECUTED; compatibility stays unverified until it runs. | Web Coder | Before closing the debt |
 | RV2-SUG-001–005 | Stale README, generated `AGENTS.md`, workspace entry, unused Slot, floating Dockerfile syntax | Web Coder | Optional cleanup |
 | RV3-SUG-001–002 | Missing combined pruning+secret harness case; report wording | Platform Coder | Optional cleanup |
 | RV4-SUG-001 | FastAPI transitively pulls `opentelemetry-api` (no SDK/exporter); document and never add an exporter | AI Coder | T-049 |
@@ -776,10 +881,12 @@ No other task has been marked `VERIFIED`. T-004 and T-013A remain `BLOCKED` pend
 | Contract versioning + inliner approval (RV12-SF-001/002) | Missing `schemaVersion`; unapproved generation code | AI/Contracts Coder | **Resolved by T-007A** (RV-013 confirmed) |
 | Zod version-presence test + doc overclaim (RV13-SF-001) | Envelope rule untested on the TS side | Contracts Coder | **Resolved by T-007B** (RV-014 PASS; Manager gate) |
 | Verifier FP/FN swap + missing metric intervals (RV17-SF-001/002) | Gates would target the wrong failure modes; F1/proportions lack uncertainty | AI Coder | **Resolved by T-013A1** (RV-018 PASS; Manager gate) |
-| Harness unsupported-rate + correctness items (RV22-SF-001, RV22-SUG-001–005) | Incomplete required metric; reproducibility/percentile/accepted-flag gaps | AI Coder | T-015A, then T-015 re-review |
-| Evidence contract README, dedupe, ID integrity (RV25-SF-001/002, RV25-SUG-001) | Missing docs; false conflicts; unverified evidence IDs | AI Coder | T-019A, then T-019 re-review |
-| JD deliverable incomplete + matcher defects (RV29-BLK-001, RV29-SF-001) | Unusable/unverified JD contract; false positives/negatives | AI Coder | T-022A, then T-022 re-review |
-| Adversarial coverage + canary detection (RV32-SF-001/002) | Security gate does not prove what it claims | AI Coder | T-013D1, then T-013D re-review |
+| Harness unsupported-rate + correctness items (RV22-SF-001, RV22-SUG-001–005) | Incomplete required metric; reproducibility/percentile/accepted-flag gaps | AI Coder | **Resolved by T-015A** (RV-034 PASS; Manager gate) |
+| Evidence contract README, dedupe, ID integrity (RV25-SF-001/002, RV25-SUG-001) | Missing docs; false conflicts; unverified evidence IDs | AI Coder | **Resolved by T-019A** (RV-027 PASS; Manager gate) |
+| JD deliverable incomplete + matcher defects (RV29-BLK-001, RV29-SF-001) | Unusable/unverified JD contract; false positives/negatives | AI Coder | **Resolved by T-022A** (RV-030 PASS; Manager gate) |
+| Adversarial coverage + canary detection (RV32-SF-001/002) | Security gate does not prove what it claims | AI Coder | **Resolved by T-013D1** (RV-036 PASS; Manager gate) |
+| Compose default profile + Redis root (RV38-SF-001/002) | `docker compose up` does not start `web`; Redis runs as root contrary to documented hardening | Platform Coder | **Resolved by T-005A** (RV-039 PASS; Manager gate) |
+| Ollama stub image unpinned (RV38-SUG-001) | `image: ollama/ollama` is a floating reference for a declared stub | Platform Coder | When registry access is authorized (T-017 / D-009) |
 | RV12-SUG-001–004 | Fixtures location (accepted), report wording, doc/field mismatch, image freshness | AI/Contracts Coder | **Resolved by T-007A** (RV-013 confirmed; SUG-001 accepted) |
 | E2E determinism (RV5-SF-001) | Required Playwright command was flaky and blocked T-002 verification | Web Coder | **Resolved by T-002B** (RV-006 PASS; Manager gate 5/5 ×5) |
 | Target hardware/engine benchmark | Unmeasured performance model | Owner/AI lead | T-017 |
