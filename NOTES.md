@@ -27,14 +27,14 @@ board remains unchanged until the Manager records it.
 
 | Status | Count |
 |---|---:|
-| `READY` | 1 |
-| `TODO` | 36 |
-| `BLOCKED` | 8 |
+| `READY` | 0 |
+| `TODO` | 33 |
+| `BLOCKED` | 10 |
 | `IN_PROGRESS` | 0 |
 | `IMPLEMENTED` | 0 |
 | `IN_REVIEW` | 0 |
-| `VERIFIED` | 30 |
-| **Total** | **75** |
+| `VERIFIED` | 33 |
+| **Total** | **76** |
 
 ### Phase summary
 
@@ -75,13 +75,13 @@ T-017 (inference benchmark and A–E ablation) runs once T-015/T-016 and the com
 gates model-dependent quality work. Tool tasks depend on the relevant evaluation suite, not only on
 the harness.
 
-**Current bottleneck:** T-008 (anonymous session service and ownership guard) is `READY` with
-`prompts/task-008.md`; it is the first step of the session → internal auth → storage → job-runtime
-chain. T-005 is `VERIFIED` (RV-040), so T-008, T-009, T-006, and the later storage tasks are no longer
-gated by topology. T-004, T-004A, T-005, T-005A, T-013B, T-013D, and T-013D1 are `VERIFIED`; T-006,
-T-013C, and T-018 are structurally unblocked but remain `TODO` until selected. The first complete mock
-slice is gated by T-008 → T-009 → T-010/T-011 → T-024 → T-026 → T-030, with T-018 and T-013C able to
-run in parallel, then T-025/T-028/T-029 → T-039.
+**Current bottleneck:** T-011 awaits its **final re-review**; all three RV-043 findings are closed by
+T-011A (`VERIFIED`, RV-044 PASS) and no coding work is outstanding on T-011. T-010 is `BLOCKED` on
+`OQ-021` (hashed IP buckets need owner/legal approval), so no coding task is `READY`. T-004, T-004A,
+T-005, T-005A, T-008, T-009, T-011A, T-013B, T-013D, and T-013D1 are `VERIFIED`; T-006, T-013C, and
+T-018 are structurally unblocked but remain `TODO` until selected. The first complete mock slice is
+gated by T-010/T-011 → T-024 → T-026 → T-030, with T-018 and T-013C able to run in parallel, then
+T-025/T-028/T-029 → T-039.
 
 #### Vertical-slice sequencing review (2026-12-14)
 
@@ -111,6 +111,7 @@ structured resume analysis (T-030) → evidence validation (T-019, `VERIFIED`) �
 | OQ-024 — evaluation hardware | T-017, T-048 |
 | OQ-001 / OQ-003 / OQ-020 — hardware, model, artifacts | T-017, T-050 |
 | D-020 — Phase 2 OAuth | T-053+ |
+| OQ-021 — hashed IP buckets acceptable? (owner/legal) | T-010 |
 
 ### Blockers (current)
 
@@ -598,13 +599,19 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-008 - Anonymous session service and ownership guard
 
-- **Status:** `READY`
+- **Status:** `VERIFIED`
 - **Prompt:** `prompts/task-008.md`
 - **Dependencies:** T-004, T-005, T-007 (all `VERIFIED`)
-- **Authorized dependency:** exactly one exact-pinned Redis client (`redis` or `ioredis`) for
-  `apps/web`; no other manifest change.
-- **Implementation:** `reports/implementation/T-008.md` (to be written)
-- **Review:** Pending
+- **Authorized dependency:** `redis@6.4.0` (exact) in `apps/web`; no other manifest change.
+- **Implementation:** `reports/implementation/T-008.md`
+- **Review:** `reports/reviews/RV-041.md` (PASS; 3 suggestions)
+- **Verification:** RV-041 PASS and Manager final gate on 2026-12-14: web 12 files / 84 tests passed,
+  lint/typecheck/build exit 0 with 0 `APPLYSMART*` variables and no Redis listener; AI suite 210 passed
+  + 1 skipped; Ruff/mypy exit 0; `STRUCTURE OK`. Cookie attributes, constant-time HMAC verification,
+  idle/absolute TTL caps, origin guard, non-enumerating ownership, and the exact-pinned dependency were
+  independently confirmed. `RV41-SUG-001` (purge when the record is absent) is carried into T-024,
+  `RV41-SUG-002` (typed storage-outage code) into T-025, and `RV41-SUG-003` (origin-enforcing mutation
+  middleware) into T-025.
 - **Objective:** Implement anonymous sessions, signed cookies, server-side TTL records, session
   deletion, and the ownership guard used by all job procedures.
 - **Requirements:** FR-SES-001–006, NFR-SEC-002, NFR-SEC-003, D-002, D-017
@@ -625,13 +632,24 @@ implement the evaluation infrastructure itself and are verified by their own met
 - **Deliverables:** Session service, tRPC procedures, tests,
   `reports/implementation/T-008.md`.
 
-#### T-009 — Internal service authentication and request context
+#### T-009 - Internal service authentication and request context
 
-- **Status:** `TODO`
+- **Status:** `VERIFIED`
+- **Prompt:** `prompts/task-009.md`
+- **Dependencies:** T-004, T-005, T-007 (all `VERIFIED`)
+- **Authorized dependency:** `redis==6.4.0` (exact) in `services/ai`; test image rebuilt.
+- **Implementation:** `reports/implementation/T-009.md`
+- **Review:** `reports/reviews/RV-042.md` (PASS; 2 suggestions)
+- **Verification:** RV-042 PASS and Manager final gate on 2026-12-14: AI image rebuilt with
+  `redis==6.4.0` verified inside; AI suite 232 passed + 1 skipped (image and mounted-source runs);
+  Ruff/mypy exit 0 (42 files); web 15 files / 97 tests, lint/typecheck/build exit 0 with 0
+  `APPLYSMART*` variables; `STRUCTURE OK`. The cross-language vector was recomputed independently:
+  body SHA-256 `2d384245…128a`, signature `7fad30b8…21e0`, matching both suites. `RV42-SUG-001`
+  (uppercase the method in the signer) and `RV42-SUG-002` (protect the exact `/internal/v1` path) are
+  carried as required scope in T-024, where the first real internal caller and routes are added.
 - **Objective:** Authenticate web→AI requests with HMAC, timestamp, nonce, and body hash; propagate
   request IDs; reject replay.
 - **Requirements:** NFR-SEC-005, NFR-SEC-006, D-012
-- **Dependencies:** T-004, T-005, T-007
 - **Scope:** Web signer; FastAPI middleware; nonce Redis; timestamp skew; constant-time compare;
   request ID; health/ready endpoints; tests.
 - **Allowed paths:** `apps/web/src/server/ai/**`, `services/ai/src/api/**`,
@@ -647,9 +665,10 @@ implement the evaluation infrastructure itself and are verified by their own met
 - **Deliverables:** Signer/middleware, tests,
   `reports/implementation/T-009.md`.
 
-#### T-010 — Rate limiting, quotas, and abuse controls
+#### T-010 - Rate limiting, quotas, and abuse controls
 
-- **Status:** `TODO`
+- **Status:** `BLOCKED` (OQ-021: hashed IP buckets not yet accepted by the owner; T-008/T-009 dependencies
+  are `VERIFIED`)
 - **Objective:** Protect the service from per-session and per-IP-bucket abuse with Redis counters and
   typed retry responses.
 - **Requirements:** FR-JOB-008, NFR-SEC-004, OQ-021
@@ -667,13 +686,18 @@ implement the evaluation infrastructure itself and are verified by their own met
 - **Deliverables:** Rate-limit middleware, config, tests,
   `reports/implementation/T-010.md`.
 
-#### T-011 — Ephemeral storage, TTL, and cleanup primitives
+#### T-011 - Ephemeral storage, TTL, and cleanup primitives
 
-- **Status:** `TODO`
+- **Status:** `BLOCKED` (RV43-SF-001/SUG-001/002 closed by T-011A; awaiting T-011 final re-review)
+- **Prompt:** `prompts/task-011.md`
+- **Dependencies:** T-008, T-009 (both `VERIFIED`)
+- **Authorized dependency:** none (uses the existing `redis==6.4.0` in `services/ai`).
+- **Implementation:** `reports/implementation/T-011.md` (IMPLEMENTED)
+- **Review:** `reports/reviews/RV-043.md` (FAIL; purge completeness flag is untrustworthy, TTL
+  misclassification, sweeper grace)
 - **Objective:** Define the Redis key conventions and implement TTL, terminal cleanup, session purge,
   and a sweeper skeleton before job features exist.
 - **Requirements:** FR-JOB-007, NFR-PRIV-005, NFR-PRIV-006, NFR-PRIV-007, NFR-SEC-007, D-017
-- **Dependencies:** T-008, T-009
 - **Scope:** Namespaced key helpers; TTL constants; input/result/metadata cleanup contract; session
   binding purge; orphan sweeper; metrics hooks; fake-clock tests.
 - **Allowed paths:** `services/ai/src/storage/**`, `services/ai/src/security/**`,
@@ -688,7 +712,39 @@ implement the evaluation infrastructure itself and are verified by their own met
 - **Deliverables:** Storage helpers, sweeper, tests,
   `reports/implementation/T-011.md`.
 
-#### T-012 — Observability, redaction, and request IDs
+#### T-011A - Trustworthy purge completeness, TTL typing, and sweeper grace
+
+- **Status:** `VERIFIED`
+- **Prompt:** `prompts/fix-T-011-01.md`
+- **Implementation:** `reports/implementation/T-011A.md`
+- **Review:** `reports/reviews/RV-044.md` (PASS)
+- **Verification:** RV-044 PASS and Manager final gate on 2026-12-14: mounted AI suite 285 passed + 1
+  skipped; `test_storage.py` 53 passed; Ruff/mypy exit 0 (51 files); web 97 tests, lint/typecheck/build
+  exit 0; `STRUCTURE OK`. Independent probes: exhausted scan → `complete=False` with the key retained
+  for TTL; drained scan → `complete=True` with the key gone; key-budget truncation → `complete=False`;
+  fresh 1800 s input preserved; 30 s input deleted; `ttl=0`/`-1` raise `InvalidTTLError` while a valid
+  TTL against an unreachable Redis raises `StorageUnavailableError`.
+- **Dependencies:** T-008, T-009 (`VERIFIED`); T-011 implementation present
+- **Objective:** Make scan exhaustion explicit so purge never over-claims completion, keep invalid TTLs
+  as caller errors, and protect a concurrent worker's fresh input from the sweeper.
+- **Requirements:** FR-JOB-007, NFR-PRIV-006, NFR-PRIV-007, NFR-SEC-007
+- **Scope:** `ScanResult` contract with `exhausted`, purge/sweeper completeness propagation, TTL
+  validation ordering in `RedisStore.set`/`expire`, `INPUT_SWEEP_GRACE_SECONDS = 60` deletion rule, tests.
+- **Allowed paths:** `services/ai/src/storage/**`, `services/ai/tests/test_storage.py`,
+  `reports/implementation/T-011A.md`
+- **Out of scope:** Security/API/config modules, manifests, Compose, contracts, planning documents,
+  T-024 wiring, T-027 scheduling, T-012 metrics.
+- **Acceptance criteria:** Reviewer reproduction returns `complete=False`; drained scans return
+  `complete=True`; key-budget truncation is false; sweeper completeness follows the flag; invalid TTLs
+  raise `InvalidTTLError`; fresh input preserved and near-expiry input deleted; all suites pass.
+- **Required tests:** Purge exhaustion/drain/key-budget; sweeper exhaustion/drain; TTL error typing;
+  fresh/near-expiry/terminal/past-retention/unreadable-TTL sweeper cases; two-run idempotency;
+  existing 43 storage tests; AI suite; Ruff/mypy; web regression; structure verifier.
+- **Privacy/security:** Counts/booleans only; no key values, bindings, payloads, or driver text.
+- **Performance:** Bounded scans unchanged; record no target.
+- **Deliverables:** Corrected storage modules and tests, `reports/implementation/T-011A.md`.
+
+#### T-012 - Observability, redaction, and request IDs
 
 - **Status:** `TODO`
 - **Objective:** Add structured, allowlisted logging and content-free metrics across web and AI.
@@ -1284,6 +1340,13 @@ implement the evaluation infrastructure itself and are verified by their own met
 - **Dependencies:** T-008, T-009, T-010, T-011
 - **Scope:** FastAPI `/internal/v1/jobs`; job hashes/results; stream + consumer group; worker loop;
   state machine; idempotency; cancellation; worker crash reclaim; queue cap; session purge; tests.
+- **Carried requirement (RV41-SUG-001):** the real purge must run whenever the cookie signature is
+  valid, even if the `sess:{sid}` record is already absent, so AI-side job data bound to a session is
+  never orphaned by a delete during the idle-expiry window. Add a test for delete-after-idle-expiry.
+- **Carried requirements (RV42-SUG-001/002):** uppercase the HTTP method (or reject a non-uppercase
+  value) in the web signer so a caller cannot produce an unverifiable signature; protect the exact
+  `/internal/v1` path in addition to `/internal/v1/` so a future route mounted at the prefix root is
+  never unauthenticated. Add tests for both before mounting the first internal route.
 - **Allowed paths:** `services/ai/src/api/**`, `services/ai/src/workers/**`,
   `services/ai/src/storage/**`, `services/ai/src/security/**`,
   `services/ai/src/schemas/**`, `packages/contracts/**`, `services/ai/tests/**`,
@@ -1308,6 +1371,10 @@ implement the evaluation infrastructure itself and are verified by their own met
 - **Dependencies:** T-024
 - **Scope:** tRPC `job.create/status/result/cancel`; AI client; ownership checks; polling hook;
   error map; retry-after; tests.
+- **Carried requirements (from RV-041):** `RV41-SUG-002` — map a `SessionStoreUnavailableError` (and
+  analogous storage outages) to a typed, stable user-safe code with a retry hint instead of a generic
+  `INTERNAL_SERVER_ERROR`; `RV41-SUG-003` — enforce the origin/CSRF check in a shared mutation
+  middleware so a new cookie-bearing mutation cannot forget it. Add tests for both.
 - **Allowed paths:** `apps/web/src/server/jobs/**`, `apps/web/src/features/jobs/**`,
   `packages/contracts/**`, `apps/web/**` tests
 - **Out of scope:** Tool-specific inputs/results, visual design beyond shell hooks.

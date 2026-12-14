@@ -333,8 +333,12 @@ proposal until a reproducible baseline exists and the owner approves the gate.
 | T-007 | VERIFIED | Independent QA | PASS (final re-review RV-015; Manager accepted) | 2026-12-14 | `reports/reviews/RV-015.md` (prior: `RV-012.md`, `RV-013.md`) |
 | T-007A | VERIFIED | Independent QA | PASS via T-007B + final re-review RV-015 | 2026-12-14 | `reports/reviews/RV-013.md`, `RV-014.md`, `RV-015.md` |
 | T-007B | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-014.md` |
-| T-008 | READY | Independent QA | PASS | 2026-12-14 | `reports/reviews/RV-041.md` |
-| T-009–T-012 | TODO/BLOCKED | — | — | — | — |
+| T-008 | VERIFIED | Independent QA | PASS (RV-041; Manager accepted; 3 suggestions carried) | 2026-12-14 | `reports/reviews/RV-041.md` |
+| T-009 | VERIFIED | Independent QA | PASS (RV-042; Manager accepted; 2 suggestions carried) | 2026-12-14 | `reports/reviews/RV-042.md` |
+| T-010 | BLOCKED | Independent QA | — (OQ-021 unresolved: hashed IP buckets) | 2026-12-14 | — |
+| T-011 | BLOCKED | Independent QA | PASS (final re-review RV-045) | 2026-12-14 | `reports/reviews/RV-045.md` (prior: `RV-043.md`, `RV-044.md`) |
+| T-011A | VERIFIED | Independent QA | PASS (RV-044; Manager accepted) | 2026-12-14 | `reports/reviews/RV-044.md` |
+| T-012 | TODO | — | — | — | — |
 | T-013 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-016.md` |
 | T-013A | VERIFIED | Independent QA | PASS (final re-review RV-020; Manager accepted) | 2026-12-14 | `reports/reviews/RV-020.md` (prior: `RV-017.md`, `RV-018.md`) |
 | T-013A1 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-018.md` |
@@ -741,6 +745,110 @@ the record is already absent, map storage outages to a stable user-safe code, an
 check in middleware rather than per procedure. T-008 is not verified. Full findings:
 `reports/reviews/RV-041.md`.
 
+**T-009 review note (RV-042, 2026-12-14):** PASS with 2 non-blocking suggestions
+(RV42-SUG-001/002; 0 blockers, 0 should-fix). Independently verified after rebuilding the AI test
+image (redis 6.4.0 present): AI 232 passed + 1 skipped; Ruff/mypy clean (42 files); web 97 tests,
+lint, typecheck, and build (no secrets) exit 0; structure verifier exit 0. The cross-language vector
+was recomputed from the AI implementation and matches the report and the web test literals (body
+SHA-256 `2d384245...`, signature `7fad30b8...`). Canonical string/header names match; ±31 s skew
+rejected and ±29 s accepted; constant-time compare; replay rejected via SET NX EX 60 and a bad
+signature does not consume the nonce; store outage yields 503 E_UNAVAILABLE and oversized bodies
+413 E_INPUT_TOO_LARGE; 401 E_UNAUTHORIZED is uniform and carries X-Request-ID; health and /ready are
+the only exemptions; no secret/signature/nonce/body/Redis URL appears in logs or errors. Suggestions:
+uppercase the method in the web signer, and protect the exact `/internal/v1` path. Live Redis nonce
+check is NOT RUN; PS7/Node22 debt remains. Full findings: `reports/reviews/RV-042.md`.
+
+**T-011 review note (RV-043, 2026-12-14):** FAIL with 1 should-fix. Independently verified with the
+source mounted into the AI test image: mounted suite 275 passed + 1 skipped; Ruff/mypy clean
+(51 files); web 97 tests, lint, typecheck, build exit 0; structure verifier exit 0. Key builders reject
+malformed IDs/bindings/hashes value-free; every write requires a positive TTL with the 1800 s
+result/input caps, 600 s idempotency, and 24 h dead-stream/session caps; terminal cleanup deletes
+input first, bounds TTLs, removes index membership, is idempotent and job-scoped; orphan cleanup
+always removes input; the sweeper is bounded, idempotent, and namespace-confined; failures are typed
+and sanitized. **RV43-SF-001** (SHOULD FIX): `purgeSessionBinding` reports `complete=True` when the
+SCAN iteration budget is exhausted (reproduced: 200 filler keys, one surviving `idem:` key,
+`max_iterations=1`). Two suggestions: `RedisStore.set/expire` report invalid TTLs as
+`StorageUnavailableError` instead of `InvalidTTLError`, and the sweeper has no grace period for
+freshly created input keys. T-011 is not verified. Full findings: `reports/reviews/RV-043.md`.
+
+**T-011A review note (RV-044, 2026-12-14):** PASS (0 blockers, 0 should-fix, 0 suggestions).
+RV43-SF-001, RV43-SUG-001, and RV43-SUG-002 are independently confirmed fixed. `scan` now returns
+`ScanResult(keys, exhausted, iterations)` from both stores; the reviewer reproduction (200 filler keys,
+one `idem:` key, `max_iterations=1`) yields `complete=False` with the key left TTL-bound; a drained
+scan yields `complete=True`; key-budget truncation yields `complete=False`. The sweeper derives
+completeness from both scan flags and applies the documented 60 s grace (fresh input preserved,
+grace-window input deleted, unreadable TTL preserved). `RedisStore.set`/`expire` raise
+`InvalidTTLError` before any driver call. Mounted suite 285 passed + 1 skipped; Ruff/mypy clean
+(51 files); web 97 tests, lint, typecheck, build exit 0; structure verifier exit 0. T-011 is ready for
+its re-review. Full findings: `reports/reviews/RV-044.md`.
+
+**T-011 final re-review note (RV-045, 2026-12-14):** PASS (0 blockers, 0 should-fix,
+0 suggestions). Re-ran the mounted AI suite (285 passed + 1 skipped, 2.02 s) and the structure
+verifier (`STRUCTURE OK`) on the current tree; the T-011A fixes are in place and all three prior
+findings are resolved. Together with RV-043/RV-044 (key validation, TTL caps, terminal/orphan
+cleanup, bounded sweeper, purge completeness, TTL error typing, grace rule, error sanitization), all
+11 T-011 acceptance criteria pass. Live Redis remains NOT RUN; PS7/Node22 debt remains. Full
+findings: `reports/reviews/RV-045.md`.
+
+**Manager acceptance (2026-12-14, after RV-044):** T-011A is `VERIFIED`. Manager final gate rerun
+independently on the current tree: mounted AI suite 285 passed + 1 skipped; `test_storage.py` 53
+passed; Ruff/mypy exit 0 (51 files); web 15 files / 97 tests, lint/typecheck/build exit 0; `STRUCTURE
+OK`. I also re-ran the probes myself: exhausted scan → `complete=False` with the matching key retained
+for TTL; drained scan → `complete=True` with the key gone; key-budget truncation → `complete=False`
+(deleted 2, incomplete); fresh 1800 s input preserved by the sweeper while a 30 s input is deleted;
+`ttl=0`/`-1` raise `InvalidTTLError` while a valid TTL against an unreachable Redis raises
+`StorageUnavailableError`. **T-011 itself remains `BLOCKED`** pending its own final re-review; RV-044
+explicitly scoped its verdict to the fix.
+
+**Manager decision (2026-12-14, before T-010):** T-010 is moved from `TODO` to `BLOCKED`. Its own
+requirements include `OQ-021` ("are hashed IP buckets acceptable?"), which is still open with
+owner/legal. Implementing a hashed-IP bucket, or dropping it while `NFR-SEC-004` is a MUST, would decide
+a privacy question without the owner. T-010 becomes `READY` once OQ-021 is answered; the session and
+global quota parts cannot be split out without an owner-approved board change.
+
+**Manager decision (2026-12-14, after RV-043):** T-011A created (`prompts/fix-T-011-01.md`) covering all
+three findings. The completeness flag is a privacy guarantee (NFR-PRIV-006/007), so `RV43-SF-001` is
+required, not optional; `RV43-SUG-001` is required because misclassifying a caller error as a storage
+outage changes retry behaviour; `RV43-SUG-002` is required because the sweeper primitive would otherwise
+be unsafe for any concurrent worker. Fix design is specified: a scan result carrying `exhausted`,
+completeness derived only from that flag, TTL validation before the driver handler, and an explicit
+60-second input grace rule with fail-safe behaviour when the TTL is unreadable. T-011 stays `BLOCKED`
+until T-011A is implemented and T-011 is re-reviewed.
+
+**Manager acceptance (2026-12-14, after RV-042):** T-009 is `VERIFIED`. Manager final gate rerun
+independently: the AI image was rebuilt from `services/ai` and `redis.__version__` is `6.4.0`; AI suite
+232 passed + 1 skipped both from the image and from the mounted source; Ruff/mypy exit 0 (42 files);
+web 15 files / 97 tests, lint/typecheck exit 0; `next build` exit 0 with 0 `APPLYSMART*` variables;
+`STRUCTURE OK`. The cross-language vector was recomputed in the container from first principles
+(body SHA-256 `2d384245…128a`, signature `7fad30b8…21e0`) and matches both suites. I also read
+`security/auth.py` and `server/ai/signer.ts` and confirmed the two suggestions are accurate:
+`createInternalHeaders` uses the supplied method verbatim while the verifier uppercases the request
+method, and the middleware protects only the `/internal/v1/` prefix, so the exact `/internal/v1` path
+falls through. Both are carried as **required** T-024 scope rather than dropped, because T-024 adds the
+first real internal routes and the first real caller of the signer.
+
+**Manager decision (2026-12-14, before T-011):** No new dependency is authorized for T-011; it must use
+the existing `redis==6.4.0` client in `services/ai`. Key builders must reject malformed job IDs and
+bindings so an unvalidated string can never be interpolated into a Redis key.
+
+**Manager acceptance (2026-12-14, after RV-041):** T-008 is `VERIFIED`. Manager final gate rerun
+independently on the current tree (clean at HEAD `889e7b7`): web `Test Files 12 passed`, `Tests 84
+passed`; `lint` and `typecheck` exit 0; `build` exit 0 with 0 `APPLYSMART*` variables and no listener on
+6379; AI suite 210 passed + 1 skipped; Ruff/mypy exit 0 (39 files); `STRUCTURE OK`. I also read the
+cookie, origin, service, and store modules: `HttpOnly`/`SameSite=Lax`/`Path=/`/`Max-Age` with `Secure`
+only in production and no `Domain`; constant-time HMAC verification before store access; refresh TTL is
+`min(idle, remaining absolute)`. `apps/web/package.json` pins `"redis": "6.4.0"` with a Redis-only
+lockfile delta. The three suggestions are non-blocking and are **carried as required scope** rather than
+dropped: `RV41-SUG-001` into T-024 (purge when the signed cookie is valid but the record is absent),
+`RV41-SUG-002` and `RV41-SUG-003` into T-025 (typed storage-outage code; shared origin-enforcing
+mutation middleware).
+
+**Manager decision (2026-12-14, before T-009):** Exactly one Redis client (`redis`, redis-py) is
+authorized as an exact-pinned direct dependency of `services/ai` for T-009, changing only
+`services/ai/pyproject.toml` and `services/ai/uv.lock`. `applysmart-ai:test` must be rebuilt before any
+result is reported. The nonce store must be an interface with Redis and deterministic in-memory
+implementations; `fakeredis` and other mock libraries are not authorized.
+
 **Manager acceptance (2026-12-14, after RV-040):** T-005 is `VERIFIED`. Manager final gate rerun
 independently on the current tree: `docker compose config` -> `redis,ai,web` with exactly one published
 port `3000`; mock config -> same three; ollama/vLLM configs exit 0 with no inference in the default
@@ -872,9 +980,13 @@ and T-004 is re-reviewed.
 | T-013D | Manager, after RV-036 PASS | 2026-12-14 | Independent review + Manager final gate (validator OK, mounted suite 115 passed, adversarial CLI 15/15 with zero-tolerance 0, Ruff/mypy exit 0, AI suite 210+1, structure exit 0) |
 | T-005A | Manager, after RV-039 PASS | 2026-12-14 | Independent review + Manager final gate (plain/mock/ollama/vllm configs exit 0, plain stack healthy, web+AI health 200, Redis uid 999/`redis`, auth PONG/NOAUTH, save empty, appendonly no, 128 MB cap, `/data`+`/tmp` tmpfs, restart healthy, logs clean, teardown clean, web 48 tests + lint/typecheck/build, AI suite 210+1, Ruff/mypy exit 0, structure exit 0) |
 | T-005 | Manager, after RV-040 PASS | 2026-12-14 | Independent review + Manager final gate (plain/mock/ollama/vLLM configs exit 0, base stack healthy by default, one loopback port, web+AI health 200, Redis uid 999/`redis` with auth/no-persistence/cap/tmpfs, restart + logs + teardown clean, web 48 tests/lint/typecheck/build, AI suite 210+1, Ruff/mypy exit 0, `STRUCTURE OK`) |
+| T-008 | Manager, after RV-041 PASS | 2026-12-14 | Independent review + Manager final gate (web 12 files/84 tests, lint/typecheck/build exit 0 with no secrets and no Redis, AI suite 210+1, Ruff/mypy exit 0, `STRUCTURE OK`); 3 suggestions carried into T-024/T-025 |
+| T-009 | Manager, after RV-042 PASS | 2026-12-14 | Independent review + Manager final gate (image rebuilt with `redis==6.4.0`, AI 232+1 from image and mounted source, Ruff/mypy exit 0, web 97 tests/lint/typecheck/build, `STRUCTURE OK`, vector recomputed); 2 suggestions carried into T-024 |
+| T-011A | Manager, after RV-044 PASS | 2026-12-14 | Independent review + Manager final gate (AI 285+1 mounted, storage suite 53 passed, Ruff/mypy exit 0, web 97 tests/lint/typecheck/build, `STRUCTURE OK`); probes re-run: exhaustion false, drain true, key-budget false, grace preserve/delete, TTL typing correct |
 
-Remaining blocked tasks: T-017, T-013E, T-013F, and the deferred Phase 6 tasks T-053–T-057. T-008 is
-`READY` with `prompts/task-008.md`; T-006, T-013C, and T-018 are unblocked structurally but remain
+Remaining blocked tasks: T-010 (OQ-021 unresolved: hashed IP buckets), T-011 (findings closed by
+T-011A; awaiting T-011 final re-review), T-017, T-013E, T-013F, and the deferred Phase 6 tasks
+T-053–T-057. No coding task is `READY`. T-006, T-013C, and T-018 are unblocked structurally but remain
 `TODO` until the Manager marks them `READY`.
 
 ### 8.6 Review debt
@@ -900,6 +1012,15 @@ Remaining blocked tasks: T-017, T-013E, T-013F, and the deferred Phase 6 tasks T
 | Evidence contract README, dedupe, ID integrity (RV25-SF-001/002, RV25-SUG-001) | Missing docs; false conflicts; unverified evidence IDs | AI Coder | **Resolved by T-019A** (RV-027 PASS; Manager gate) |
 | JD deliverable incomplete + matcher defects (RV29-BLK-001, RV29-SF-001) | Unusable/unverified JD contract; false positives/negatives | AI Coder | **Resolved by T-022A** (RV-030 PASS; Manager gate) |
 | Adversarial coverage + canary detection (RV32-SF-001/002) | Security gate does not prove what it claims | AI Coder | **Resolved by T-013D1** (RV-036 PASS; Manager gate) |
+| Session delete skips purge when the record is absent (RV41-SUG-001) | FR-SES-004 deletion completeness once AI job data exists | Web/AI Coder | T-024 (carried requirement + delete-after-idle-expiry test) |
+| Session storage outage shows a generic internal error (RV41-SUG-002) | Clients cannot distinguish a transient outage from a bug | Web Coder | T-025 (typed code + retry hint) |
+| Origin check is per-procedure, not middleware (RV41-SUG-003) | A future cookie-bearing mutation could omit it | Web Coder | T-025 (shared mutation middleware + test) |
+| Signer does not normalize the method (RV42-SUG-001) | A lowercase method yields a signature the verifier can never accept | AI/Web Coder | T-024 (uppercase or reject in the signer + test) |
+| Exact `/internal/v1` path is not protected (RV42-SUG-002) | A route mounted at the prefix root would be unauthenticated | AI Coder | T-024 (protect the exact path + test) |
+| Purge can over-claim completion (RV43-SF-001) | Deleted-data guarantee is untrustworthy when the scan budget is hit | AI Coder | **Resolved by T-011A** (RV-044 PASS; Manager gate) |
+| Invalid Redis TTL reported as an outage (RV43-SUG-001) | Callers treat a caller error as retryable infrastructure failure | AI Coder | **Resolved by T-011A** (RV-044 PASS) |
+| Sweeper has no grace for fresh inputs (RV43-SUG-002) | A concurrent worker could lose its input | AI Coder | **Resolved by T-011A** (RV-044 PASS; 60 s grace, fail-safe) |
+| OQ-021 hashed IP buckets (T-010) | Rate limiting cannot be completed without deciding a privacy question | Owner/legal | Before T-010 can start |
 | Compose default profile + Redis root (RV38-SF-001/002) | `docker compose up` does not start `web`; Redis runs as root contrary to documented hardening | Platform Coder | **Resolved by T-005A** (RV-039 PASS; Manager gate) |
 | Ollama stub image unpinned (RV38-SUG-001) | `image: ollama/ollama` is a floating reference for a declared stub | Platform Coder | When registry access is authorized (T-017 / D-009) |
 | RV12-SUG-001–004 | Fixtures location (accepted), report wording, doc/field mismatch, image freshness | AI/Contracts Coder | **Resolved by T-007A** (RV-013 confirmed; SUG-001 accepted) |

@@ -28,14 +28,18 @@ def _request_id(request: Request) -> str:
     return generate_request_id()
 
 
-def _error_response(
-    request: Request,
+def make_error_response(
     status_code: int,
     code: str,
     message: str,
+    request_id: str,
     fields: list[str] | None = None,
 ) -> JSONResponse:
-    request_id = _request_id(request)
+    """Build a sanitized error response with the given request ID.
+
+    Also used by authentication middleware, which runs before a Request object
+    exists. No exception detail or header value reaches this function.
+    """
     body = ErrorResponse(
         error=ErrorBody(code=code, message=message, requestId=request_id, fields=fields)
     )
@@ -43,6 +47,18 @@ def _error_response(
         status_code=status_code,
         content=body.model_dump(exclude_none=True),
         headers={REQUEST_ID_HEADER: request_id},
+    )
+
+
+def _error_response(
+    request: Request,
+    status_code: int,
+    code: str,
+    message: str,
+    fields: list[str] | None = None,
+) -> JSONResponse:
+    return make_error_response(
+        status_code, code, message, _request_id(request), fields
     )
 
 
