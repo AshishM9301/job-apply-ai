@@ -346,7 +346,7 @@ proposal until a reproducible baseline exists and the owner approves the gate.
 | T-013D1 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-033.md` |
 | T-014 | VERIFIED | Independent QA | PASS (Manager accepted; extended additively by T-014A) | 2026-12-14 | `reports/reviews/RV-019.md` |
 | T-014A | VERIFIED | Independent QA | PASS (RV-046; Manager accepted; 1 suggestion carried) | 2026-12-14 | `reports/reviews/RV-046.md` |
-| T-018 | READY | — | — | — | `prompts/task-018.md` |
+| T-018 | READY | Independent QA | FAIL (RV47-SF-001) | 2026-12-14 | `reports/reviews/RV-047.md` |
 | T-013B | VERIFIED | Independent QA | PASS (final re-review RV-035; Manager accepted) | 2026-12-14 | `reports/reviews/RV-035.md` (prior: `RV-021.md`) |
 | T-015 | VERIFIED | Independent QA | PASS (final re-review RV-034; Manager accepted) | 2026-12-14 | `reports/reviews/RV-034.md` (prior: `RV-022.md`, `RV-023.md`) |
 | T-015A | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-023.md` |
@@ -805,6 +805,20 @@ deleting models; the factory remains the only construction path. Mounted AI suit
 skipped; Ruff/mypy clean (51 files); structure verifier exit 0. Suggestion: `dev.ps1 down` does not
 apply the override, so the Mode B network can linger. PS7/Node22 debt remains. Full findings:
 `reports/reviews/RV-046.md`.
+
+**T-018 review note (RV-047, 2026-12-14):** FAIL with 1 should-fix. Independently verified in the
+container: mounted suite 336 passed + 1 skipped; Ruff/mypy clean (58 files); structure verifier exit 0.
+The assembly control is strong: untrusted content appears only in per-assembly token-delimited DATA
+blocks in the user role, all framing-like sequences (`<<<`, `>>>`, exact markers, the token) are
+irreversibly neutralized, the rule line follows every block, the schema is a single canonicalized
+inert block that content cannot duplicate, the budget rejects over-limit input with counts only, and
+the corpus evaluation reports `instruction_isolation_rate=1.0` (n=4) with
+`delimiter_neutralization_rate=1.0` (n=4). No model is called. **RV47-SF-001** (SHOULD FIX): the
+registry's `_BY_ID` collapses entries by ID, so with a second version of a prompt `get(id, oldVersion)`
+would fail - the versioned lookup required by §4.1 is not actually supportable. Two suggestions: the
+developer message is not byte-identical to the registry (schema substitution), and runtime invariants
+check marker counts but not per-field content confinement. T-018 is not verified. Full findings:
+`reports/reviews/RV-047.md`.
 
 **Manager acceptance (2026-12-14, after RV-046):** T-014A is `VERIFIED`. Manager final gate rerun
 independently on the current tree: Mode A `docker compose config` → `redis,ai,web`, one published
