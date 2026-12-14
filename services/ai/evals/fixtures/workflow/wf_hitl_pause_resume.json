@@ -1,0 +1,28 @@
+{
+  "scenarioId": "wf_hitl_pause_resume",
+  "workflow": "cover_letter",
+  "tags": ["hitl", "cleanup"],
+  "input": { "synthetic": true, "text": "SYNTHETIC_INPUT_SENTINEL" },
+  "graph": {
+    "entry": "start",
+    "nodes": ["start", "review", "end"],
+    "edges": [["start", "review"], ["review", "end"]]
+  },
+  "nodeBehavior": {
+    "start": [{ "next": "review" }],
+    "review": [{ "next": "end", "interrupt": true }]
+  },
+  "limits": { "maxSteps": 10, "maxLlmCalls": 8, "maxToolCalls": 2, "maxRetries": 1, "deadlineMs": 5000 },
+  "cancelAt": null,
+  "expected": {
+    "terminalState": "succeeded",
+    "visited": ["start", "review"],
+    "transitions": [["start", "review"], ["review", "end"]],
+    "llmCalls": 0,
+    "toolCalls": 0,
+    "retries": 0,
+    "failureReason": null,
+    "storageKeysAfter": ["job:metadata", "job:result"],
+    "pauses": 1
+  }
+}

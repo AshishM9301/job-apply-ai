@@ -1,0 +1,28 @@
+{
+  "scenarioId": "wf_deadline",
+  "workflow": "resume_analyzer",
+  "tags": ["budget"],
+  "input": { "synthetic": true, "text": "SYNTHETIC_INPUT_SENTINEL" },
+  "graph": {
+    "entry": "start",
+    "nodes": ["start", "work", "end"],
+    "edges": [["start", "work"], ["work", "end"]]
+  },
+  "nodeBehavior": {
+    "start": [{ "next": "work", "advanceClockMs": 500 }],
+    "work": [{ "next": "end", "advanceClockMs": 600 }]
+  },
+  "limits": { "maxSteps": 10, "maxLlmCalls": 8, "maxToolCalls": 2, "maxRetries": 1, "deadlineMs": 1000 },
+  "cancelAt": null,
+  "expected": {
+    "terminalState": "failed",
+    "visited": ["start", "work"],
+    "transitions": [["start", "work"], ["work", "end"]],
+    "llmCalls": 0,
+    "toolCalls": 0,
+    "retries": 0,
+    "failureReason": "E_DEADLINE",
+    "storageKeysAfter": ["job:metadata", "job:result"],
+    "pauses": 0
+  }
+}

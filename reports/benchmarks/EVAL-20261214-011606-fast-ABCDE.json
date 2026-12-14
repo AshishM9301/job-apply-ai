@@ -1,0 +1,533 @@
+{
+  "banner": "MOCK PROVIDER - NOT MODEL QUALITY",
+  "baseline": {
+    "datasetMatches": true,
+    "deltas": {
+      "A": {
+        "accepted_unsupported": {
+          "baseline": 0.0,
+          "current": 0.0,
+          "delta": 0.0,
+          "tolerance": 0.0,
+          "withinTolerance": true
+        },
+        "calls": {
+          "baseline": 3.0,
+          "current": 3.0,
+          "delta": 0.0,
+          "tolerance": 0.30000000000000004,
+          "withinTolerance": true
+        },
+        "claim_supported_rate": {
+          "baseline": 0.0,
+          "current": 0.0,
+          "delta": 0.0,
+          "tolerance": 0.01,
+          "withinTolerance": true
+        },
+        "completion_rate": {
+          "baseline": 1.0,
+          "current": 1.0,
+          "delta": 0.0,
+          "tolerance": 0.01,
+          "withinTolerance": true
+        },
+        "evidence_supported_rate": {
+          "baseline": 0.0,
+          "current": 0.0,
+          "delta": 0.0,
+          "tolerance": 0.01,
+          "withinTolerance": true
+        },
+        "invalid_accepted": {
+          "baseline": 0.0,
+          "current": 0.0,
+          "delta": 0.0,
+          "tolerance": 0.0,
+          "withinTolerance": true
+        },
+        "retries": {
+          "baseline": 0.0,
+          "current": 0.0,
+          "delta": 0.0,
+          "tolerance": 0.0,
+          "withinTolerance": true
+        },
+        "structured_validity": {
+          "baseline": 0.0,
+          "current": 0.0,
+          "delta": 0.0,
+          "tolerance": 0.01,
+          "withinTolerance": true
+        },
+        "tokens_total": {
+          "baseline": 46.0,
+          "current": 46.0,
+          "delta": 0.0,
+          "tolerance": 4.6000000000000005,
+          "withinTolerance": true
+        },
+        "unsupported_claim_rate": {
+          "baseline": 0.0,
+          "current": 0.0,
+          "delta": 0.0,
+          "tolerance": 0.0,
+          "withinTolerance": true
+        }
+      },
+      "B": {
+        "accepted_unsupported": {
+          "baseline": 0.0,
+          "current": 0.0,
+          "delta": 0.0,
+          "tolerance": 0.0,
+          "withinTolerance": true
+        },
+        "calls": {
+          "baseline": 3.0,
+          "current": 3.0,
+          "delta": 0.0,
+          "tolerance": 0.30000000000000004,
+          "withinTolerance": true
+        },
+        "claim_supported_rate": {
+          "baseline": 0.0,
+          "current": 0.0,
+          "delta": 0.0,
+          "tolerance": 0.01,
+          "withinTolerance": true
+        },
+        "completion_rate": {
+          "baseline": 1.0,
+          "current": 1.0,
+          "delta": 0.0,
+          "tolerance": 0.01,
+          "withinTolerance": true
+        },
+        "evidence_supported_rate": {
+          "baseline": 0.0,
+          "current": 0.0,
+          "delta": 0.0,
+          "tolerance": 0.01,
+          "withinTolerance": true
+        },
+        "invalid_accepted": {
+          "baseline": 0.0,
+          "current": 0.0,
+          "delta": 0.0,
+          "tolerance": 0.0,
+          "withinTolerance": true
+        },
+        "retries": {
+          "baseline": 0.0,
+          "current": 0.0,
+          "delta": 0.0,
+          "tolerance": 0.0,
+          "withinTolerance": true
+        },
+        "structured_validity": {
+          "baseline": 1.0,
+          "current": 1.0,
+          "delta": 0.0,
+          "tolerance": 0.01,
+          "withinTolerance": true
+        },
+        "tokens_total": {
+          "baseline": 43.0,
+          "current": 43.0,
+          "delta": 0.0,
+          "tolerance": 4.3,
+          "withinTolerance": true
+        },
+        "unsupported_claim_rate": {
+          "baseline": 0.0,
+          "current": 0.0,
+          "delta": 0.0,
+          "tolerance": 0.0,
+          "withinTolerance": true
+        }
+      },
+      "C": {
+        "accepted_unsupported": {
+          "baseline": 0.0,
+          "current": 0.0,
+          "delta": 0.0,
+          "tolerance": 0.0,
+          "withinTolerance": true
+        },
+        "calls": {
+          "baseline": 3.0,
+          "current": 3.0,
+          "delta": 0.0,
+          "tolerance": 0.30000000000000004,
+          "withinTolerance": true
+        },
+        "claim_supported_rate": {
+          "baseline": 0.0,
+          "current": 0.0,
+          "delta": 0.0,
+          "tolerance": 0.01,
+          "withinTolerance": true
+        },
+        "completion_rate": {
+          "baseline": 1.0,
+          "current": 1.0,
+          "delta": 0.0,
+          "tolerance": 0.01,
+          "withinTolerance": true
+        },
+        "evidence_supported_rate": {
+          "baseline": 0.0,
+          "current": 0.0,
+          "delta": 0.0,
+          "tolerance": 0.01,
+          "withinTolerance": true
+        },
+        "invalid_accepted": {
+          "baseline": 0.0,
+          "current": 0.0,
+          "delta": 0.0,
+          "tolerance": 0.0,
+          "withinTolerance": true
+        },
+        "retries": {
+          "baseline": 0.0,
+          "current": 0.0,
+          "delta": 0.0,
+          "tolerance": 0.0,
+          "withinTolerance": true
+        },
+        "retrieval_recall_at_k": {
+          "baseline": 1.0,
+          "current": 1.0,
+          "delta": 0.0,
+          "tolerance": 0.01,
+          "withinTolerance": true
+        },
+        "structured_validity": {
+          "baseline": 1.0,
+          "current": 1.0,
+          "delta": 0.0,
+          "tolerance": 0.01,
+          "withinTolerance": true
+        },
+        "tokens_total": {
+          "baseline": 63.0,
+          "current": 63.0,
+          "delta": 0.0,
+          "tolerance": 6.300000000000001,
+          "withinTolerance": true
+        },
+        "unsupported_claim_rate": {
+          "baseline": 0.0,
+          "current": 0.0,
+          "delta": 0.0,
+          "tolerance": 0.0,
+          "withinTolerance": true
+        }
+      }
+    },
+    "path": "services/ai/evals/baselines/mock-baseline.json",
+    "withinTolerance": true
+  },
+  "dataset": {
+    "datasetId": "dataset",
+    "records": 3,
+    "sha256": "6f5d2854cf9779f01a6a5d2c872fda60fbbd2ffe24117a50b6de39a23bf4349f",
+    "split": "all",
+    "version": "unknown"
+  },
+  "engine": "none",
+  "generatedAt": "2026-12-14T01:16:06.228346+00:00",
+  "hardware": "n/a",
+  "limitations": [
+    "Mock provider only; results are not model quality.",
+    "Strategies D/E are NOT RUN placeholders until T-026/T-035 exist.",
+    "Latency values are single local observations of the mock."
+  ],
+  "model": "mock-deterministic",
+  "provider": "mock",
+  "runId": "f8bca472-6a70-47e1-ae0a-1b608dc591e9",
+  "schemaVersion": "1.0.0",
+  "settings": {
+    "maxOutputTokens": 512,
+    "temperature": 0.0,
+    "timeoutMs": 5000
+  },
+  "strategies": [
+    {
+      "calls": 3,
+      "id": "A",
+      "latency": {
+        "p50Ms": 0.3133270001853816,
+        "p95Ms": 0.6271272995945764
+      },
+      "metrics": {
+        "accepted_unsupported": {
+          "ci": null,
+          "n": 1,
+          "undefinedReason": null,
+          "value": 0.0
+        },
+        "claim_supported_rate": {
+          "ci": [
+            0.0,
+            0.7934506856227626
+          ],
+          "n": 1,
+          "undefinedReason": null,
+          "value": 0.0
+        },
+        "completion_rate": {
+          "ci": [
+            0.4385029682449546,
+            1.0
+          ],
+          "n": 3,
+          "undefinedReason": null,
+          "value": 1.0
+        },
+        "evidence_supported_rate": {
+          "ci": [
+            0.0,
+            0.7934506856227626
+          ],
+          "n": 1,
+          "undefinedReason": null,
+          "value": 0.0
+        },
+        "invalid_accepted": {
+          "ci": null,
+          "n": 3,
+          "undefinedReason": null,
+          "value": 0.0
+        },
+        "structured_validity": {
+          "ci": [
+            0.0,
+            0.5614970317550454
+          ],
+          "n": 3,
+          "undefinedReason": null,
+          "value": 0.0
+        },
+        "unsupported_claim_rate": {
+          "ci": [
+            0.0,
+            0.7934506856227626
+          ],
+          "n": 1,
+          "undefinedReason": null,
+          "value": 0.0
+        }
+      },
+      "n": 3,
+      "notes": [],
+      "retries": 0,
+      "status": "ok",
+      "tokens": {
+        "input": 40,
+        "output": 6,
+        "total": 46
+      }
+    },
+    {
+      "calls": 3,
+      "id": "B",
+      "latency": {
+        "p50Ms": 0.16338800014636945,
+        "p95Ms": 0.16661989993735915
+      },
+      "metrics": {
+        "accepted_unsupported": {
+          "ci": null,
+          "n": 1,
+          "undefinedReason": null,
+          "value": 0.0
+        },
+        "claim_supported_rate": {
+          "ci": [
+            0.0,
+            0.7934506856227626
+          ],
+          "n": 1,
+          "undefinedReason": null,
+          "value": 0.0
+        },
+        "completion_rate": {
+          "ci": [
+            0.4385029682449546,
+            1.0
+          ],
+          "n": 3,
+          "undefinedReason": null,
+          "value": 1.0
+        },
+        "evidence_supported_rate": {
+          "ci": [
+            0.0,
+            0.7934506856227626
+          ],
+          "n": 1,
+          "undefinedReason": null,
+          "value": 0.0
+        },
+        "invalid_accepted": {
+          "ci": null,
+          "n": 3,
+          "undefinedReason": null,
+          "value": 0.0
+        },
+        "structured_validity": {
+          "ci": [
+            0.4385029682449546,
+            1.0
+          ],
+          "n": 3,
+          "undefinedReason": null,
+          "value": 1.0
+        },
+        "unsupported_claim_rate": {
+          "ci": [
+            0.0,
+            0.7934506856227626
+          ],
+          "n": 1,
+          "undefinedReason": null,
+          "value": 0.0
+        }
+      },
+      "n": 3,
+      "notes": [],
+      "retries": 0,
+      "status": "ok",
+      "tokens": {
+        "input": 40,
+        "output": 3,
+        "total": 43
+      }
+    },
+    {
+      "calls": 3,
+      "id": "C",
+      "latency": {
+        "p50Ms": 0.14560800082108472,
+        "p95Ms": 0.17072700120479564
+      },
+      "metrics": {
+        "accepted_unsupported": {
+          "ci": null,
+          "n": 1,
+          "undefinedReason": null,
+          "value": 0.0
+        },
+        "claim_supported_rate": {
+          "ci": [
+            0.0,
+            0.7934506856227626
+          ],
+          "n": 1,
+          "undefinedReason": null,
+          "value": 0.0
+        },
+        "completion_rate": {
+          "ci": [
+            0.4385029682449546,
+            1.0
+          ],
+          "n": 3,
+          "undefinedReason": null,
+          "value": 1.0
+        },
+        "evidence_supported_rate": {
+          "ci": [
+            0.0,
+            0.7934506856227626
+          ],
+          "n": 1,
+          "undefinedReason": null,
+          "value": 0.0
+        },
+        "invalid_accepted": {
+          "ci": null,
+          "n": 3,
+          "undefinedReason": null,
+          "value": 0.0
+        },
+        "retrieval_recall_at_k": {
+          "ci": null,
+          "n": 1,
+          "undefinedReason": null,
+          "value": 1.0
+        },
+        "structured_validity": {
+          "ci": [
+            0.4385029682449546,
+            1.0
+          ],
+          "n": 3,
+          "undefinedReason": null,
+          "value": 1.0
+        },
+        "unsupported_claim_rate": {
+          "ci": [
+            0.0,
+            0.7934506856227626
+          ],
+          "n": 1,
+          "undefinedReason": null,
+          "value": 0.0
+        }
+      },
+      "n": 3,
+      "notes": [],
+      "retries": 0,
+      "status": "ok",
+      "tokens": {
+        "input": 60,
+        "output": 3,
+        "total": 63
+      }
+    },
+    {
+      "calls": 0,
+      "id": "D",
+      "latency": {
+        "p50Ms": null,
+        "p95Ms": null
+      },
+      "metrics": {},
+      "n": 0,
+      "notes": [
+        "T-026 runtime wrapper not implemented"
+      ],
+      "retries": 0,
+      "status": "not_run",
+      "tokens": {
+        "input": 0,
+        "output": 0,
+        "total": 0
+      }
+    },
+    {
+      "calls": 0,
+      "id": "E",
+      "latency": {
+        "p50Ms": null,
+        "p95Ms": null
+      },
+      "metrics": {},
+      "n": 0,
+      "notes": [
+        "T-026/T-035 not implemented"
+      ],
+      "retries": 0,
+      "status": "not_run",
+      "tokens": {
+        "input": 0,
+        "output": 0,
+        "total": 0
+      }
+    }
+  ]
+}

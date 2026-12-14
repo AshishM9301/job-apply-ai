@@ -333,9 +333,13 @@ proposal until a reproducible baseline exists and the owner approves the gate.
 | T-007B | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-014.md` |
 | T-008–T-012 | TODO/BLOCKED | — | — | — | — |
 | T-013 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-016.md` |
-| T-013A | BLOCKED | Independent QA | FAIL (RV17-SF-001/002) | 2026-12-14 | `reports/reviews/RV-017.md` |
+| T-013A | BLOCKED | Independent QA | PASS (final re-review RV-020) | 2026-12-14 | `reports/reviews/RV-020.md` (prior: `RV-017.md`, `RV-018.md`) |
 | T-013A1 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-018.md` |
 | T-014 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-019.md` |
+| T-013B | READY | Independent QA | FAIL (RV21-BLK-001, AC-10) | 2026-12-14 | `reports/reviews/RV-021.md` |
+| T-015 | BLOCKED | Independent QA | FAIL (RV22-SF-001) | 2026-12-14 | `reports/reviews/RV-022.md` |
+| T-015A | READY | Independent QA | PASS | 2026-12-14 | `reports/reviews/RV-023.md` |
+| T-016 | READY | Independent QA | PASS | 2026-12-14 | `reports/reviews/RV-024.md` |
 | T-014–T-019, T-013B–T-013F | TODO/BLOCKED | — | — | — | — |
 | T-020 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-13 | `reports/reviews/RV-011.md` |
 | T-021–T-057 | TODO/BLOCKED | — | — | — | — |
@@ -521,6 +525,60 @@ settings naming missing model/base URL, and documented variables. The `httpx` ru
 deviation). Live Ollama smoke is NOT RUN; Node 22/PS7 debt is unchanged. Full findings:
 `reports/reviews/RV-019.md`.
 
+**T-013A final re-review note (RV-020, 2026-12-14):** PASS (0 blockers, 0 should-fix,
+0 suggestions). On the clean committed tree I independently re-ran the T-013 validator
+(`VALIDATION OK`, 0 warnings), the evaluator suite (33 passed, 1.09 s), Ruff/mypy on `evals`
+(23 files), the AI suite (107 passed, 1 skipped), and the structure verifier (exit 0). The prior
+findings RV17-SF-001 (FP/FN swap) and RV17-SF-002 (missing intervals) are resolved in the committed
+state; RV17-SUG-002 is corrected in the T-013A1 report. T-013A is ready for the Manager's final
+status. PowerShell 7 remains NOT VERIFIED. Full findings: `reports/reviews/RV-020.md`.
+
+**T-013B review note (RV-021, 2026-12-14):** FAIL solely on AC-10. Independently verified: mounted
+suite 59 passed (1.74 s), CLI `ok=true expectationsMet=16 total=16` exit 0, Ruff/mypy clean
+(32 files), AI suite 107 passed + 1 skipped, and all 16 required scenarios (14 pass; the two
+negatives fail for `invalid_transition` and `visited_mismatch`). **RV21-BLK-001** (task-level, not a
+coder defect): a root `.env` exists (gitignored, 4019 bytes, mtime 06:02:03; never opened), so
+`pnpm run verify:structure` exits 1 with `Forbidden file present: .env`. The owner must
+remove/relocate it or the Manager must waive AC-10. Three suggestions (cleanup-presence assertion,
+`cancelAt` node validation, negative-scenario expected rule). T-013B is not verified. Full findings:
+`reports/reviews/RV-021.md`.
+
+**T-015 review note (RV-022, 2026-12-14):** FAIL with 1 should-fix. Independently verified: mounted
+suite 87 passed (2.19 s), Ruff/mypy clean (45 files), existing AI suite 107 passed + 1 skipped,
+structure verifier now `STRUCTURE OK` (root `.env` removed), CLI `--all ... --ci` exit 0 with A/B/C ok
+and D/E `not_run`, and the committed sample report validates with the mock banner and no record text.
+**RV22-SF-001**: the required "unsupported claim rate" metric is missing (the accepted-unsupported
+count and supported rate exist). Five suggestions (baseline reason required, `--limit` hash, p95 for
+small n, `accepted` flag, explicit socket-guard test). T-015 is not verified. Full findings:
+`reports/reviews/RV-022.md`.
+
+**T-015A review note (RV-023, 2026-12-14):** PASS (0 blockers, 0 should-fix, 0 suggestions).
+RV22-SF-001 and RV22-SUG-001-005 are independently confirmed fixed: `unsupported_claim_rate` is
+reported with n and a Wilson interval (undefined with a reason for zero claims); `--update-baseline`
+without a reason exits 2 and writes nothing; `--limit 2` records `limit=2` with differing
+full/evaluated hashes; linear-interpolation percentiles give p50=2 / p95=90.2 on `[1, 2, 100]`;
+`accepted` follows structured validity and `invalid_accepted` is 0 on the good fixture; the
+socket-guard test passes. Mounted suite 97 passed (2.38 s), Ruff/mypy clean (45 files), AI suite 107
+passed + 1 skipped, structure verifier exit 0, and the regenerated sample/baseline are consistent
+(`--ci` exit 0). T-015 is ready for its re-review. Full findings: `reports/reviews/RV-023.md`.
+
+**T-016 review note (RV-024, 2026-12-14):** PASS with 3 non-blocking suggestions
+(RV24-SUG-001-003; 0 blockers, 0 should-fix). Independently verified in the container: 123 passed,
+1 skipped; Ruff/mypy clean (28 files); structure verifier exit 0. The validation boundary extracts
+only dotted paths and Pydantic error types (`include_input/context/url=False`), bounds input at
+1 MiB, and never logs or returns raw output (sentinel-tested). Exactly one repair is allowed (two
+calls max, proven), budget/deadline are checked before each call, the repair block is
+versioned/delimited with originals unmutated, and provider errors are typed with no extra call.
+Suggestions: use `by_alias=True` for the response/repair schema, populate `request_id` on errors, and
+record `retries` in `StructuredResult`. PowerShell 7 / Node 22 remain NOT VERIFIED. Full findings:
+`reports/reviews/RV-024.md`.
+
+**Manager decision (2026-12-14, after RV-022):** T-015A created (`prompts/fix-T-015-01.md`). The
+unsupported claim rate must be added with `n` and a Wilson interval; baseline updates require a
+reason; limited runs record both full and evaluated hashes; percentiles use a correct small-sample
+method; `accepted` reflects structured validity; a harness-level socket guard is required. T-015
+stays `BLOCKED` until T-015A is implemented and T-015 is re-reviewed.
+
 **Manager decision (2026-12-14, after RV-017):** T-013A1 created (`prompts/fix-T-013A-01.md`).
 Verifier FP/FN must match `EVALS.md`; proportion metrics carry Wilson intervals and F1/macro/MRR
 carry seeded bootstrap intervals; data-undefined inputs return `MetricResult(value=None, reason=...)`;
@@ -588,7 +646,8 @@ No other task has been marked `VERIFIED`. T-004 and T-013A remain `BLOCKED` pend
 | Web secret/URL validation + runtime fail-fast (RV9-SF-001, RV9-SUG-001) | Weak production secret validation; server runs with invalid config | Web Coder | **Resolved by T-004B** (RV-010 PASS; Manager gate) |
 | Contract versioning + inliner approval (RV12-SF-001/002) | Missing `schemaVersion`; unapproved generation code | AI/Contracts Coder | **Resolved by T-007A** (RV-013 confirmed) |
 | Zod version-presence test + doc overclaim (RV13-SF-001) | Envelope rule untested on the TS side | Contracts Coder | **Resolved by T-007B** (RV-014 PASS; Manager gate) |
-| Verifier FP/FN swap + missing metric intervals (RV17-SF-001/002) | Gates would target the wrong failure modes; F1/proportions lack uncertainty | AI Coder | T-013A1, then T-013A re-review |
+| Verifier FP/FN swap + missing metric intervals (RV17-SF-001/002) | Gates would target the wrong failure modes; F1/proportions lack uncertainty | AI Coder | **Resolved by T-013A1** (RV-018 PASS; Manager gate) |
+| Harness unsupported-rate + correctness items (RV22-SF-001, RV22-SUG-001–005) | Incomplete required metric; reproducibility/percentile/accepted-flag gaps | AI Coder | T-015A, then T-015 re-review |
 | RV12-SUG-001–004 | Fixtures location (accepted), report wording, doc/field mismatch, image freshness | AI/Contracts Coder | **Resolved by T-007A** (RV-013 confirmed; SUG-001 accepted) |
 | E2E determinism (RV5-SF-001) | Required Playwright command was flaky and blocked T-002 verification | Web Coder | **Resolved by T-002B** (RV-006 PASS; Manager gate 5/5 ×5) |
 | Target hardware/engine benchmark | Unmeasured performance model | Owner/AI lead | T-017 |

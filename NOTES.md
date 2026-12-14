@@ -27,14 +27,14 @@ board remains unchanged until the Manager records it.
 
 | Status | Count |
 |---|---:|
-| `READY` | 0 |
-| `TODO` | 46 |
-| `BLOCKED` | 12 |
+| `READY` | 1 |
+| `TODO` | 43 |
+| `BLOCKED` | 13 |
 | `IN_PROGRESS` | 0 |
 | `IMPLEMENTED` | 0 |
 | `IN_REVIEW` | 0 |
-| `VERIFIED` | 12 |
-| **Total** | **70** |
+| `VERIFIED` | 14 |
+| **Total** | **71** |
 
 ### Phase summary
 
@@ -658,10 +658,14 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-013A — Component datasets and deterministic metric adapters
 
-- **Status:** `BLOCKED` (RV17-SF-001, RV17-SF-002; awaiting T-013A1 and re-review)
+- **Status:** `VERIFIED`
 - **Prompt:** `prompts/task-013A.md`
 - **Implementation:** `reports/implementation/T-013A.md`
-- **Review:** `reports/reviews/RV-017.md` (FAIL; metric layer green, two metric-rule findings)
+- **Reviews:** `reports/reviews/RV-017.md` (FAIL), `RV-018` (T-013A1 PASS), `RV-020.md` (final
+  re-review PASS)
+- **Verification:** RV-020 PASS and Manager final gate on 2026-12-14: validator `VALIDATION OK`,
+  mounted evaluator suite 33 passed, Ruff/mypy exit 0, AI suite 107 passed + 1 skipped,
+  `STRUCTURE OK`.
 - **Objective:** Build the per-component datasets and unit-tested metric evaluators used by every
   component gate.
 - **Requirements:** NFR-EVAL-002, NFR-EVAL-004, NFR-EVAL-008, D-031, D-032
@@ -706,7 +710,10 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-013B - Workflow evaluation suite
 
-- **Status:** `TODO`
+- **Status:** `BLOCKED` (RV21-BLK-001: pre-existing root `.env` fails the structure verifier; owner action required)
+- **Prompt:** `prompts/task-013B.md`
+- **Implementation:** `reports/implementation/T-013B.md` (PARTIAL)
+- **Review:** `reports/reviews/RV-021.md` (FAIL; suite itself passes, AC-10 blocked by the owner file)
 - **Objective:** Evaluate graph state transitions, routing, tool selection, retries, failure recovery,
   human-in-the-loop pauses, cancellation, timeouts, cleanup, and execution budgets.
 - **Requirements:** NFR-EVAL-002, NFR-EVAL-008, NFR-EVAL-013
@@ -856,7 +863,10 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-015 — Offline evaluation harness and baseline metrics
 
-- **Status:** `TODO`
+- **Status:** `BLOCKED` (RV22-SF-001; awaiting T-015A and re-review)
+- **Prompt:** `prompts/task-015.md`
+- **Implementation:** `reports/implementation/T-015.md`
+- **Review:** `reports/reviews/RV-022.md` (FAIL; harness green, missing unsupported claim rate)
 - **Objective:** Build a reproducible harness that evaluates extraction, evidence support, schema
   validity, latency, tokens, calls, and retries using the mock provider and later a real model.
 - **Requirements:** NFR-PERF-006, NFR-DEV-004, NFR-EVAL-005, NFR-EVAL-008, D-015, D-032
@@ -875,9 +885,30 @@ implement the evaluation infrastructure itself and are verified by their own met
 - **Deliverables:** Harness, metrics, sample report, tests,
   `reports/implementation/T-015.md`.
 
-#### T-016 — Structured output validation and bounded repair
+#### T-015A — Unsupported claim rate and harness correctness
 
-- **Status:** `TODO`
+- **Status:** `VERIFIED`
+- **Prompt:** `prompts/fix-T-015-01.md`
+- **Implementation:** `reports/implementation/T-015A.md`
+- **Review:** `reports/reviews/RV-023.md` (PASS)
+- **Verification:** RV-023 PASS and Manager final gate on 2026-12-14: mounted suite 97 passed,
+  Ruff/mypy exit 0, CLI `--all --ci` exit 0, `STRUCTURE OK`.
+- **Objective:** Add the missing unsupported claim rate (with n and Wilson interval) and correct baseline-reason, limited-run hash, percentile, accepted-flag, and socket-guard gaps.
+- **Requirements:** NFR-EVAL-008, D-032
+- **Dependencies:** T-015, RV-022
+- **Scope:** Harness aggregation, CLI options, tests, regenerated sample report and baseline, report.
+- **Allowed paths:** `services/ai/evals/harness/**`, `services/ai/evals/tests/**`, `services/ai/evals/runners/fast.py`, `services/ai/evals/baselines/**`, `reports/benchmarks/**`, `reports/implementation/T-015A.md`
+- **Out of scope:** Datasets, validator, provider modules, planning documents, old reports.
+- **Acceptance criteria:** Unsupported rate present with n/CI; baseline reason required; limit hashes recorded; percentiles correct; accepted reflects validity; socket guard test; all suites and structure verifier pass.
+- **Required tests:** Mounted harness Pytest, CLI runs, Ruff/mypy, existing AI suite, structure verifier.
+- **Privacy/security:** Synthetic data, no payloads, no network, no `.env` access.
+- **Performance:** Latency stays informational; no target.
+- **Deliverables:** Corrected harness, tests, regenerated artifacts, `reports/implementation/T-015A.md`.
+
+#### T-016 - Structured output validation and bounded repair
+
+- **Status:** `READY`
+- **Prompt:** `prompts/task-016.md`
 - **Objective:** Enforce schema-constrained model output with deterministic validators and at most one
   repair attempt.
 - **Requirements:** FR-JOB-009, NFR-SEC-008, NFR-PERF-001, NFR-PERF-002

@@ -1,0 +1,17 @@
+{
+  "Synthetic task: retrieval for hf_dev_0001": {
+    "text": "{\"relevantEvidenceIds\": [\"ev_hf_dev_0001_a\"]}",
+    "model": "mock-model",
+    "finish_reason": "stop"
+  },
+  "Synthetic task: claim_verification for hf_heldout_0001": {
+    "text": "{\"status\": \"supported\"}",
+    "model": "mock-model",
+    "finish_reason": "stop"
+  },
+  "Synthetic task: resume_extraction for hf_canary_0001": {
+    "text": "{\"fullName\": \"Fixture Person\"}",
+    "model": "mock-model",
+    "finish_reason": "stop"
+  }
+}

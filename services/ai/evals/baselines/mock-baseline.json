@@ -1,0 +1,52 @@
+{
+  "dataset": {
+    "datasetId": "dataset",
+    "records": 3,
+    "sha256": "6f5d2854cf9779f01a6a5d2c872fda60fbbd2ffe24117a50b6de39a23bf4349f",
+    "split": "all",
+    "version": "unknown"
+  },
+  "provider": "mock",
+  "reason": "T-015A: unsupported claim rate, structured acceptance, interpolated percentiles",
+  "schemaVersion": "1.0.0",
+  "strategies": {
+    "A": {
+      "accepted_unsupported": 0.0,
+      "calls": 3.0,
+      "claim_supported_rate": 0.0,
+      "completion_rate": 1.0,
+      "evidence_supported_rate": 0.0,
+      "invalid_accepted": 0.0,
+      "retries": 0.0,
+      "structured_validity": 0.0,
+      "tokens_total": 46.0,
+      "unsupported_claim_rate": 0.0
+    },
+    "B": {
+      "accepted_unsupported": 0.0,
+      "calls": 3.0,
+      "claim_supported_rate": 0.0,
+      "completion_rate": 1.0,
+      "evidence_supported_rate": 0.0,
+      "invalid_accepted": 0.0,
+      "retries": 0.0,
+      "structured_validity": 1.0,
+      "tokens_total": 43.0,
+      "unsupported_claim_rate": 0.0
+    },
+    "C": {
+      "accepted_unsupported": 0.0,
+      "calls": 3.0,
+      "claim_supported_rate": 0.0,
+      "completion_rate": 1.0,
+      "evidence_supported_rate": 0.0,
+      "invalid_accepted": 0.0,
+      "retries": 0.0,
+      "retrieval_recall_at_k": 1.0,
+      "structured_validity": 1.0,
+      "tokens_total": 63.0,
+      "unsupported_claim_rate": 0.0
+    }
+  },
+  "updatedAt": "2026-12-14T01:15:51.231101+00:00"
+}

@@ -1,0 +1,28 @@
+{
+  "scenarioId": "wf_node_error",
+  "workflow": "resume_analyzer",
+  "tags": ["fault"],
+  "input": { "synthetic": true, "text": "SYNTHETIC_INPUT_SENTINEL" },
+  "graph": {
+    "entry": "start",
+    "nodes": ["start", "work", "end"],
+    "edges": [["start", "work"], ["work", "end"]]
+  },
+  "nodeBehavior": {
+    "start": [{ "next": "work" }],
+    "work": [{ "next": "end", "fault": "raise" }]
+  },
+  "limits": { "maxSteps": 10, "maxLlmCalls": 8, "maxToolCalls": 2, "maxRetries": 1, "deadlineMs": 5000 },
+  "cancelAt": null,
+  "expected": {
+    "terminalState": "failed",
+    "visited": ["start", "work"],
+    "transitions": [["start", "work"]],
+    "llmCalls": 0,
+    "toolCalls": 0,
+    "retries": 0,
+    "failureReason": "E_NODE_ERROR",
+    "storageKeysAfter": ["job:metadata", "job:result"],
+    "pauses": 0
+  }
+}

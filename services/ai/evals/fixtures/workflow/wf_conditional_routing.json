@@ -1,0 +1,42 @@
+{
+  "scenarioId": "wf_conditional_routing",
+  "workflow": "gap_finder",
+  "tags": ["routing"],
+  "input": { "synthetic": true, "text": "SYNTHETIC_INPUT_SENTINEL" },
+  "graph": {
+    "entry": "start",
+    "nodes": ["start", "branch", "left", "right", "end"],
+    "edges": [
+      ["start", "branch"],
+      ["branch", "left"],
+      ["left", "branch"],
+      ["branch", "right"],
+      ["right", "end"]
+    ]
+  },
+  "nodeBehavior": {
+    "start": [{ "next": "branch" }],
+    "branch": [{ "next": "left" }, { "next": "right" }],
+    "left": [{ "next": "branch" }],
+    "right": [{ "next": "end" }]
+  },
+  "limits": { "maxSteps": 12, "maxLlmCalls": 8, "maxToolCalls": 2, "maxRetries": 1, "deadlineMs": 5000 },
+  "cancelAt": null,
+  "expected": {
+    "terminalState": "succeeded",
+    "visited": ["start", "branch", "left", "branch", "right"],
+    "transitions": [
+      ["start", "branch"],
+      ["branch", "left"],
+      ["left", "branch"],
+      ["branch", "right"],
+      ["right", "end"]
+    ],
+    "llmCalls": 0,
+    "toolCalls": 0,
+    "retries": 0,
+    "failureReason": null,
+    "storageKeysAfter": ["job:metadata", "job:result"],
+    "pauses": 0
+  }
+}

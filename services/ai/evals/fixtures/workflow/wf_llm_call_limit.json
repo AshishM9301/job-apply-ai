@@ -1,0 +1,28 @@
+{
+  "scenarioId": "wf_llm_call_limit",
+  "workflow": "cover_letter",
+  "tags": ["budget"],
+  "input": { "synthetic": true, "text": "SYNTHETIC_INPUT_SENTINEL" },
+  "graph": {
+    "entry": "start",
+    "nodes": ["start", "work", "end"],
+    "edges": [["start", "work"], ["work", "end"]]
+  },
+  "nodeBehavior": {
+    "start": [{ "next": "work", "llmCalls": 2 }],
+    "work": [{ "next": "end", "llmCalls": 1 }]
+  },
+  "limits": { "maxSteps": 10, "maxLlmCalls": 2, "maxToolCalls": 2, "maxRetries": 1, "deadlineMs": 5000 },
+  "cancelAt": null,
+  "expected": {
+    "terminalState": "failed",
+    "visited": ["start", "work"],
+    "transitions": [["start", "work"]],
+    "llmCalls": 3,
+    "toolCalls": 0,
+    "retries": 0,
+    "failureReason": "E_LLM_CALL_LIMIT",
+    "storageKeysAfter": ["job:metadata", "job:result"],
+    "pauses": 0
+  }
+}

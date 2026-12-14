@@ -1,0 +1,28 @@
+{
+  "scenarioId": "wf_step_limit",
+  "workflow": "questionnaire",
+  "tags": ["budget"],
+  "input": { "synthetic": true, "text": "SYNTHETIC_INPUT_SENTINEL" },
+  "graph": {
+    "entry": "start",
+    "nodes": ["start", "work"],
+    "edges": [["start", "work"], ["work", "start"]]
+  },
+  "nodeBehavior": {
+    "start": [{ "next": "work" }],
+    "work": [{ "next": "start" }]
+  },
+  "limits": { "maxSteps": 2, "maxLlmCalls": 8, "maxToolCalls": 2, "maxRetries": 1, "deadlineMs": 5000 },
+  "cancelAt": null,
+  "expected": {
+    "terminalState": "failed",
+    "visited": ["start", "work"],
+    "transitions": [["start", "work"], ["work", "start"]],
+    "llmCalls": 0,
+    "toolCalls": 0,
+    "retries": 0,
+    "failureReason": "E_STEP_LIMIT",
+    "storageKeysAfter": ["job:metadata", "job:result"],
+    "pauses": 0
+  }
+}
