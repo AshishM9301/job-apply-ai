@@ -346,7 +346,8 @@ proposal until a reproducible baseline exists and the owner approves the gate.
 | T-013D1 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-033.md` |
 | T-014 | VERIFIED | Independent QA | PASS (Manager accepted; extended additively by T-014A) | 2026-12-14 | `reports/reviews/RV-019.md` |
 | T-014A | VERIFIED | Independent QA | PASS (RV-046; Manager accepted; 1 suggestion carried) | 2026-12-14 | `reports/reviews/RV-046.md` |
-| T-018 | READY | Independent QA | FAIL (RV47-SF-001) | 2026-12-14 | `reports/reviews/RV-047.md` |
+| T-018 | BLOCKED | Independent QA | FAIL (RV47-SF-001, RV47-SUG-001/002) | 2026-12-14 | `reports/reviews/RV-047.md` |
+| T-018A | READY | Independent QA | FAIL (RV48-SF-001) | 2026-12-14 | `reports/reviews/RV-048.md` |
 | T-013B | VERIFIED | Independent QA | PASS (final re-review RV-035; Manager accepted) | 2026-12-14 | `reports/reviews/RV-035.md` (prior: `RV-021.md`) |
 | T-015 | VERIFIED | Independent QA | PASS (final re-review RV-034; Manager accepted) | 2026-12-14 | `reports/reviews/RV-034.md` (prior: `RV-022.md`, `RV-023.md`) |
 | T-015A | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-023.md` |
@@ -820,6 +821,33 @@ developer message is not byte-identical to the registry (schema substitution), a
 check marker counts but not per-field content confinement. T-018 is not verified. Full findings:
 `reports/reviews/RV-047.md`.
 
+**T-018A review note (RV-048, 2026-12-14):** FAIL with 1 should-fix. RV47-SF-001 (multi-version
+registry), RV47-SUG-001 (byte-identical developer instruction; schema moved to the user message with
+v1.1.0) and RV47-SUG-002 (confinement invariant + tampered-block test) are independently confirmed
+fixed: `get(id)` returns 1.1.0, `get(id,"1.0.0")` returns 1.0.0, numeric ordering gives 1.10.0 >
+1.9.0, duplicate `(id,version)` is rejected, system/developer messages are exactly the registry bytes,
+and the corpus rates remain 1.000 (n=4). Prompt test modules 26 passed; full mounted suite 342 passed
++ 1 skipped; Ruff/mypy clean (59 files); structure verifier exit 0. **RV48-SF-001** (SHOULD FIX): the
+archived v1.0.0 entry was rewritten while keeping version 1.0.0 - its developer text and user
+template differ from the released v1.0.0 (`git show b62651a:services/ai/src/prompts/base.py`), and its
+lock hash changed from `5b700e02...` to `a188ac63...`. An immutable released version must stay
+byte-identical or be superseded by a new version; restore the released content and pin the
+historical hash in a test. T-018 remains BLOCKED. Full findings: `reports/reviews/RV-048.md`.
+
+**Manager decision (2026-12-14, after RV-047):** T-018A created (`prompts/fix-T-018-01.md`) covering all
+three findings. `RV47-SF-001` is required because versioned lookup is the registry's core contract and
+T-026/T-030 will record prompt versions. Both suggestions are required: `RV47-SUG-001` because an
+instruction message that is not byte-identical to its versioned value undermines the hash guarantee, and
+`RV47-SUG-002` because confinement is the property the control claims to prove. The fix moves the schema
+block into the user message (template bumped to 1.1.0 with a regenerated lock) rather than weakening the
+invariant, and adds a tamper test that must fire. T-018 stays `BLOCKED` until T-018A is implemented and
+T-018 is re-reviewed.
+
+**Manager verification (2026-12-14, after RV-047):** Confirmed the finding by inspection of
+`services/ai/src/prompts/registry.py:16-31` (`_BY_ID` collapses by ID) and `base.py:15-19`
+(`{{SCHEMA_BLOCK}}` inside the developer template). Baseline gate on the current tree: AI suite 336
+passed + 1 skipped; Ruff/mypy exit 0 (58 files); `STRUCTURE OK`.
+
 **Manager acceptance (2026-12-14, after RV-046):** T-014A is `VERIFIED`. Manager final gate rerun
 independently on the current tree: Mode A `docker compose config` → `redis,ai,web`, one published
 `3000`, no `host-inference`, `backend`/`inference` internal; Mode B two-file config → `ai` networks
@@ -1050,10 +1078,10 @@ and T-004 is re-reviewed.
 | T-011 | Manager, after RV-045 PASS | 2026-12-14 | Independent review + Manager final gate (AI 285+1 mounted, Ruff/mypy exit 0, validator `VALIDATION OK`, web 97 tests/lint/typecheck/build, `STRUCTURE OK`) |
 | T-014A | Manager, after RV-046 PASS | 2026-12-14 | Independent review + Manager final gate (Mode A/B/C config assertions, ai-only bridge + extra_hosts, live `/api/version` 200 with 3 models and no pull, allowlist/limits probes, AI 316+1, Ruff/mypy exit 0, web 97 tests/lint/typecheck/build, `STRUCTURE OK`); 1 suggestion carried into T-024 |
 
-Remaining blocked tasks: T-010 (OQ-021 unresolved: hashed IP buckets), T-017 (hardware and benchmark
-execution), T-013E, T-013F, and the deferred Phase 6 tasks T-053–T-057. T-018 is `READY` with
-`prompts/task-018.md`; T-006, T-012, and T-013C are unblocked structurally but remain `TODO` until the
-Manager marks them `READY`.
+Remaining blocked tasks: T-010 (OQ-021 unresolved: hashed IP buckets), T-018 (awaiting T-018A and
+re-review), T-017 (hardware and benchmark execution), T-013E, T-013F, and the deferred Phase 6 tasks
+T-053–T-057. T-018A is `READY` with `prompts/fix-T-018-01.md`; T-006, T-012, and T-013C are unblocked
+structurally but remain `TODO` until the Manager marks them `READY`.
 
 ### 8.6 Review debt
 
@@ -1090,6 +1118,10 @@ Manager marks them `READY`.
 | Native Ollama host prerequisites (T-014A) | Container cannot reach the engine unless `OLLAMA_HOST=0.0.0.0:11434`; exposing 11434 beyond the Docker subnet leaks the engine to the LAN | Owner | Before Mode B connectivity can be demonstrated |
 | Mode B live connectivity evidence | Real-model work cannot be validated in CI; the offline suite is the only automated evidence | AI Coder | T-017, before any real-model quality claim |
 | Mode B dev-script cleanup (RV46-SUG-001) | `dev.ps1 down` uses the base file only, so `applysmart-host-inference` can linger | Platform Coder | T-024 (with worker attachment; post-down network check) |
+| Registry collapses prompt versions (RV47-SF-001) | Versioned lookup and "latest" are wrong once a second version exists; T-026/T-030 record versions | AI Coder | T-018A, then T-018 re-review |
+| Developer message not byte-identical (RV47-SUG-001) | The hash guarantee does not cover the rendered instruction text | AI Coder | T-018A (schema moved to the user message, 1.1.0 + lock) |
+| Confinement not asserted (RV47-SUG-002) | The control does not prove per-field content placement | AI Coder | T-018A (invariant + tamper test) |
+| Owner acceptance of local Mode A deployment | Running stack is unverified by the owner; UI/UX feedback is outstanding | Owner | Before any UI task is marked accepted |
 | Compose default profile + Redis root (RV38-SF-001/002) | `docker compose up` does not start `web`; Redis runs as root contrary to documented hardening | Platform Coder | **Resolved by T-005A** (RV-039 PASS; Manager gate) |
 | Ollama stub image unpinned (RV38-SUG-001) | `image: ollama/ollama` is a floating reference for a declared stub | Platform Coder | When registry access is authorized (T-017 / D-009) |
 | RV12-SUG-001–004 | Fixtures location (accepted), report wording, doc/field mismatch, image freshness | AI/Contracts Coder | **Resolved by T-007A** (RV-013 confirmed; SUG-001 accepted) |

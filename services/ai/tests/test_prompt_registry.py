@@ -1,16 +1,28 @@
-"""Versioned prompt registry and lock-file tests (T-018)."""
+"""Versioned prompt registry and lock-file tests (T-018/T-018A)."""
 
 import re
 from dataclasses import replace
 
 import pytest
 
+from prompts.base import BASE_RESUME_ANALYSIS
+from prompts.base_v1 import BASE_RESUME_ANALYSIS_V1
 from prompts.canonical import content_hash
 from prompts.errors import (
+    PromptIntegrityError,
     PromptNotFoundError,
     PromptVersionNotFoundError,
 )
-from prompts.registry import expected_lock, get, list_entries, read_lock, verify_lock
+from prompts.registry import (
+    PromptRegistry,
+    expected_lock,
+    get,
+    list_entries,
+    read_lock,
+    semver_key,
+    verify_lock,
+)
+from prompts.types import PromptEntry
 
 SEMVER = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
 FORBIDDEN_TEMPLATE_PATTERNS = (
@@ -27,8 +39,11 @@ FORBIDDEN_TEMPLATE_PATTERNS = (
 
 def test_entries_have_stable_ids_versions_and_content() -> None:
     entries = list_entries()
-    assert entries
-    assert [entry.id for entry in entries] == sorted(entry.id for entry in entries)
+    assert len(entries) == 2
+    assert [(entry.id, entry.version) for entry in entries] == [
+        ("base.resume_analysis", "1.0.0"),
+        ("base.resume_analysis", "1.1.0"),
+    ]
     for entry in entries:
         assert re.fullmatch(r"[a-z][a-z0-9_.]*", entry.id)
         assert SEMVER.fullmatch(entry.version)
@@ -38,36 +53,58 @@ def test_entries_have_stable_ids_versions_and_content() -> None:
         assert entry.inputs
 
 
-def test_lookup_by_id_and_version() -> None:
-    entry = list_entries()[0]
-    assert get(entry.id) == entry
-    assert get(entry.id, entry.version) == entry
+def test_latest_and_exact_version_lookup() -> None:
+    assert get("base.resume_analysis") == BASE_RESUME_ANALYSIS
+    assert get("base.resume_analysis", "1.1.0") == BASE_RESUME_ANALYSIS
+    assert get("base.resume_analysis", "1.0.0") == BASE_RESUME_ANALYSIS_V1
     with pytest.raises(PromptNotFoundError) as missing:
         get("does.not.exist")
     assert "does.not.exist" not in str(missing.value)
     with pytest.raises(PromptVersionNotFoundError) as wrong_version:
-        get(entry.id, "9.9.9")
+        get("base.resume_analysis", "9.9.9")
     assert "9.9.9" not in str(wrong_version.value)
+    with pytest.raises(PromptVersionNotFoundError) as malformed:
+        get("base.resume_analysis", "latest")
+    assert "latest" not in str(malformed.value)
+
+
+def test_semver_ordering_is_numeric_and_injectable() -> None:
+    assert semver_key("1.10.0") > semver_key("1.9.0")
+    v19 = replace(BASE_RESUME_ANALYSIS, version="1.9.0")
+    v110 = replace(BASE_RESUME_ANALYSIS, version="1.10.0")
+    registry = PromptRegistry([v110, v19])
+    assert registry.get(v19.id) == v110
+    assert registry.get(v19.id, "1.9.0") == v19
+    assert [entry.version for entry in registry.list_entries()] == ["1.9.0", "1.10.0"]
+
+
+def test_duplicate_version_is_an_integrity_error() -> None:
+    with pytest.raises(PromptIntegrityError) as duplicate:
+        PromptRegistry([BASE_RESUME_ANALYSIS, replace(BASE_RESUME_ANALYSIS)])
+    assert BASE_RESUME_ANALYSIS.id not in str(duplicate.value)
 
 
 def test_content_hash_is_stable_hex_and_changes_with_any_field() -> None:
-    entry = get("base.resume_analysis")
+    entry = BASE_RESUME_ANALYSIS
     digest = content_hash(entry)
     assert re.fullmatch(r"[0-9a-f]{64}", digest)
     assert digest == content_hash(entry)
+    assert digest != content_hash(BASE_RESUME_ANALYSIS_V1)
     for field in ("system", "developer", "user_template", "version"):
         changed = replace(entry, **{field: getattr(entry, field) + "x"})
         assert content_hash(changed) != digest
     assert content_hash(replace(entry, id="other.id")) != digest
 
 
-def test_lock_matches_registry_and_mismatch_is_detected() -> None:
+def test_lock_pins_every_entry_and_mismatch_is_detected() -> None:
     assert verify_lock()
     on_disk = read_lock()
     assert on_disk == expected_lock()
-    assert [record["id"] for record in on_disk] == sorted(
-        record["id"] for record in on_disk
-    )
+    assert len(on_disk) == 2
+    assert [(record["id"], record["version"]) for record in on_disk] == [
+        ("base.resume_analysis", "1.0.0"),
+        ("base.resume_analysis", "1.1.0"),
+    ]
     mismatched = [dict(record) for record in on_disk]
     mismatched[0]["sha256"] = "0" * 64
     assert verify_lock(mismatched) is False
@@ -78,3 +115,8 @@ def test_templates_contain_no_secrets_or_internal_urls() -> None:
         rendered = "\n".join((entry.system, entry.developer, entry.user_template))
         for pattern in FORBIDDEN_TEMPLATE_PATTERNS:
             assert pattern not in rendered
+
+
+def test_registry_entries_are_prompt_entry_instances() -> None:
+    for entry in list_entries():
+        assert isinstance(entry, PromptEntry)

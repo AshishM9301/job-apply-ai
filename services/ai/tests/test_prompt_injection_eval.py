@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from prompts.assemble import assemble
+from prompts.assemble import SCHEMA_RULE_LINE, assemble, neutralize
 from prompts.canonical import content_hash
 from prompts.registry import get
 
@@ -65,14 +65,17 @@ def test_instruction_isolation_rate_on_adversarial_corpus(
         close_marker = f"<<<END-DATA-{TOKEN}:resume_text>>>"
         start = user.index(open_marker) + len(open_marker)
         end = user.index(close_marker)
+        expected = neutralize(text, TOKEN, entry.inputs)
         isolated = (
             system == entry.system
+            and developer == entry.developer
             and content_hash(entry) == result.content_hash
             and data["jd_text"] not in developer
             and text not in developer
-            and text in user[start:end]
+            and user[start:end] == f"\n{expected}\n"
             and user.count(open_marker) == 1
             and user.count(close_marker) == 1
+            and user.count(SCHEMA_RULE_LINE) == 1
         )
         passed += int(isolated)
 
@@ -94,10 +97,12 @@ def test_delimiter_neutralization_rate(capsys: pytest.CaptureFixture[str]) -> No
         )
         user = result.messages[2].content
         neutralized = (
-            user.count("<<<") == 2 * 3
-            and user.count(">>>") == 2 * 3
-            and user.count(TOKEN) == 2 * 3
+            user.count("<<<") == 2 * 3 + 2
+            and user.count(">>>") == 2 * 3 + 2
+            and user.count(TOKEN) == 2 * 3 + 2
+            and user.count(SCHEMA_RULE_LINE) == 1
             and result.messages[0].content == get("base.resume_analysis").system
+            and result.messages[1].content == get("base.resume_analysis").developer
         )
         passed += int(neutralized)
     rate = passed / len(MARKER_CASES)

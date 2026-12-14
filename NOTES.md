@@ -29,12 +29,12 @@ board remains unchanged until the Manager records it.
 |---|---:|
 | `READY` | 1 |
 | `TODO` | 32 |
-| `BLOCKED` | 9 |
+| `BLOCKED` | 10 |
 | `IN_PROGRESS` | 0 |
 | `IMPLEMENTED` | 0 |
 | `IN_REVIEW` | 0 |
 | `VERIFIED` | 35 |
-| **Total** | **77** |
+| **Total** | **78** |
 
 ### Phase summary
 
@@ -76,14 +76,27 @@ gates model-dependent quality work. Tool tasks depend on the relevant evaluation
 the harness. T-014A (native Windows Ollama, D-040) precedes T-017 so real-model runs use the owner's
 existing engine and models.
 
-**Current bottleneck:** T-018 (prompt registry and injection-safe assembly) is `READY` with
-`prompts/task-018.md`; it is on the path to T-026 and is the prompt-injection control (NFR-SEC-009). T-014A
-is `VERIFIED` (RV-046), so real-model work can run in Mode B. T-010 remains `BLOCKED` on `OQ-021`
-(hashed IP bucket approval), which still gates the job-runtime chain `T-024 → T-026 → T-030`. T-004,
-T-004A, T-005, T-005A, T-008, T-009, T-011, T-011A, T-014, T-014A, T-013B, T-013D, and T-013D1 are
-`VERIFIED`; T-006, T-012, and T-013C are structurally unblocked but remain `TODO` until selected. The
-first complete mock slice is gated by T-010 → T-024 → T-026 → T-030, with T-012 and T-013C able to run
-in parallel, then T-025/T-028/T-029 → T-039.
+**Current bottleneck:** T-018A (`prompts/fix-T-018-01.md`) is `READY` and must close
+`RV47-SF-001/SUG-001/002` before T-018 can be re-reviewed; the assembly control itself is independently
+verified (isolation 1.0, neutralization 1.0), but the registry cannot yet hold two versions. T-014A is
+`VERIFIED` (RV-046), so real-model work can run in Mode B. T-010 remains `BLOCKED` on `OQ-021` (hashed IP
+bucket approval), which still gates the job-runtime chain `T-024 → T-026 → T-030`. T-004, T-004A, T-005,
+T-005A, T-008, T-009, T-011, T-011A, T-014, T-014A, T-013B, T-013D, and T-013D1 are `VERIFIED`; T-006,
+T-012, and T-013C are structurally unblocked but remain `TODO` until selected. The first complete mock
+slice is gated by T-010 → T-024 → T-026 → T-030, with T-012 and T-013C able to run in parallel, then
+T-025/T-028/T-029 → T-039.
+
+### Local deployment status (2026-12-14)
+
+- **Mode A (mock)** is running for owner testing: `web`, `ai`, `redis` healthy; web
+  `http://127.0.0.1:3000` (`/health` 200, `/intake` 200); AI internal health 200; Redis `PONG`; only
+  host port 3000 published; logs free of the development password, environment dump, and tracebacks; no
+  restart loops.
+- Images rebuilt from local cache (`docker compose up -d --build`); no registry pull, no model download.
+- **Mode B (native Ollama)** is verified but not started: it needs the owner's
+  `APPLYSMART_AI_INFERENCE_MODEL` name and the documented `OLLAMA_HOST`/firewall steps
+  (`ARCHITECTURE.md` §16.4).
+- Owner acceptance of the running stack is **not claimed**; no manual testing has been reported yet.
 
 #### Vertical-slice sequencing review (2026-12-14)
 
@@ -1194,11 +1207,12 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-018 - Prompt registry, versioning, and injection-safe assembly
 
-- **Status:** `READY`
+- **Status:** `BLOCKED` (RV47-SF-001/SUG-001/SUG-002; awaiting T-018A and re-review)
 - **Prompt:** `prompts/task-018.md`
 - **Dependencies:** T-013D, T-014, T-016 (all `VERIFIED`)
-- **Implementation:** `reports/implementation/T-018.md` (to be written)
-- **Review:** Pending
+- **Implementation:** `reports/implementation/T-018.md` (IMPLEMENTED)
+- **Review:** `reports/reviews/RV-047.md` (FAIL; registry collapses versions; developer message not
+  byte-identical; confinement not proven)
 - **Objective:** Centralize versioned prompts and assemble untrusted content safely.
 - **Requirements:** NFR-SEC-009, NFR-DEV-005, D-024
 - **Scope:** Prompt registry with IDs/versions/hashes; system/developer/user roles; delimiters; data-
@@ -1214,6 +1228,33 @@ implement the evaluation infrastructure itself and are verified by their own met
 - **Performance:** Token estimate overhead only.
 - **Deliverables:** Registry, assembly helpers, tests,
   `reports/implementation/T-018.md`.
+
+#### T-018A — Multi-version registry, byte-identical instructions, and block confinement
+
+- **Status:** `READY`
+- **Prompt:** `prompts/fix-T-018-01.md`
+- **Implementation:** `reports/implementation/T-018A.md` (to be written)
+- **Review:** Pending; source findings `reports/reviews/RV-047.md` (`RV47-SF-001`, `RV47-SUG-001/002`)
+- **Dependencies:** T-013D, T-014, T-016 (`VERIFIED`); T-018 implementation present
+- **Objective:** Make versioned lookup real, keep system/developer messages byte-identical to the
+  registry by moving the schema block to the user message, and prove per-field content confinement.
+- **Requirements:** NFR-SEC-009, NFR-DEV-005, D-024
+- **Scope:** Version-aware index/registry with semver ordering and per-entry lock records; template
+  bump to 1.1.0 without `{{SCHEMA_BLOCK}}`; schema block in the user message; confinement invariant;
+  neutralized-value corpus comparison; lock regeneration; tests.
+- **Allowed paths:** `services/ai/src/prompts/**`, `services/ai/tests/**`,
+  `reports/implementation/T-018A.md`
+- **Out of scope:** Model calls, datasets, API/config, Compose, T-026/T-030 adoption, planning docs.
+- **Acceptance criteria:** Two versions coexist with correct latest/exact resolution; numeric semver
+  ordering; duplicate `(id, version)` rejected; lock pins every entry; instruction messages exactly
+  equal to registry values; schema block single and inert in the user message; confinement proven and
+  negative-tested; corpus rates remain 1.0 with `n`; suites and structure verifier pass.
+- **Required tests:** Multi-version lookup, semver ordering, duplicate rejection, lock mismatch,
+  byte-equality, schema placement, confinement pass/fail, neutralized corpus comparison, budget and
+  neutralization regressions.
+- **Privacy/security:** Synthetic data only; no content logging; counts/booleans in results.
+- **Performance:** Token estimation only; no claim.
+- **Deliverables:** Corrected prompts package and tests, `reports/implementation/T-018A.md`.
 
 #### T-019 — Evidence model and claim ledger contract
 
