@@ -12,6 +12,7 @@ import pytest
 from pydantic import BaseModel, ValidationError
 
 from schemas.errors import ErrorResponse
+from schemas.evidence import Claim, ClaimLedger, EvidenceItem
 from schemas.export import TOP_LEVEL_CONTRACTS
 from schemas.jobs import JobCreated, JobStatus
 
@@ -21,6 +22,9 @@ MODELS: dict[str, type[BaseModel]] = {
     "ErrorResponse": ErrorResponse,
     "JobCreated": JobCreated,
     "JobStatus": JobStatus,
+    "EvidenceItem": EvidenceItem,
+    "Claim": Claim,
+    "ClaimLedger": ClaimLedger,
 }
 
 

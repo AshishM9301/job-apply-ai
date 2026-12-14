@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "1.0.0",
+  "claims": [
+    {
+      "id": "clm_0123456789abcdef",
+      "text": "The candidate led the billing migration.",
+      "kind": "achievement",
+      "status": "maybe",
+      "evidenceIds": []
+    }
+  ],
+  "evidence": [],
+  "warnings": []
+}

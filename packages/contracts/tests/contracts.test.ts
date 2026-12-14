@@ -2,12 +2,23 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ErrorResponseSchema, JobCreatedSchema, JobStatusSchema } from "../src/index";
+import {
+  ClaimLedgerSchema,
+  ClaimSchema,
+  ErrorResponseSchema,
+  EvidenceItemSchema,
+  JobCreatedSchema,
+  JobStatusSchema,
+} from "../src/index";
+import type { ClaimLedger } from "../src/index";
 
 const schemas = {
   ErrorResponse: ErrorResponseSchema,
   JobCreated: JobCreatedSchema,
   JobStatus: JobStatusSchema,
+  EvidenceItem: EvidenceItemSchema,
+  Claim: ClaimSchema,
+  ClaimLedger: ClaimLedgerSchema,
 };
 
 type ModelName = keyof typeof schemas;
@@ -55,6 +66,19 @@ describe("contract fixtures", () => {
       const result = schemas[fixture.model].safeParse(fixture.data);
       expect(result.success, fixture.name).toBe(false);
     }
+  });
+});
+
+describe("evidence and claim contracts", () => {
+  it("infers a usable ClaimLedger type", () => {
+    const ledger: ClaimLedger = ClaimLedgerSchema.parse({
+      schemaVersion: "1.0.0",
+      claims: [],
+      evidence: [],
+      warnings: [],
+    });
+    expectTypeOf(ledger.schemaVersion).toEqualTypeOf<"1.0.0">();
+    expect(ledger.claims).toEqual([]);
   });
 });
 

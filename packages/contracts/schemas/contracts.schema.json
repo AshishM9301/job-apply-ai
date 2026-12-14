@@ -1,5 +1,102 @@
 {
   "$defs": {
+    "Claim": {
+      "additionalProperties": false,
+      "description": "One generated or extracted assertion and the evidence behind it.",
+      "properties": {
+        "evidenceIds": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidenceids",
+          "type": "array"
+        },
+        "id": {
+          "pattern": "^(clm_[0-9a-f]{16}|[A-Za-z0-9_-]{1,64})$",
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/ClaimKind"
+        },
+        "status": {
+          "$ref": "#/$defs/ClaimStatus"
+        },
+        "text": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "text",
+        "kind",
+        "status"
+      ],
+      "title": "Claim",
+      "type": "object"
+    },
+    "ClaimKind": {
+      "description": "What a claim asserts.",
+      "enum": [
+        "experience",
+        "skill",
+        "education",
+        "achievement",
+        "summary",
+        "other"
+      ],
+      "title": "ClaimKind",
+      "type": "string"
+    },
+    "ClaimLedger": {
+      "additionalProperties": false,
+      "description": "Versioned envelope for claims and their evidence.",
+      "properties": {
+        "claims": {
+          "items": {
+            "$ref": "#/$defs/Claim"
+          },
+          "title": "Claims",
+          "type": "array"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/EvidenceItem"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "schemaVersion": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schemaversion",
+          "type": "string"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "title": "ClaimLedger",
+      "type": "object"
+    },
+    "ClaimStatus": {
+      "description": "Lifecycle of a claim. Only ``supported`` is document-extracted.",
+      "enum": [
+        "supported",
+        "unsupported",
+        "user_confirmed",
+        "unknown"
+      ],
+      "title": "ClaimStatus",
+      "type": "string"
+    },
     "ErrorBody": {
       "additionalProperties": false,
       "description": "Sanitized error payload; never contains stack traces or internals.",
@@ -86,6 +183,61 @@
       ],
       "title": "ErrorResponse",
       "type": "object"
+    },
+    "EvidenceItem": {
+      "additionalProperties": false,
+      "description": "One quoted piece of evidence with its provenance.",
+      "properties": {
+        "id": {
+          "pattern": "^ev_[0-9a-f]{16}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "locator": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceLocator"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "sourceId": {
+          "pattern": "^[A-Za-z0-9_-]{1,128}$",
+          "title": "Sourceid",
+          "type": "string"
+        },
+        "sourceType": {
+          "$ref": "#/$defs/EvidenceSourceType"
+        },
+        "text": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "sourceType",
+        "sourceId",
+        "text"
+      ],
+      "title": "EvidenceItem",
+      "type": "object"
+    },
+    "EvidenceSourceType": {
+      "description": "Where an evidence item came from.",
+      "enum": [
+        "resume",
+        "jd",
+        "answer",
+        "user_confirmed"
+      ],
+      "title": "EvidenceSourceType",
+      "type": "string"
     },
     "JobCreated": {
       "additionalProperties": false,
@@ -224,6 +376,79 @@
         "updatedAt"
       ],
       "title": "JobStatus",
+      "type": "object"
+    },
+    "SourceLocator": {
+      "additionalProperties": false,
+      "description": "Optional position inside the original source document.",
+      "properties": {
+        "charEnd": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Charend"
+        },
+        "charStart": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Charstart"
+        },
+        "lineEnd": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lineend"
+        },
+        "lineStart": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Linestart"
+        },
+        "page": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Page"
+        }
+      },
+      "title": "SourceLocator",
       "type": "object"
     }
   },

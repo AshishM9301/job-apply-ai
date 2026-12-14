@@ -28,12 +28,12 @@ board remains unchanged until the Manager records it.
 | Status | Count |
 |---|---:|
 | `READY` | 1 |
-| `TODO` | 43 |
+| `TODO` | 42 |
 | `BLOCKED` | 13 |
 | `IN_PROGRESS` | 0 |
 | `IMPLEMENTED` | 0 |
 | `IN_REVIEW` | 0 |
-| `VERIFIED` | 14 |
+| `VERIFIED` | 15 |
 | **Total** | **71** |
 
 ### Phase summary
@@ -907,8 +907,12 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-016 - Structured output validation and bounded repair
 
-- **Status:** `READY`
+- **Status:** `VERIFIED`
 - **Prompt:** `prompts/task-016.md`
+- **Implementation:** `reports/implementation/T-016.md`
+- **Review:** `reports/reviews/RV-024.md` (PASS)
+- **Verification:** RV-024 PASS and Manager final gate on 2026-12-14: AI container 123 passed + 1
+  skipped, Ruff/mypy exit 0, `STRUCTURE OK`. RV24-SUG-001/002/003 are non-blocking follow-ups.
 - **Objective:** Enforce schema-constrained model output with deterministic validators and at most one
   repair attempt.
 - **Requirements:** FR-JOB-009, NFR-SEC-008, NFR-PERF-001, NFR-PERF-002
@@ -974,7 +978,8 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-019 — Evidence model and claim ledger contract
 
-- **Status:** `TODO`
+- **Status:** `READY`
+- **Prompt:** `prompts/task-019.md`
 - **Objective:** Implement the structured evidence and claim model used by all tools.
 - **Requirements:** FR-EVID-001–005, FR-GEN-003, D-006
 - **Dependencies:** T-007, T-013, T-013A

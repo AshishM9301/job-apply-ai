@@ -1,0 +1,22 @@
+{
+  "schemaVersion": "1.0.0",
+  "claims": [
+    {
+      "id": "clm_0123456789abcdef",
+      "text": "The candidate led the billing migration.",
+      "kind": "achievement",
+      "status": "supported",
+      "evidenceIds": ["ev_0123456789abcdef"]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "ev_0123456789abcdef",
+      "sourceType": "resume",
+      "sourceId": "src_resume_0001",
+      "locator": { "page": 1, "lineStart": 4, "lineEnd": 6 },
+      "text": "Built the billing migration."
+    }
+  ],
+  "warnings": []
+}

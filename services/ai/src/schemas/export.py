@@ -11,11 +11,17 @@ import sys
 from pydantic import BaseModel
 
 from schemas.errors import ErrorResponse
+from schemas.evidence import ClaimLedger
 from schemas.jobs import JobCreated, JobStatus
 
 # Every top-level response envelope. The rule (Manager, 2026-12-13) is that
 # these carry ``schemaVersion``; nested components such as ``ErrorBody`` do not.
-TOP_LEVEL_CONTRACTS: tuple[type[BaseModel], ...] = (ErrorResponse, JobCreated, JobStatus)
+TOP_LEVEL_CONTRACTS: tuple[type[BaseModel], ...] = (
+    ErrorResponse,
+    JobCreated,
+    JobStatus,
+    ClaimLedger,
+)
 
 SCHEMA_DIALECT = "https://json-schema.org/draft/2020-12/schema"
 

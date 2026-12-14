@@ -1,0 +1,13 @@
+{
+  "id": "ev_0123456789abcdef",
+  "sourceType": "resume",
+  "sourceId": "src_resume_0001",
+  "locator": {
+    "page": 1,
+    "lineStart": 4,
+    "lineEnd": 6,
+    "charStart": 120,
+    "charEnd": 180
+  },
+  "text": "Built the billing migration."
+}

@@ -340,6 +340,7 @@ proposal until a reproducible baseline exists and the owner approves the gate.
 | T-015 | BLOCKED | Independent QA | FAIL (RV22-SF-001) | 2026-12-14 | `reports/reviews/RV-022.md` |
 | T-015A | READY | Independent QA | PASS | 2026-12-14 | `reports/reviews/RV-023.md` |
 | T-016 | READY | Independent QA | PASS | 2026-12-14 | `reports/reviews/RV-024.md` |
+| T-019 | READY | Independent QA | FAIL (RV25-SF-001/002) | 2026-12-14 | `reports/reviews/RV-025.md` |
 | T-014–T-019, T-013B–T-013F | TODO/BLOCKED | — | — | — | — |
 | T-020 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-13 | `reports/reviews/RV-011.md` |
 | T-021–T-057 | TODO/BLOCKED | — | — | — | — |
@@ -572,6 +573,17 @@ versioned/delimited with originals unmutated, and provider errors are typed with
 Suggestions: use `by_alias=True` for the response/repair schema, populate `request_id` on errors, and
 record `retries` in `StructuredResult`. PowerShell 7 / Node 22 remain NOT VERIFIED. Full findings:
 `reports/reviews/RV-024.md`.
+
+**T-019 review note (RV-025, 2026-12-14):** FAIL with 2 should-fix. Independently verified in the
+container: 152 passed + 1 skipped; Ruff/mypy clean (32 files); contracts 7 tests, typecheck/build
+exit 0; drift check exit 0; structure verifier exit 0. Models, stable IDs, quote support,
+four-status handling, fixtures, and both-side enum/unknown-field rejection work.
+**RV25-SF-001**: the required evidence/claim section is missing from `packages/contracts/README.md`
+(not in the report's file list; README mtime predates the task). **RV25-SF-002**: `dedupe_evidence`
+compares raw payloads, so whitespace variants that share a stable ID (`ev_4cbde28f...`) raise a false
+`EvidenceConflictError` instead of merging. One suggestion: ledger evidence IDs are neither
+derivation-checked nor deduped (a mismatched ID validated as `valid=True`). T-019 is not verified.
+Full findings: `reports/reviews/RV-025.md`.
 
 **Manager decision (2026-12-14, after RV-022):** T-015A created (`prompts/fix-T-015-01.md`). The
 unsupported claim rate must be added with `n` and a Wilson interval; baseline updates require a
