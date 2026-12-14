@@ -12,6 +12,7 @@ from pydantic import BaseModel
 
 from schemas.errors import ErrorResponse
 from schemas.evidence import ClaimLedger
+from schemas.job_description import JobDescription
 from schemas.jobs import JobCreated, JobStatus
 from schemas.resume import ResumeProfile
 
@@ -23,6 +24,7 @@ TOP_LEVEL_CONTRACTS: tuple[type[BaseModel], ...] = (
     JobStatus,
     ClaimLedger,
     ResumeProfile,
+    JobDescription,
 )
 
 SCHEMA_DIALECT = "https://json-schema.org/draft/2020-12/schema"

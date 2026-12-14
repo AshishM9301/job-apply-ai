@@ -1,0 +1,24 @@
+{
+  "schemaVersion": "1.0.0",
+  "roleTitle": "Backend Engineer",
+  "company": "Example Corp",
+  "requirements": [
+    {
+      "id": "req_0123456789abcdef",
+      "kind": "mandatory",
+      "sourceQuote": "Strong Python skills required.",
+      "skills": [{ "canonical": "python", "matchedAlias": "python" }],
+      "ambiguous": false,
+      "ambiguityReasons": []
+    },
+    {
+      "id": "req_fedcba9876543210",
+      "kind": "optional",
+      "sourceQuote": "Kubernetes is a plus.",
+      "skills": [],
+      "ambiguous": true,
+      "ambiguityReasons": ["mandatory_quote_hedged"]
+    }
+  ],
+  "warnings": []
+}

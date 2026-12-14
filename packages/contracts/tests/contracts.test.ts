@@ -8,6 +8,7 @@ import {
   ErrorResponseSchema,
   EvidenceItemSchema,
   JobCreatedSchema,
+  JobDescriptionSchema,
   JobStatusSchema,
   ResumeProfileSchema,
 } from "../src/index";
@@ -21,6 +22,7 @@ const schemas = {
   Claim: ClaimSchema,
   ClaimLedger: ClaimLedgerSchema,
   ResumeProfile: ResumeProfileSchema,
+  JobDescription: JobDescriptionSchema,
 };
 
 type ModelName = keyof typeof schemas;

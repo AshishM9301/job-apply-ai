@@ -93,6 +93,23 @@ Compatibility: a breaking change to these models (removed or renamed field, stri
 meaning) bumps the major `schemaVersion`; additive changes bump minor; editorial changes bump patch.
 Regenerate and drift-check with the commands above before committing any change.
 
+## Job description
+
+`JobDescription` (from `services/ai/src/schemas/job_description.py`) is the
+JD envelope (`schemaVersion: "1.0.0"`) with `roleTitle`, `company`, and a single
+`requirements` list whose items have a `kind` (`mandatory`, `optional`,
+`responsibility`, `qualification`), a verbatim `sourceQuote`, normalized
+`skills`, and ambiguity flags. IDs are `req_` plus 16 hex characters of
+SHA-256 over canonical `{kind, normalizedQuote}`.
+
+Skills are normalized with a versioned static alias map
+(`services/ai/src/retrieval/skill_aliases.json`); the version is recorded in
+validation results. Text and aliases share one normalization (NFKC, lowercase,
+documented punctuation mapping such as `c#` -> `csharp`, whitespace collapse).
+Aliases match longest-first at token boundaries; bare 1-2 letter aliases are
+excluded to avoid false positives. A breaking change to the contract or alias
+semantics bumps the major `schemaVersion`/map version.
+
 ## Resume profile
 
 `ResumeProfile` (from `services/ai/src/schemas/resume.py`) is the structured

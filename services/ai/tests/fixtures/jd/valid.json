@@ -1,0 +1,10 @@
+{
+  "source": "Senior Backend Engineer at Example Corp. Strong Python required. PostgreSQL is a plus. Kubernetes is nice to have. You will build APIs.",
+  "roleTitle": "Senior Backend Engineer",
+  "company": "Example Corp",
+  "requirements": [
+    { "kind": "mandatory", "quote": "Strong Python required.", "skills": ["python"], "ambiguous": false },
+    { "kind": "optional", "quote": "PostgreSQL is a plus.", "skills": ["postgresql"], "ambiguous": true },
+    { "kind": "responsibility", "quote": "You will build APIs.", "skills": [], "ambiguous": false }
+  ]
+}

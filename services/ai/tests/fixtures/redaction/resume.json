@@ -1,0 +1,9 @@
+{
+  "text": "Jordan Exampleton\nSenior Engineer at Example Corp\njordan@example.invalid\n(415) 555-0101\nhttps://example.invalid/profile?token=abc123\n123 Main St, Apt 4\nSkills: Python, C++, PostgreSQL\nMetrics: 40%, $2M, 3x. Version 2.1.4. Started Jan 2020.\n2020 and 1,000 users. Java 17 at Example University.",
+  "expect": {
+    "email": 1,
+    "phone": 1,
+    "url": 1,
+    "address": 1
+  }
+}

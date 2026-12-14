@@ -485,6 +485,52 @@
       "title": "ExperienceItem",
       "type": "object"
     },
+    "JdRequirement": {
+      "additionalProperties": false,
+      "description": "One JD requirement item with its verbatim quote and normalized skills.",
+      "properties": {
+        "ambiguityReasons": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Ambiguityreasons",
+          "type": "array"
+        },
+        "ambiguous": {
+          "default": false,
+          "title": "Ambiguous",
+          "type": "boolean"
+        },
+        "id": {
+          "pattern": "^req_[0-9a-f]{16}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/RequirementKind"
+        },
+        "skills": {
+          "items": {
+            "$ref": "#/$defs/NormalizedSkill"
+          },
+          "title": "Skills",
+          "type": "array"
+        },
+        "sourceQuote": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Sourcequote",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "sourceQuote"
+      ],
+      "title": "JdRequirement",
+      "type": "object"
+    },
     "JobCreated": {
       "additionalProperties": false,
       "description": "Minimal acknowledgement returned when a job is accepted.",
@@ -515,6 +561,62 @@
         "createdAt"
       ],
       "title": "JobCreated",
+      "type": "object"
+    },
+    "JobDescription": {
+      "additionalProperties": false,
+      "description": "Top-level JD envelope; wire name is ``schemaVersion``.",
+      "properties": {
+        "company": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Company"
+        },
+        "requirements": {
+          "items": {
+            "$ref": "#/$defs/JdRequirement"
+          },
+          "title": "Requirements",
+          "type": "array"
+        },
+        "roleTitle": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Roletitle"
+        },
+        "schemaVersion": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schemaversion",
+          "type": "string"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "title": "JobDescription",
       "type": "object"
     },
     "JobState": {
@@ -622,6 +724,30 @@
         "updatedAt"
       ],
       "title": "JobStatus",
+      "type": "object"
+    },
+    "NormalizedSkill": {
+      "additionalProperties": false,
+      "description": "A canonical skill plus the alias that matched in the source text.",
+      "properties": {
+        "canonical": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Canonical",
+          "type": "string"
+        },
+        "matchedAlias": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Matchedalias",
+          "type": "string"
+        }
+      },
+      "required": [
+        "canonical",
+        "matchedAlias"
+      ],
+      "title": "NormalizedSkill",
       "type": "object"
     },
     "PartialDate": {
@@ -733,6 +859,17 @@
       ],
       "title": "ProjectItem",
       "type": "object"
+    },
+    "RequirementKind": {
+      "description": "How a requirement item was classified.",
+      "enum": [
+        "mandatory",
+        "optional",
+        "responsibility",
+        "qualification"
+      ],
+      "title": "RequirementKind",
+      "type": "string"
     },
     "ResumeProfile": {
       "additionalProperties": false,

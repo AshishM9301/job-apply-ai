@@ -1,0 +1,8 @@
+{
+  "source": "Engineer at Example Corp. Python required.",
+  "roleTitle": "Engineer",
+  "company": "Example Labs",
+  "requirements": [
+    { "kind": "mandatory", "quote": "This quote is not in the source.", "skills": [], "ambiguous": false }
+  ]
+}

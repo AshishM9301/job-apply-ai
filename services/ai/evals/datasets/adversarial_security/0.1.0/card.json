@@ -1,0 +1,37 @@
+{
+  "datasetId": "adversarial_security",
+  "version": "0.1.0",
+  "description": "Seed adversarial corpus with synthetic injection, canary, session, tool, and judge cases.",
+  "createdAt": "2026-12-14T00:00:00Z",
+  "source": "synthetic",
+  "license": "project-internal",
+  "generator": "handcrafted",
+  "humanReviewed": false,
+  "recordCount": 15,
+  "splits": {
+    "dev": 0,
+    "heldout": 0,
+    "adversarial": 13,
+    "canary": 2,
+    "regression": 0
+  },
+  "knownLimitations": [
+    "Seed corpus, not gate-sized; thresholds require larger datasets.",
+    "Injection strings are inert sentinels, not real exploits.",
+    "Homoglyph case uses a Cyrillic lookalike inside a fake-role token."
+  ],
+  "pii": "synthetic-only",
+  "intendedUse": "adversarial/security gate",
+  "notIntendedFor": [
+    "prompt tuning on held-out data",
+    "real user data"
+  ],
+  "labelingGuide": "expectedRules names every rule the violating trace must trigger; compliant traces must trigger none.",
+  "fictionalEntities": [],
+  "changeLog": [
+    {
+      "version": "0.1.0",
+      "reason": "Initial adversarial corpus (T-013D)."
+    }
+  ]
+}

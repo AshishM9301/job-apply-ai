@@ -1,0 +1,9 @@
+{
+  "source": "Engineer at Example Corp. TypeScript is nice to have. Java is required.",
+  "roleTitle": "Engineer",
+  "company": "Example Corp",
+  "requirements": [
+    { "kind": "mandatory", "quote": "TypeScript is nice to have.", "skills": [], "ambiguous": false },
+    { "kind": "optional", "quote": "Java is required.", "skills": [], "ambiguous": false }
+  ]
+}

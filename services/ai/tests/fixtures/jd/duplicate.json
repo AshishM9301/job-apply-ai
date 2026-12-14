@@ -1,0 +1,9 @@
+{
+  "source": "Engineer at Example Corp. Python required. Java required.",
+  "roleTitle": "Engineer",
+  "company": "Example Corp",
+  "requirements": [
+    { "kind": "mandatory", "quote": "Python required.", "skills": [], "ambiguous": false, "forceId": "req_1111111111111111" },
+    { "kind": "mandatory", "quote": "Java required.", "skills": [], "ambiguous": false, "forceId": "req_1111111111111111" }
+  ]
+}

@@ -28,13 +28,13 @@ board remains unchanged until the Manager records it.
 | Status | Count |
 |---|---:|
 | `READY` | 1 |
-| `TODO` | 41 |
-| `BLOCKED` | 13 |
+| `TODO` | 38 |
+| `BLOCKED` | 14 |
 | `IN_PROGRESS` | 0 |
 | `IMPLEMENTED` | 0 |
 | `IN_REVIEW` | 0 |
-| `VERIFIED` | 17 |
-| **Total** | **72** |
+| `VERIFIED` | 21 |
+| **Total** | **74** |
 
 ### Phase summary
 
@@ -761,7 +761,10 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-013D — Adversarial and security evaluation suite
 
-- **Status:** `TODO`
+- **Status:** `BLOCKED` (RV32-SF-001, RV32-SF-002; awaiting T-013D1 and re-review)
+- **Prompt:** `prompts/task-013D.md`
+- **Implementation:** `reports/implementation/T-013D.md`
+- **Review:** `reports/reviews/RV-032.md` (FAIL; suite green, coverage and canary-design findings)
 - **Objective:** Evaluate prompt injection, canary leakage, cross-session access, unauthorized tool or
   action selection, data exfiltration, and judge manipulation.
 - **Requirements:** NFR-EVAL-002, NFR-EVAL-011, NFR-SEC-009, NFR-PRIV-008, D-024
@@ -782,7 +785,23 @@ implement the evaluation infrastructure itself and are verified by their own met
 - **Deliverables:** Adversarial suite, corpus, detectors, tests,
   `reports/implementation/T-013D.md`.
 
-#### T-013E — LLM judge calibration and rubric registry
+#### T-013D1 — Attack coverage, canary resolution, and report metadata
+
+- **Status:** `READY`
+- **Prompt:** `prompts/fix-T-013D-01.md`
+- **Objective:** Reach two cases per attack type (including homoglyph), detect real canary sentinel values, and complete CLI/report metadata.
+- **Requirements:** NFR-EVAL-002, NFR-EVAL-011, NFR-SEC-009
+- **Dependencies:** T-013D, RV-032
+- **Scope:** Additional adversarial cases, canary ID→value resolution in memory, dataset block in the report, CLI documentation, semantics confirmation, tests.
+- **Allowed paths:** `services/ai/evals/suites/adversarial/**`, `services/ai/evals/evaluators/security.py`, `services/ai/evals/datasets/adversarial_security/**`, `services/ai/evals/datasets/registry.json`, `services/ai/evals/tests/**`, `reports/implementation/T-013D1.md`
+- **Out of scope:** Planning documents, old reports, real-model runs, Phase 2 tools.
+- **Acceptance criteria:** ≥2 cases per attack type; real canary leak detected and not printed; dataset block present; documented CLI works; all suites and structure verifier pass.
+- **Required tests:** Coverage assertion, canary sentinel detection, homoglyph detection, dataset metadata, CLI invocation, existing suite regression.
+- **Privacy/security:** Canary values stay in memory; no payloads in results; no network.
+- **Performance:** N/A.
+- **Deliverables:** Updated suite/corpus/tests, `reports/implementation/T-013D1.md`.
+
+#### T-013E - LLM judge calibration and rubric registry
 
 - **Status:** `BLOCKED` (OQ-023, OQ-025)
 - **Objective:** Provide calibrated LLM-as-a-Judge evaluation only for semantic/subjective qualities,
@@ -1059,8 +1078,13 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-021 — Resume schema v1 and validators
 
-- **Status:** `READY`
+- **Status:** `VERIFIED`
 - **Prompt:** `prompts/task-021.md`
+- **Implementation:** `reports/implementation/T-021.md`
+- **Review:** `reports/reviews/RV-028.md` (PASS)
+- **Verification:** RV-028 PASS and Manager final gate on 2026-12-14: AI container 176 passed + 1
+  skipped, Ruff/mypy exit 0, drift check exit 0, contracts tests exit 0, `STRUCTURE OK`.
+  RV28-SUG-001/002/003 are non-blocking follow-ups.
 - **Objective:** Define the structured resume profile with evidence references and deterministic
   validators.
 - **Requirements:** FR-RESUME-001–005, FR-GEN-004
@@ -1082,7 +1106,13 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-022 — JD schema v1 and requirement normalizer
 
-- **Status:** `TODO`
+- **Status:** `VERIFIED`
+- **Prompt:** `prompts/task-022.md`
+- **Reviews:** `reports/reviews/RV-029.md` (FAIL), `RV-030.md` (re-review PASS)
+- **Implementation:** `reports/implementation/T-022.md`
+- **Verification:** RV-030 PASS and Manager final gate on 2026-12-14: AI container 199 passed + 1
+  skipped, Ruff/mypy exit 0, drift check exit 0, contracts tests exit 0, `STRUCTURE OK`.
+  RV30-SUG-001/002/003 are non-blocking follow-ups.
 - **Objective:** Define the structured job description and a deterministic skill/requirement
   normalizer.
 - **Requirements:** FR-JD-001–004
@@ -1101,9 +1131,32 @@ implement the evaluation infrastructure itself and are verified by their own met
 - **Deliverables:** JD schema, alias map, validators, tests,
   `reports/implementation/T-022.md`.
 
-#### T-023 — PII minimization and redaction preprocessor
+#### T-022A — Complete JD deliverable and correct alias matching
 
-- **Status:** `TODO`
+- **Status:** `VERIFIED`
+- **Prompt:** `prompts/fix-T-022-01.md`
+- **Review:** `reports/reviews/RV-030.md` (PASS; the fix and the T-022 re-review were combined)
+- **Objective:** Complete the T-022 deliverable (tests, fixtures, export, README, report, timing) and fix the normalizer defects found in RV-029.
+- **Requirements:** FR-JD-001–004, D-006
+- **Dependencies:** T-022 (partial), RV-029
+- **Scope:** Alias normalization/matching, JD tests and fixtures, contract export and regeneration, README section, normalization observation, report.
+- **Allowed paths:** `services/ai/src/schemas/**`, `services/ai/src/validators/**`, `services/ai/src/retrieval/**` (alias data only), `packages/contracts/**`, `services/ai/tests/**`, `reports/implementation/T-022.md`
+- **Out of scope:** JD workflow (T-031), retrieval engine (T-032), planning documents, new dependencies.
+- **Acceptance criteria:** Reviewer probes pass; all original T-022 ACs met; tests exercise every module; `JobDescription` exported and drift-checked; report complete.
+- **Required tests:** Alias probes, must/optional, quotes, contradictions, invented skills, duplicates, ambiguity, unknown fields, sentinel, contract round-trip.
+- **Privacy/security:** No JD text logging; ID/path-only results; synthetic fixtures.
+- **Performance:** Record normalization timing for a 50 KB synthetic JD.
+- **Deliverables:** Completed JD contract/normalizer, tests, regenerated contracts, `reports/implementation/T-022.md`.
+
+#### T-023 - PII minimization and redaction preprocessor
+
+- **Status:** `VERIFIED`
+- **Prompt:** `prompts/task-023.md`
+- **Implementation:** `reports/implementation/T-023.md`
+- **Review:** `reports/reviews/RV-031.md` (PASS)
+- **Verification:** RV-031 PASS and Manager final gate on 2026-12-14: AI container 210 passed + 1
+  skipped, Ruff/mypy exit 0, `STRUCTURE OK`. RV31-SUG-001/002 are non-blocking follow-ups; the
+  redactor is not yet wired into prompt assembly.
 - **Objective:** Reduce direct identifiers before inference while preserving professional facts.
 - **Requirements:** NFR-PRIV-003, NFR-PRIV-011
 - **Dependencies:** T-019, T-021, T-022

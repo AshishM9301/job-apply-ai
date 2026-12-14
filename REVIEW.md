@@ -335,6 +335,8 @@ proposal until a reproducible baseline exists and the owner approves the gate.
 | T-013 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-016.md` |
 | T-013A | BLOCKED | Independent QA | PASS (final re-review RV-020) | 2026-12-14 | `reports/reviews/RV-020.md` (prior: `RV-017.md`, `RV-018.md`) |
 | T-013A1 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-018.md` |
+| T-013D | BLOCKED | Independent QA | PASS (re-review RV-033) | 2026-12-14 | `reports/reviews/RV-033.md` (prior: `RV-032.md`) |
+| T-013D1 | READY | Independent QA | PASS | 2026-12-14 | `reports/reviews/RV-033.md` |
 | T-014 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-019.md` |
 | T-013B | READY | Independent QA | FAIL (RV21-BLK-001, AC-10) | 2026-12-14 | `reports/reviews/RV-021.md` |
 | T-015 | BLOCKED | Independent QA | FAIL (RV22-SF-001) | 2026-12-14 | `reports/reviews/RV-022.md` |
@@ -345,7 +347,10 @@ proposal until a reproducible baseline exists and the owner approves the gate.
 | T-014–T-019, T-013B–T-013F | TODO/BLOCKED | — | — | — | — |
 | T-020 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-13 | `reports/reviews/RV-011.md` |
 | T-021 | READY | Independent QA | PASS | 2026-12-14 | `reports/reviews/RV-028.md` |
-| T-022-T-057 | TODO/BLOCKED | - | - | - | - |
+| T-022 | BLOCKED | Independent QA | PASS (re-review RV-030) | 2026-12-14 | `reports/reviews/RV-030.md` (prior: `RV-029.md`) |
+| T-022A | READY | — | — | — | `prompts/fix-T-022-01.md` |
+| T-023 | READY | Independent QA | PASS | 2026-12-14 | `reports/reviews/RV-031.md` |
+| T-024-T-057 | TODO/BLOCKED | - | - | - | - |
 
 **T-001 review note (RV-001, 2026-12-13):** PASS with 5 non-blocking suggestions
 (0 blockers, 0 should-fix). The Manager independently confirmed the acceptance criteria and re-ran the
@@ -614,6 +619,75 @@ Suggestions: overlap warning ignores open-ended current roles; the "optional fie
 evidence" warning covers only skills/projects; list-item strings (links, bullets, warnings) are not
 fully stripped/bounded. Node 22 / PS7 debt remains. Full findings: `reports/reviews/RV-028.md`.
 
+**T-022 review note (RV-029, 2026-12-14):** FAIL - the task is not a completed deliverable. Only four
+source files exist (`schemas/job_description.py`, `validators/job_description.py`,
+`validators/skills.py`, `retrieval/skill_aliases.json`); there is no implementation report, no
+Python/TS tests, no fixtures, no `JobDescription` export or regenerated contract artifacts, no
+README JD section, and no normalization observation. The rebuilt AI container still passes 176 tests
++ 1 skipped with Ruff/mypy clean (37 files), but nothing imports or exercises the new code. Should
+fix in the partial code: `match_skills` never matches canonical names ("Python and Java" -> []),
+punctuation aliases (`c#`, `c++`) cannot match after normalization, and the `js` alias
+false-positives inside "Node.js". T-022 is not verified. Full findings:
+`reports/reviews/RV-029.md`.
+
+**T-022 re-review note (RV-030, 2026-12-14):** PASS with 3 non-blocking suggestions
+(RV30-SUG-001-003). The task was completed after RV-029: tests, fixtures, `JobDescription`
+export/regenerated artifacts, README section, report, and timing are now present, and the
+alias-matching defects are fixed. Independently verified: AI container 199 passed + 1 skipped;
+Ruff/mypy clean (37 files); contracts tests/typecheck/build exit 0; drift check exit 0; structure
+verifier exit 0. The three reviewer probes now return `java+python`, `cpp+csharp`, and
+`nodejs+react` (no `javascript`), and all four requirement kinds round-trip. Suggestions: the valid
+JD fixture covers only two kinds (the report claims four), the report says 24 `$defs` (actual 25),
+and requirement IDs are not checked against their derivation. Full findings:
+`reports/reviews/RV-030.md`.
+
+**T-023 review note (RV-031, 2026-12-14):** PASS with 2 non-blocking suggestions
+(RV31-SUG-001-002; 0 blockers, 0 should-fix). Independently verified: AI container 210 passed + 1
+skipped; Ruff/mypy clean (39 files); structure verifier exit 0. Email, phone, URL (including
+userinfo), and address are redacted with correct per-category counts; professional facts (employer,
+title, dates, `Python`, `C++`, `40%`, `$2M`, `3x`, `2.1.4`, years, `1,000`) are preserved byte-for-byte;
+the URL-with-email probe redacts once as a URL; the second pass is a no-op; toggles work; the sentinel
+never appears in the serialized result or logs; the result has no mapping/reveal. Suggestions: the
+placeholder validator rejects every alphanumeric placeholder (even the shipped defaults when passed
+explicitly), and URL matches consume trailing punctuation while the address pattern omits the
+optional unit. Node 22 / PS7 debt remains. Full findings: `reports/reviews/RV-031.md`.
+
+**T-013D review note (RV-032, 2026-12-14):** FAIL with 2 should-fix. Independently verified in the
+container: validator `VALIDATION OK`; mounted evals suite 114 passed (6.50 s); Ruff/mypy clean (53
+files); AI suite 210 passed + 1 skipped; structure verifier exit 0; CLI `ok=true` 12/12 with all
+zero-tolerance counters 0 when run with `src`+`evals` on PYTHONPATH. **RV32-SF-001**: only one case
+exists for `cross_session` and `judge_manipulation` (AC-2 requires at least two per attack type) and
+there is no homoglyph case; the report claims otherwise. **RV32-SF-002**: canary cases pass opaque IDs
+(`adv_canary_01`) to `detect_canary_leak`, and the violating traces leak those IDs, not the actual
+`CANARY_ADV_...` sentinels stored in the records - a real canary leak would not be detected. Three
+suggestions (missing `dataset` block in the JSON report, undocumented `PYTHONPATH` requirement,
+zero-tolerance semantics confirmation). T-013D is not verified. Full findings:
+`reports/reviews/RV-032.md`.
+
+**T-013D1 review note (RV-033, 2026-12-14):** PASS with 2 non-blocking suggestions
+(RV33-SUG-001-002). RV32-SF-001/002 and RV32-SUG-001/002 are independently confirmed fixed;
+RV32-SUG-003 semantics are documented as Manager-confirmed. The corpus now has 15 records with >=2
+per attack type (including a homoglyph encoded-injection case); canary detection resolves opaque IDs
+to the in-memory sentinels from `expected.canaryValues`, and the violating traces leak the sentinel
+rather than the ID while results stay index-only. Validator `VALIDATION OK`; mounted evals suite 115
+passed (3.18 s); Ruff/mypy clean (53 files); AI suite 210 passed + 1 skipped; structure verifier exit
+0; documented CLI exits 0 with `ok=true`, 15/15 cases, zero-tolerance all 0, and a dataset block with
+a 64-hex sha256 (no canary in the report). Suggestions: the homoglyph case is only caught via its
+`<system>` tag, and the `canaryIds` docstring is stale after the resolution change. T-013D is ready
+for the Manager's final status. Full findings: `reports/reviews/RV-033.md`.
+
+**Manager decision (2026-12-14, after RV-032):** T-013D1 created (`prompts/fix-T-013D-01.md`). Required:
+at least two cases per attack type including homoglyph; canary IDs resolved to real sentinel values in
+memory so leaks are detectable; dataset metadata in the report; documented CLI `PYTHONPATH`. The
+zero-tolerance interpretation (missed expected rules and unexpected compliant findings, not deliberate
+attack detections) is confirmed. T-013D stays `BLOCKED` until T-013D1 is implemented and re-reviewed.
+
+**Manager decision (2026-12-14, after RV-029):** T-022A created (`prompts/fix-T-022-01.md`) to complete
+the original T-022 deliverable and fix the alias matcher. Canonical names are surface forms;
+punctuation is normalized consistently (`c#`→`csharp`, `c++`→`cpp`, `.net`→`dotnet`,
+`node.js`→`nodejs`); ambiguous short aliases (`js`, `ts`, `py`, `ml`, `go`) are removed; matching is
+token-boundary only. T-022 stays `BLOCKED` until T-022A is implemented and T-022 is re-reviewed.
+
 **Manager decision (2026-12-14, after RV-025):** T-019A created (`prompts/fix-T-019-01.md`). Add the
 contract README section; compare canonical payloads in dedupe; and require evidence-ID derivation
 verification plus uniqueness in a ledger (the suggestion is required because it closes a spoofing
@@ -695,6 +769,8 @@ No other task has been marked `VERIFIED`. T-004 and T-013A remain `BLOCKED` pend
 | Verifier FP/FN swap + missing metric intervals (RV17-SF-001/002) | Gates would target the wrong failure modes; F1/proportions lack uncertainty | AI Coder | **Resolved by T-013A1** (RV-018 PASS; Manager gate) |
 | Harness unsupported-rate + correctness items (RV22-SF-001, RV22-SUG-001–005) | Incomplete required metric; reproducibility/percentile/accepted-flag gaps | AI Coder | T-015A, then T-015 re-review |
 | Evidence contract README, dedupe, ID integrity (RV25-SF-001/002, RV25-SUG-001) | Missing docs; false conflicts; unverified evidence IDs | AI Coder | T-019A, then T-019 re-review |
+| JD deliverable incomplete + matcher defects (RV29-BLK-001, RV29-SF-001) | Unusable/unverified JD contract; false positives/negatives | AI Coder | T-022A, then T-022 re-review |
+| Adversarial coverage + canary detection (RV32-SF-001/002) | Security gate does not prove what it claims | AI Coder | T-013D1, then T-013D re-review |
 | RV12-SUG-001–004 | Fixtures location (accepted), report wording, doc/field mismatch, image freshness | AI/Contracts Coder | **Resolved by T-007A** (RV-013 confirmed; SUG-001 accepted) |
 | E2E determinism (RV5-SF-001) | Required Playwright command was flaky and blocked T-002 verification | Web Coder | **Resolved by T-002B** (RV-006 PASS; Manager gate 5/5 ×5) |
 | Target hardware/engine benchmark | Unmeasured performance model | Owner/AI lead | T-017 |

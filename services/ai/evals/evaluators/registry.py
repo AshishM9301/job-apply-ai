@@ -20,4 +20,4 @@ COMPONENT_ADAPTERS: dict[str, Callable[..., object]] = {
     "routing": workflow.tool_selection_accuracy,
 }
 
-SECURITY_DATASETS = ("injection_security",)
+SECURITY_DATASETS = ("injection_security", "adversarial_security")

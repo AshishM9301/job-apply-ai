@@ -1,0 +1,9 @@
+{
+  "source": "Engineer at Example Corp. Python required. Python is a plus.",
+  "roleTitle": "Engineer",
+  "company": "Example Corp",
+  "requirements": [
+    { "kind": "mandatory", "quote": "Python required.", "skills": ["python"], "ambiguous": false },
+    { "kind": "optional", "quote": "Python is a plus.", "skills": ["python"], "ambiguous": true }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "version": "1.0.0",
+  "skills": {
+    "python": ["python3"],
+    "postgresql": ["postgres", "psql"],
+    "machine learning": [],
+    "javascript": ["javascript es6"],
+    "typescript": [],
+    "react": ["react.js", "reactjs"],
+    "nodejs": ["node.js", "node js"],
+    "kubernetes": ["k8s"],
+    "docker": ["docker compose"],
+    "sql": ["structured query language"],
+    "rust": ["rustlang"],
+    "golang": ["go language"],
+    "java": [],
+    "csharp": ["c#", "c sharp"],
+    "cpp": ["c++", "c plus plus"],
+    "aws": ["amazon web services"],
+    "gcp": ["google cloud platform"],
+    "azure": [],
+    "dotnet": [".net", "dotnet core"],
+    "terraform": [],
+    "graphql": [],
+    "rest": ["rest api"],
+    "cicd": ["ci/cd", "ci cd"],
+    "agile": ["scrum"],
+    "linux": [],
+    "git": [],
+    "redis": [],
+    "elasticsearch": ["elastic search"]
+  }
+}
