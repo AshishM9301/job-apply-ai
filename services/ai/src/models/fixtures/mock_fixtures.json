@@ -1,0 +1,20 @@
+{
+  "hello resume": {
+    "text": "Mock analysis: the resume lists TypeScript and Python.",
+    "model": "mock-model",
+    "finish_reason": "stop"
+  },
+  "hello job description": {
+    "text": "Mock analysis: the job description asks for React.",
+    "model": "mock-model",
+    "finish_reason": "stop"
+  },
+  "structured request": {
+    "text": "{\"status\":\"ok\",\"mock\":true}",
+    "model": "mock-model",
+    "finish_reason": "stop"
+  },
+  "__mock_timeout__": { "error": "timeout" },
+  "__mock_unavailable__": { "error": "unavailable" },
+  "__mock_malformed__": { "error": "malformed" }
+}

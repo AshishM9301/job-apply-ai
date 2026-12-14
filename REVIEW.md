@@ -334,7 +334,8 @@ proposal until a reproducible baseline exists and the owner approves the gate.
 | T-008–T-012 | TODO/BLOCKED | — | — | — | — |
 | T-013 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-016.md` |
 | T-013A | BLOCKED | Independent QA | FAIL (RV17-SF-001/002) | 2026-12-14 | `reports/reviews/RV-017.md` |
-| T-013A1 | READY | Independent QA | PASS | 2026-12-14 | `reports/reviews/RV-018.md` |
+| T-013A1 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-018.md` |
+| T-014 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-019.md` |
 | T-014–T-019, T-013B–T-013F | TODO/BLOCKED | — | — | — | — |
 | T-020 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-13 | `reports/reviews/RV-011.md` |
 | T-021–T-057 | TODO/BLOCKED | — | — | — | — |
@@ -509,6 +510,17 @@ mutated fixture is rejected. Validator OK, 33 evaluator tests (1.09 s), Ruff/myp
 AI suite 69 passed + 1 skipped, structure verifier exit 0. T-013A is ready for its re-review. Full
 findings: `reports/reviews/RV-018.md`.
 
+**T-014 review note (RV-019, 2026-12-14):** PASS with 2 non-blocking suggestions
+(RV19-SUG-001/002; 0 blockers, 0 should-fix). Independently built and ran the AI container:
+107 passed, 1 skipped; Ruff and mypy clean (22 files); structure verifier exit 0. The provider
+contract was verified for mock and Ollama (`MockTransport` only): schema in `format`, usage/timing
+mapping, full error matrix, bounded retries with recorded backoff `[0.2, 0.4]`, no retries on
+4xx/malformed, sentinel prompt/response absent from errors and logs, vLLM deferral citing D-009,
+settings naming missing model/base URL, and documented variables. The `httpx` runtime move in
+`pyproject.toml`/`uv.lock` was authorized by §5/§7 although §4 omitted manifests (documented
+deviation). Live Ollama smoke is NOT RUN; Node 22/PS7 debt is unchanged. Full findings:
+`reports/reviews/RV-019.md`.
+
 **Manager decision (2026-12-14, after RV-017):** T-013A1 created (`prompts/fix-T-013A-01.md`).
 Verifier FP/FN must match `EVALS.md`; proportion metrics carry Wilson intervals and F1/macro/MRR
 carry seeded bootstrap intervals; data-undefined inputs return `MetricResult(value=None, reason=...)`;
@@ -553,8 +565,10 @@ and T-004 is re-reviewed.
 | T-007B | Manager, after RV-014 PASS | 2026-12-14 | Independent review + Manager final gate (contracts 6 tests/typecheck/build exit 0, drift check exit 0, AI container 69 tests, web 48 tests, structure verifier exit 0) |
 | T-007 | Manager, after RV-015 PASS | 2026-12-14 | Independent review + Manager final gate (AI container 69 tests, contracts test/typecheck/build exit 0, drift check exit 0, web 48 tests, structure verifier exit 0) |
 | T-013 | Manager, after RV-016 PASS | 2026-12-14 | Independent review + Manager final gate (validator `VALIDATION OK`, mounted dataset Pytest 13 passed, structure verifier exit 0) |
+| T-013A1 | Manager, after RV-018 PASS | 2026-12-14 | Independent review + Manager final gate (validator `VALIDATION OK`, mounted evaluator suite 33 passed, Ruff/mypy exit 0, structure verifier exit 0) |
+| T-014 | Manager, after RV-019 PASS | 2026-12-14 | Independent review + Manager final gate (AI container 107 passed + 1 skipped, Ruff/mypy exit 0, structure verifier exit 0) |
 
-No other task has been marked `VERIFIED`. T-004 remains `BLOCKED` pending its final re-review; T-013A1 is the next `READY` task.
+No other task has been marked `VERIFIED`. T-004 and T-013A remain `BLOCKED` pending their final re-reviews; no coding task is `READY` until one of those reviews passes.
 
 ### 8.6 Review debt
 

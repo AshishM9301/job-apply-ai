@@ -50,3 +50,20 @@ Both services read this contract:
 - Web: `apps/web/src/server/config/env.ts` (with `parsers.ts`).
 
 Compose and deployment wiring arrive in T-005 and later tasks.
+
+## Inference provider settings (T-014)
+
+Placeholders only; see `.env.example` for the full contract.
+
+| Variable | Placeholder | Meaning |
+|---|---|---|
+| `APPLYSMART_AI_INFERENCE_PROVIDER` | `mock` | `mock` or `ollama`; `vllm` is deferred (D-009) |
+| `APPLYSMART_AI_INFERENCE_BASE_URL` | `http://inference:11434` | Required when the provider is not mock |
+| `APPLYSMART_AI_INFERENCE_MODEL` | `<model-id>` | Required when the provider is not mock |
+| `APPLYSMART_AI_INFERENCE_TIMEOUT` | `90s` | Per-call timeout |
+| `APPLYSMART_AI_JOB_DEADLINE` | `240s` | Job deadline |
+| `APPLYSMART_AI_INFERENCE_MAX_RETRIES` | `0` | Bounded retries (0..2) for retryable errors |
+| `APPLYSMART_AI_INFERENCE_RETRY_BACKOFF_MS` | `200` | Backoff per attempt (max 5000) |
+
+The `mock` provider is deterministic test infrastructure, never model-quality
+evidence. Provider errors never include prompts, outputs, URLs, or exception text.

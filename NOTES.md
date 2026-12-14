@@ -27,13 +27,13 @@ board remains unchanged until the Manager records it.
 
 | Status | Count |
 |---|---:|
-| `READY` | 1 |
-| `TODO` | 47 |
+| `READY` | 0 |
+| `TODO` | 46 |
 | `BLOCKED` | 12 |
 | `IN_PROGRESS` | 0 |
 | `IMPLEMENTED` | 0 |
 | `IN_REVIEW` | 0 |
-| `VERIFIED` | 10 |
+| `VERIFIED` | 12 |
 | **Total** | **70** |
 
 ### Phase summary
@@ -686,8 +686,12 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-013A1 — Verifier FP/FN definitions and metric intervals
 
-- **Status:** `READY`
+- **Status:** `VERIFIED`
 - **Prompt:** `prompts/fix-T-013A-01.md`
+- **Implementation:** `reports/implementation/T-013A1.md`
+- **Review:** `reports/reviews/RV-018.md` (PASS)
+- **Verification:** RV-018 PASS and Manager final gate on 2026-12-14: validator `VALIDATION OK`, mounted
+  evaluator suite 33 passed, Ruff/mypy exit 0, `STRUCTURE OK`.
 - **Objective:** Correct the swapped verifier FP/FN metrics, add Wilson/bootstrap intervals per policy, unify undefined-input handling, and record macro-averaging policy.
 - **Requirements:** NFR-EVAL-004, NFR-EVAL-008, D-032
 - **Dependencies:** T-013A, RV-017
@@ -820,16 +824,27 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-014 — Inference provider abstraction and deterministic mock
 
-- **Status:** `TODO`
-- **Objective:** Define a provider interface and implement mock, Ollama, and vLLM/OpenAI-compatible
-  adapters without requiring a live model in tests.
+- **Status:** `VERIFIED`
+- **Prompt:** `prompts/task-014.md`
+- **Implementation:** `reports/implementation/T-014.md`
+- **Review:** `reports/reviews/RV-019.md` (PASS)
+- **Verification:** RV-019 PASS and Manager final gate on 2026-12-14: AI container 107 passed + 1
+  skipped, Ruff/mypy exit 0, `STRUCTURE OK`. RV19-SUG-001/002 are non-blocking follow-ups; no live
+  Ollama smoke was run (`NOT RUN`).
+- **Objective:** Define a provider interface and implement the deterministic mock and Ollama adapters
+  without requiring a live model in tests. The vLLM adapter is deferred by D-009.
 - **Requirements:** NFR-REL-001, NFR-COST-002, NFR-DEV-001, D-009
 - **Dependencies:** T-003, T-007
-- **Scope:** `chat` interface; mock fixtures; Ollama JSON-schema request; vLLM structured-output
-  request; usage/timing; timeout/retry policy (bounded); error mapping; config; contract tests.
+- **Scope:** `chat` interface; mock fixtures; Ollama JSON-schema request; usage/timing;
+  timeout/retry policy (bounded); error mapping; config; contract tests. A `vllm` provider value is
+  reserved but not implemented (clear error citing D-009).
 - **Allowed paths:** `services/ai/src/models/**`, `services/ai/src/config/**`,
-  `services/ai/tests/**`, `services/ai/evals/**`
-- **Out of scope:** Model selection, live benchmark, prompt content, job execution.
+  `services/ai/tests/**`, `services/ai/evals/**`, `.env.example`, `infrastructure/README.md`
+  (documentation of the new inference settings)
+- **Manager authorization (2026-12-14):** exact-pinned `httpx` as an AI runtime dependency for the
+  Ollama adapter; no other dependency. `APPLYSMART_AI_INFERENCE_MODEL` and bounded retry settings may
+  be added to the configuration contract.
+- **Out of scope:** Model selection, live benchmark, prompt content, job execution, vLLM adapter.
 - **Acceptance criteria:** Mock is deterministic and network-free; adapters satisfy one contract;
   timeouts and provider errors map to typed errors; no prompt/response logging; config validation.
 - **Required tests:** Mock determinism; fake HTTP adapter tests; timeout; malformed response; usage

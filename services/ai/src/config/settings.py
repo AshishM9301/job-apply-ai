@@ -32,6 +32,9 @@ _FIELD_ENV_NAMES: dict[str, str] = {
     "internal_hmac_secret": "APPLYSMART_INTERNAL_HMAC_SECRET",
     "result_retention": "APPLYSMART_RESULT_RETENTION",
     "inference_provider": "APPLYSMART_AI_INFERENCE_PROVIDER",
+    "inference_model": "APPLYSMART_AI_INFERENCE_MODEL",
+    "inference_max_retries": "APPLYSMART_AI_INFERENCE_MAX_RETRIES",
+    "inference_retry_backoff_ms": "APPLYSMART_AI_INFERENCE_RETRY_BACKOFF_MS",
     "inference_base_url": "APPLYSMART_AI_INFERENCE_BASE_URL",
     "inference_timeout_seconds": "APPLYSMART_AI_INFERENCE_TIMEOUT",
     "job_deadline_seconds": "APPLYSMART_AI_JOB_DEADLINE",
@@ -83,7 +86,10 @@ class Settings(BaseSettings):
     service_version: str = "0.1.0"
 
     inference_provider: Literal["mock", "ollama", "vllm"] = "mock"
+    inference_model: str | None = None
     inference_base_url: AnyHttpUrl | None = None
+    inference_max_retries: int = Field(default=0, ge=0, le=2)
+    inference_retry_backoff_ms: int = Field(default=200, gt=0, le=5000)
     inference_timeout_seconds: int = Field(
         default=90,
         gt=0,
@@ -132,6 +138,17 @@ class Settings(BaseSettings):
             raise ValueError("is required in production")
         return value
 
+    @field_validator("inference_model")
+    @classmethod
+    def _require_model_for_real_provider(
+        cls, value: str | None, info: ValidationInfo
+    ) -> str | None:
+        if value is not None and not value.strip():
+            value = None
+        if value is None and info.data.get("inference_provider") != "mock":
+            raise ValueError("is required when the inference provider is not mock")
+        return value
+
     @field_validator("inference_base_url")
     @classmethod
     def _require_base_url_for_real_provider(
@@ -147,6 +164,9 @@ class Settings(BaseSettings):
             "app_env": self.app_env,
             "log_level": self.log_level,
             "inference_provider": self.inference_provider,
+            "inference_model": self.inference_model,
+            "inference_max_retries": self.inference_max_retries,
+            "inference_retry_backoff_ms": self.inference_retry_backoff_ms,
             "inference_base_url": (
                 _safe_url(self.inference_base_url)
                 if self.inference_base_url is not None
