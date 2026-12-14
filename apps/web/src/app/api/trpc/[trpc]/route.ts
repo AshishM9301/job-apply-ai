@@ -7,7 +7,8 @@ function handler(req: Request) {
     endpoint: "/api/trpc",
     req,
     router: appRouter,
-    createContext: createTRPCContext,
+    createContext: ({ resHeaders }) =>
+      createTRPCContext({ headers: req.headers, responseHeaders: resHeaders }),
   });
 }
 

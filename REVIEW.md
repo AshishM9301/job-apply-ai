@@ -333,7 +333,7 @@ proposal until a reproducible baseline exists and the owner approves the gate.
 | T-007 | VERIFIED | Independent QA | PASS (final re-review RV-015; Manager accepted) | 2026-12-14 | `reports/reviews/RV-015.md` (prior: `RV-012.md`, `RV-013.md`) |
 | T-007A | VERIFIED | Independent QA | PASS via T-007B + final re-review RV-015 | 2026-12-14 | `reports/reviews/RV-013.md`, `RV-014.md`, `RV-015.md` |
 | T-007B | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-014.md` |
-| T-008 | READY | — | — | — | `prompts/task-008.md` |
+| T-008 | READY | Independent QA | PASS | 2026-12-14 | `reports/reviews/RV-041.md` |
 | T-009–T-012 | TODO/BLOCKED | — | — | — | — |
 | T-013 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-016.md` |
 | T-013A | VERIFIED | Independent QA | PASS (final re-review RV-020; Manager accepted) | 2026-12-14 | `reports/reviews/RV-020.md` (prior: `RV-017.md`, `RV-018.md`) |
@@ -725,6 +725,21 @@ uid 999 (`redis`) and authenticated PING `PONG`; teardown is clean. Together wit
 (internal networks, no AI/Redis host ports, no persistence/volume, restart, log hygiene, dev script,
 negative paths) all 12 T-005 acceptance criteria pass. RV38-SUG-001 remains deferred; Ollama/vLLM
 startup is NOT RUN; PS7/Node22 debt remains. Full findings: `reports/reviews/RV-040.md`.
+
+**T-008 review note (RV-041, 2026-12-14):** PASS with 3 non-blocking suggestions
+(RV41-SUG-001-003; 0 blockers, 0 should-fix). Independently verified: web 84 tests (48 existing +
+36 new), lint 0, typecheck 0, and build 0 with 0 `APPLYSMART*` variables set and no Redis listening;
+AI suite 210 passed + 1 skipped; structure verifier exit 0. The session ID is a 32-byte CSPRNG
+base64url value; the cookie is HMAC-signed and verified in constant time before any store access,
+with `HttpOnly`/`SameSite=Lax`/`Path=/`/`Max-Age`/no `Domain`/`Secure` only in production; idle and
+absolute TTLs are capped and expired records are replaced (no fixation/resurrection); `session.delete`
+requires strict `{confirm:true}`, clears the cookie, and reports `partial` on purge failure; mutations
+are origin-checked before writes; ownership is an identical `NOT_FOUND` for foreign/missing with two
+real sessions; the binding is HMAC hex and no ID/cookie/secret/Redis URL reaches logs or errors. Only
+`redis@6.4.0` was added, exact-pinned, with a Redis-only lockfile delta. Suggestions: purge even when
+the record is already absent, map storage outages to a stable user-safe code, and enforce the origin
+check in middleware rather than per procedure. T-008 is not verified. Full findings:
+`reports/reviews/RV-041.md`.
 
 **Manager acceptance (2026-12-14, after RV-040):** T-005 is `VERIFIED`. Manager final gate rerun
 independently on the current tree: `docker compose config` -> `redis,ai,web` with exactly one published
