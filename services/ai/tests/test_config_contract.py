@@ -24,6 +24,9 @@ _CONTRACT_VARIABLES = (
     "APPLYSMART_RESULT_RETENTION",
     "APPLYSMART_AI_INFERENCE_PROVIDER",
     "APPLYSMART_AI_INFERENCE_BASE_URL",
+    "APPLYSMART_AI_INFERENCE_CONTEXT_TOKENS",
+    "APPLYSMART_AI_INFERENCE_MAX_OUTPUT_TOKENS",
+    "APPLYSMART_AI_INFERENCE_HEALTH_TIMEOUT",
     "APPLYSMART_AI_INFERENCE_TIMEOUT",
     "APPLYSMART_AI_JOB_DEADLINE",
 )
@@ -204,20 +207,27 @@ def test_startup_summary_lists_missing_production_names(
         assert name in caplog.text
 
 
-def test_inference_url_userinfo_is_never_logged(
+def test_inference_url_userinfo_is_rejected_without_echo(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
+    # T-014A tightened the endpoint contract: userinfo is now invalid input.
+    sentinel = "SUPERSECRET"
     monkeypatch.setenv(
-        "APPLYSMART_AI_INFERENCE_BASE_URL", "http://user:SUPERSECRET@inference:11434"
+        "APPLYSMART_AI_INFERENCE_BASE_URL", f"http://user:{sentinel}@inference:11434"
     )
-    safe = Settings().to_safe_dict()
+    with pytest.raises(ConfigurationError) as excinfo:
+        load_settings()
+    message = str(excinfo.value)
+    assert "inference_base_url" in message
+    assert sentinel not in message
 
+    monkeypatch.setenv("APPLYSMART_AI_INFERENCE_BASE_URL", "http://inference:11434")
+    safe = Settings().to_safe_dict()
     with caplog.at_level(logging.INFO, logger="applysmart.ai.config"):
         create_app()
-
     assert safe["inference_base_url"] == "http://inference:11434/"
-    assert "SUPERSECRET" not in str(safe)
-    assert "SUPERSECRET" not in caplog.text
+    assert sentinel not in str(safe)
+    assert sentinel not in caplog.text
     assert "user" not in str(safe["inference_base_url"])
 
 

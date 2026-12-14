@@ -27,14 +27,14 @@ board remains unchanged until the Manager records it.
 
 | Status | Count |
 |---|---:|
-| `READY` | 0 |
-| `TODO` | 33 |
-| `BLOCKED` | 10 |
+| `READY` | 1 |
+| `TODO` | 32 |
+| `BLOCKED` | 9 |
 | `IN_PROGRESS` | 0 |
 | `IMPLEMENTED` | 0 |
 | `IN_REVIEW` | 0 |
-| `VERIFIED` | 33 |
-| **Total** | **76** |
+| `VERIFIED` | 35 |
+| **Total** | **77** |
 
 ### Phase summary
 
@@ -73,15 +73,17 @@ T-001
 
 T-017 (inference benchmark and A–E ablation) runs once T-015/T-016 and the component suites exist; it
 gates model-dependent quality work. Tool tasks depend on the relevant evaluation suite, not only on
-the harness.
+the harness. T-014A (native Windows Ollama, D-040) precedes T-017 so real-model runs use the owner's
+existing engine and models.
 
-**Current bottleneck:** T-011 awaits its **final re-review**; all three RV-043 findings are closed by
-T-011A (`VERIFIED`, RV-044 PASS) and no coding work is outstanding on T-011. T-010 is `BLOCKED` on
-`OQ-021` (hashed IP buckets need owner/legal approval), so no coding task is `READY`. T-004, T-004A,
-T-005, T-005A, T-008, T-009, T-011A, T-013B, T-013D, and T-013D1 are `VERIFIED`; T-006, T-013C, and
-T-018 are structurally unblocked but remain `TODO` until selected. The first complete mock slice is
-gated by T-010/T-011 → T-024 → T-026 → T-030, with T-018 and T-013C able to run in parallel, then
-T-025/T-028/T-029 → T-039.
+**Current bottleneck:** T-018 (prompt registry and injection-safe assembly) is `READY` with
+`prompts/task-018.md`; it is on the path to T-026 and is the prompt-injection control (NFR-SEC-009). T-014A
+is `VERIFIED` (RV-046), so real-model work can run in Mode B. T-010 remains `BLOCKED` on `OQ-021`
+(hashed IP bucket approval), which still gates the job-runtime chain `T-024 → T-026 → T-030`. T-004,
+T-004A, T-005, T-005A, T-008, T-009, T-011, T-011A, T-014, T-014A, T-013B, T-013D, and T-013D1 are
+`VERIFIED`; T-006, T-012, and T-013C are structurally unblocked but remain `TODO` until selected. The
+first complete mock slice is gated by T-010 → T-024 → T-026 → T-030, with T-012 and T-013C able to run
+in parallel, then T-025/T-028/T-029 → T-039.
 
 #### Vertical-slice sequencing review (2026-12-14)
 
@@ -111,7 +113,8 @@ structured resume analysis (T-030) → evidence validation (T-019, `VERIFIED`) �
 | OQ-024 — evaluation hardware | T-017, T-048 |
 | OQ-001 / OQ-003 / OQ-020 — hardware, model, artifacts | T-017, T-050 |
 | D-020 — Phase 2 OAuth | T-053+ |
-| OQ-021 — hashed IP buckets acceptable? (owner/legal) | T-010 |
+| OQ-021 - hashed IP buckets acceptable? (owner/legal) | T-010 |
+| D-040 - native Ollama host bridge (accepted 2026-12-14) | T-014A, T-017 (no longer blocking) |
 
 ### Blockers (current)
 
@@ -144,7 +147,8 @@ This matrix is the summary; a task is not `READY` if its row is missing or its s
 
 | Task | Component evaluation | Workflow evaluation | End-to-end AI | Primary gate |
 |---|---|---|---|---|
-| T-014 | Provider contract/determinism | — | — | No quality claim |
+| T-014 | Provider contract/determinism | - | - | No quality claim |
+| T-014A | Provider health/metadata/settings determinism | Mode B connectivity (live, optional) | - | No quality claim; T-017 owns benchmarks |
 | T-015 | Metric correctness (meta) | Runner failure paths | — | Harness reproducible |
 | T-016 | Structured-output dataset | Repair cap, timeout | — | First-pass ≥0.95; repair ≥0.99; invalid accepted 0 (proposed) |
 | T-017 | Model/engine benchmark | — | A–E ablation on held-out | Evidence-based selection; no unmeasured claim |
@@ -450,7 +454,10 @@ implement the evaluation infrastructure itself and are verified by their own met
   128 MB cap; only host port 3000; restart healthy; logs clean; teardown clean; web 48 tests +
   lint/typecheck/build; AI suite 210 passed + 1 skipped; Ruff/mypy exit 0; `STRUCTURE OK`.
   RV38-SUG-001 remains deferred.
-- **Dependencies:** T-002, T-003, T-004 (all `VERIFIED`)
+- **Native Ollama amendment (2026-12-14):** Mode A topology is unchanged. Mode B is additive through a
+  Compose override and starts no inference container, publishes no port, and keeps `backend`/`inference`
+  internal. The base topology does not need re-review; T-014A carries the network and provider changes.
+  `RV38-SUG-001` (pin the optional containerized Ollama image) only matters if Mode C is ever enabled.- **Dependencies:** T-002, T-003, T-004 (all `VERIFIED`)
 - **Objective:** Bring up web, AI, and Redis locally with internal networks, healthchecks, Redis auth
   and no persistence, and a mock inference profile. No worker yet.
 - **Requirements:** NFR-SEC-005, NFR-SEC-007, NFR-PRIV-012, NFR-DEV-001, NFR-DEV-002
@@ -688,13 +695,16 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-011 - Ephemeral storage, TTL, and cleanup primitives
 
-- **Status:** `BLOCKED` (RV43-SF-001/SUG-001/002 closed by T-011A; awaiting T-011 final re-review)
+- **Status:** `VERIFIED`
 - **Prompt:** `prompts/task-011.md`
 - **Dependencies:** T-008, T-009 (both `VERIFIED`)
 - **Authorized dependency:** none (uses the existing `redis==6.4.0` in `services/ai`).
-- **Implementation:** `reports/implementation/T-011.md` (IMPLEMENTED)
-- **Review:** `reports/reviews/RV-043.md` (FAIL; purge completeness flag is untrustworthy, TTL
-  misclassification, sweeper grace)
+- **Implementation:** `reports/implementation/T-011.md`, `T-011A.md`
+- **Reviews:** `reports/reviews/RV-043.md` (FAIL), `RV-044.md` (T-011A PASS), `RV-045.md` (final
+  re-review PASS)
+- **Verification:** RV-045 PASS and Manager final gate on 2026-12-14: mounted AI suite 285 passed + 1
+  skipped; Ruff/mypy exit 0 (51 files); dataset validator `VALIDATION OK`; web 97 tests,
+  lint/typecheck/build exit 0; `STRUCTURE OK`. All prior findings are closed by T-011A (`VERIFIED`).
 - **Objective:** Define the Redis key conventions and implement TTL, terminal cleanup, session purge,
   and a sweeper skeleton before job features exist.
 - **Requirements:** FR-JOB-007, NFR-PRIV-005, NFR-PRIV-006, NFR-PRIV-007, NFR-SEC-007, D-017
@@ -1010,7 +1020,9 @@ implement the evaluation infrastructure itself and are verified by their own met
 - **Review:** `reports/reviews/RV-019.md` (PASS)
 - **Verification:** RV-019 PASS and Manager final gate on 2026-12-14: AI container 107 passed + 1
   skipped, Ruff/mypy exit 0, `STRUCTURE OK`. RV19-SUG-001/002 are non-blocking follow-ups; no live
-  Ollama smoke was run (`NOT RUN`).
+  Ollama smoke was run (`NOT RUN`). **Note:** T-014A extends these modules additively for the native
+  Ollama mode (health, metadata, timings, context/output options); T-014's verified contract is not
+  superseded and T-014A carries its own review.
 - **Objective:** Define a provider interface and implement the deterministic mock and Ollama adapters
   without requiring a live model in tests. The vLLM adapter is deferred by D-009.
 - **Requirements:** NFR-REL-001, NFR-COST-002, NFR-DEV-001, D-009
@@ -1033,6 +1045,50 @@ implement the evaluation infrastructure itself and are verified by their own met
 - **Performance:** Record mock overhead; no model claim.
 - **Deliverables:** Provider interface, adapters, tests,
   `reports/implementation/T-014.md`.
+
+#### T-014A — Native Windows Ollama provider integration and host bridge
+
+- **Status:** `VERIFIED`
+- **Prompt:** `prompts/task-014A.md`
+- **Dependencies:** T-004, T-005, T-014 (all `VERIFIED`)
+- **Decisions:** D-009 amendment (2026-12-14), D-016 amendment (2026-12-14), D-040
+- **Implementation:** `reports/implementation/T-014A.md`
+- **Review:** `reports/reviews/RV-046.md` (PASS; 1 suggestion)
+- **Verification:** RV-046 PASS and Manager final gate on 2026-12-14: Mode A config unchanged
+  (`redis,ai,web`, one `127.0.0.1:3000`, no `host-inference`, `backend`/`inference` internal); Mode B
+  config gives `ai` exactly `backend,host-inference,inference` with `extra_hosts`, while `web`
+  (`backend,edge`) and `redis` (`backend`) stay off it, with zero volumes and no inference container;
+  Mode B + `--profile ollama` validates; a host-gateway container probe reached the native engine
+  (`/api/version` 200, 3 models) with no pull; AI suite 316 passed + 1 skipped; Ruff/mypy exit 0 (51
+  files); web 97 tests, lint/typecheck/build exit 0; `STRUCTURE OK`. Endpoint probes: the native URL was
+  accepted; a foreign host, userinfo, and a query string were rejected naming only the variable (no URL
+  echo); output>context was rejected naming `APPLYSMART_AI_INFERENCE_MAX_OUTPUT_TOKENS`. `RV46-SUG-001`
+  (dev-script cleanup of the override network) is carried as required scope in T-024.
+- **Objective:** Let the containerized AI service and in-container evaluation runner use the owner's
+  native Windows Ollama at `host.docker.internal:11434` through an additive Compose override, with an
+  allowlisted endpoint, context/output/health settings, and provider health/metadata/timing/unload
+  capabilities. Mock stays the default.
+- **Requirements:** NFR-SEC-005, NFR-SEC-006, NFR-SEC-007, NFR-EVAL-009/010, D-012, D-040
+- **Scope:** Mode B Compose override and `host-inference` bridge for `ai`; settings
+  (`CONTEXT_TOKENS`, `MAX_OUTPUT_TOKENS`, `HEALTH_TIMEOUT`) and base-URL allowlist; Ollama provider
+  health, model metadata, timings, tokens/s, unload; `.env.example`; runbook; tests.
+- **Allowed paths:** `docker-compose.yml` (merge-safe network form only), `infrastructure/compose/**`,
+  `infrastructure/README.md`, `scripts/dev.ps1` (optional `native` action), `.env.example`,
+  `services/ai/src/config/settings.py`, `services/ai/src/models/**`, `services/ai/tests/**`,
+  `reports/implementation/T-014A.md`
+- **Out of scope:** Evaluation runner changes, benchmarks (T-017), worker attachment (T-024), model
+  install/pull, firewall automation, vLLM, web/app code.
+- **Acceptance criteria:** Mode A unchanged; Mode B starts no inference container and adds only `ai` to a
+  non-internal bridge; `redis`/`web` excluded; endpoint allowlisted and value-free; settings bounded;
+  health/metadata/timings/unload implemented; no pull path; offline tests and existing suites pass.
+- **Required tests:** Mode A/B(+profile) config assertions; allowlist and settings bounds; provider
+  payload/timings/health/metadata/unload with MockTransport; sanitized errors; regression suites;
+  optional live `/api/version` check (`NOT RUN` allowed with reason).
+- **Privacy/security:** No prompt/URL logging; no prompt-derived URLs; native host locality documented;
+  TM-048 mitigations; no firewall changes by tooling.
+- **Performance:** No benchmark or claim; timings are recorded for T-017.
+- **Deliverables:** Override, settings, provider capabilities, runbook, tests,
+  `reports/implementation/T-014A.md`.
 
 #### T-015 — Offline evaluation harness and baseline metrics
 
@@ -1115,10 +1171,14 @@ implement the evaluation infrastructure itself and are verified by their own met
   A–E architecture ablation, producing reproducible recommendations.
 - **Requirements:** NFR-PERF-003, NFR-PERF-005, NFR-COST-001, NFR-COST-002, NFR-EVAL-007,
   NFR-EVAL-008, NFR-EVAL-009, D-009, D-034
-- **Dependencies:** T-015, T-016, T-013A, T-013C
+- **Dependencies:** T-015, T-016, T-013A, T-013C, T-014A
 - **Scope:** Hardware inventory; Ollama vs vLLM; candidate models; warm/cold runs; concurrency 1;
   structured-output success; tokens/s; p50/p95/p99; memory; failures; cost assumptions; A–E ablation
   on identical held-out data with comparable settings; decision report.
+- **Evaluation environment:** Mode B (native Windows Ollama, D-040) is the default real-model
+  environment; the runner executes inside the AI container and records the host hardware, Ollama
+  version, model digest/quantization, context size, load/prompt-eval/generation timings, tokens/s,
+  retries, and cold-vs-warm state per `EVALS.md` §5.3/§6.6.
 - **Allowed paths:** `services/ai/evals/**`, `reports/benchmarks/**`, `scripts/benchmark.*`
 - **Out of scope:** Feature prompts, production deployment, model training/fine-tuning.
 - **Acceptance criteria:** Report records hardware, engine/model/quantization versions, dataset/prompt
@@ -1132,12 +1192,15 @@ implement the evaluation infrastructure itself and are verified by their own met
 - **Deliverables:** Benchmark and ablation reports, decision recommendation,
   `reports/implementation/T-017.md`.
 
-#### T-018 — Prompt registry, versioning, and injection-safe assembly
+#### T-018 - Prompt registry, versioning, and injection-safe assembly
 
-- **Status:** `TODO`
+- **Status:** `READY`
+- **Prompt:** `prompts/task-018.md`
+- **Dependencies:** T-013D, T-014, T-016 (all `VERIFIED`)
+- **Implementation:** `reports/implementation/T-018.md` (to be written)
+- **Review:** Pending
 - **Objective:** Centralize versioned prompts and assemble untrusted content safely.
 - **Requirements:** NFR-SEC-009, NFR-DEV-005, D-024
-- **Dependencies:** T-013D, T-014, T-016
 - **Scope:** Prompt registry with IDs/versions/hashes; system/developer/user roles; delimiters; data-
   not-instructions rules; schema insertion; token budget hooks; snapshot tests; injection corpus.
 - **Allowed paths:** `services/ai/src/prompts/**`, `services/ai/tests/**`
@@ -1347,6 +1410,10 @@ implement the evaluation infrastructure itself and are verified by their own met
   value) in the web signer so a caller cannot produce an unverifiable signature; protect the exact
   `/internal/v1` path in addition to `/internal/v1/` so a future route mounted at the prefix root is
   never unauthenticated. Add tests for both before mounting the first internal route.
+- **Carried requirements (D-040 / RV46-SUG-001):** attach `worker` to `host-inference` in the Mode B
+  override and give `scripts/dev.ps1` a cleanup path that includes the override file (or a `native-down`
+  action) so `applysmart-host-inference` never lingers after `down`; verify with a post-down network
+  check.
 - **Allowed paths:** `services/ai/src/api/**`, `services/ai/src/workers/**`,
   `services/ai/src/storage/**`, `services/ai/src/security/**`,
   `services/ai/src/schemas/**`, `packages/contracts/**`, `services/ai/tests/**`,

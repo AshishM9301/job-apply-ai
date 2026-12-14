@@ -164,6 +164,7 @@ Likelihood/impact are qualitative for prioritization, not measured risk scores.
 | TM-021 | GPU/CPU exhaustion by many sessions. | DoS | High | Medium | Global concurrency 1; per-session quotas; hashed IP buckets; queue cap; rate limiting; retry-after. | Abuse/load tests. |
 | TM-022 | Re-identification from rare attributes despite redaction. | Information disclosure | Medium | Medium | Minimize identifiers; warn; no claim of anonymization; legal review. | Redaction fixtures; manual review. |
 | TM-023 | Cross-job context leakage through model prefix cache or shared retrieval. | Information disclosure | Low if configured | High | Per-job state; no shared vector index; disable/scope prefix cache; no cross-session prompts. | Two-job isolation test. |
+| TM-048 | The native-Ollama bridge (Mode B) gives the AI container a non-internal route to the host; host Ollama listens beyond loopback, so it could be reachable from the LAN, and the container gains broader egress than the internal-only topology. | Information disclosure / Spoofing | Medium | High | Bridge attached only to `ai`/`worker`; no published ports; `redis`/`web` excluded; endpoint allowlist in validated config; Windows Firewall scoped to the Docker subnet for TCP 11434; no prompt-derived URLs; no agent tools; mock mode unchanged. | Compose config assertions; container-to-host connectivity test; host-to-container and LAN exposure checks; endpoint-allowlist test. |
 
 ### 5.4 Browser vault
 
@@ -308,6 +309,7 @@ possible later control but adds privacy and accessibility costs. This is an acce
 | TM-001–TM-007 | FR-SES-*, NFR-SEC-002/003 | T-008, T-046 |
 | TM-008–TM-014 | NFR-SEC-005/006/007/015, NFR-PRIV-012 | T-005, T-009, T-011, T-046, T-050 |
 | TM-015–TM-023 | FR-INGEST-004, NFR-SEC-008/009/010, FR-EVID-* | T-018, T-021, T-023, T-030–T-036, T-046 |
+| TM-048 | NFR-SEC-005/006/007, D-040 | T-014A, T-017, T-046 |
 | TM-024–TM-030 | FR-VAULT-*, NFR-SEC-013 | T-040–T-045 |
 | TM-031–TM-037 | NFR-SEC-012/014/016, NFR-PRIV-008 | T-006, T-012, T-049 |
 | TM-043–TM-047 | NFR-EVAL-003/004/012, NFR-PRIV-008, D-031/D-033/D-037 | T-013, T-013D, T-013E, T-047 |

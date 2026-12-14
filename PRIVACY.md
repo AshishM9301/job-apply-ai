@@ -419,6 +419,15 @@ product must not claim anonymization.
 - Pinned model and engine versions.
 - Private network only.
 - Context and generation limits.
+
+**Native Ollama (owner workstation, Mode B, D-040):** inference is served by the owner's native Windows
+Ollama, not a container. Prompts therefore cross the Docker bridge into the host process, where the
+operator's host-level logging, swap, crash dumps, and model cache are outside ApplySmart's retention
+controls. Required controls: engine debug/prompt logging disabled, Windows Firewall restricted to the
+Docker subnet for TCP 11434, no model telemetry enabled, and no reuse of the development instance for
+third-party data. Benchmark artifacts record only metadata and counts, never prompt text (§6.4, §6.5).
+This remains a local single-operator deployment; the privacy claim is not extended to a hosted
+environment.
 - Concurrency limits.
 - Prefix caching, if enabled, is process-local and must not cross sessions. Prefer disabling it
   unless a privacy review approves shared cache behavior.

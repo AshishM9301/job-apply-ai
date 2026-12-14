@@ -4,7 +4,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('up', 'down', 'logs', 'status')]
+    [ValidateSet('up', 'down', 'logs', 'status', 'native')]
     [string]$Action
 )
 
@@ -43,6 +43,17 @@ switch ($Action) {
     }
     'status' {
         & docker compose --profile mock ps
+        exit $LASTEXITCODE
+    }
+    'native' {
+        # Mode B: native Windows Ollama through the explicit host bridge.
+        # No inference container or model pull is started here. A model is
+        # required by config; this script never installs or pulls one.
+        if ([string]::IsNullOrWhiteSpace($env:APPLYSMART_AI_INFERENCE_MODEL)) {
+            Write-Host 'Set APPLYSMART_AI_INFERENCE_MODEL to an already-present native Ollama model first.'
+            exit 1
+        }
+        & docker compose -f docker-compose.yml -f infrastructure/compose/native-ollama.override.yml up -d
         exit $LASTEXITCODE
     }
 }

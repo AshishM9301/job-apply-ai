@@ -74,7 +74,7 @@ ApplySmart aims to provide an iLovePDF-like experience for job seekers. Users ca
 | AI backend | Python, FastAPI |
 | AI orchestration | LangGraph |
 | LLM integration | LangChain |
-| Development inference | Ollama |
+| Development inference | Native Windows Ollama (owner-managed models); deterministic mock is the default |
 | Production inference | Ollama or vLLM |
 | Initial language model | Qwen3 8B or benchmark-selected alternative |
 | Embedding model | Deferred; only if an ablation justifies it (D-008) |
@@ -479,6 +479,20 @@ A task is not complete merely because the coder reports success.
 A task becomes VERIFIED only after independent review and manager acceptance. For AI-related tasks,
 the independent review must include the mandatory real-model evaluations and baseline comparison
 defined in `EVALS.md`.
+
+## Local Development Modes
+
+| Mode | Command | Inference | Needs a GPU in Docker |
+|---|---|---|---|
+| A — Mock (default) | `docker compose up -d` | Deterministic mock inside the AI service | No |
+| B — Native Ollama | `docker compose -f docker-compose.yml -f infrastructure/compose/native-ollama.override.yml up -d` | Owner's native Windows Ollama at `host.docker.internal:11434` | No |
+| C — Containerized inference (optional, future) | `docker compose --profile ollama up -d` | `inference` service | Yes |
+
+Mode B is for local real-model work and evaluations; the application and the evaluation runner stay
+containerized. It starts no inference container and downloads no model. Ollama must be reachable from
+Docker (`OLLAMA_HOST=0.0.0.0:11434`) with Windows Firewall restricted to the Docker subnet for port
+11434; see `ARCHITECTURE.md` §16.4. Mock remains the default for CI and tests, and a mock run is never
+evidence of model quality.
 
 ## Existing Projects
 

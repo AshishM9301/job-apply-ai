@@ -261,15 +261,21 @@ implemented with their features.
 Every evaluation report records:
 
 - Git commit (when Git exists), dataset IDs/versions/hashes, split.
-- Model name, version, quantization, engine and engine version.
-- Prompt/schema versions and hashes.
-- Inference settings: temperature, top-p, max tokens, context, seed if supported.
-- Hardware: GPU model, VRAM, CPU, RAM, OS, container image digest.
+- Model name, version, quantization, engine and engine version (for native Ollama: `ollama --version`
+  and `/api/tags` digest), parameter count.
+- Prompt/schema versions and hashes (`prompt_id`, `prompt_version`, `content_hash`).
+- Inference settings: temperature, top-p, max tokens, context size (`num_ctx`/`num_predict`), seed if
+  supported, and engine-level knobs actually sent.
+- Hardware: GPU model, VRAM, CPU, RAM, OS, container image digest, and whether inference was native
+  (host) or containerized.
+- Timing: model load time, prompt-eval time, generation time, end-to-end latency, tokens/second, and
+  cold-vs-warm state.
+- Token counts: input, output, reasoning where reported, retries.
 - Execution date/time and duration.
-- Concurrency, warm/cold state, repetitions.
+- Concurrency, repetitions.
 - Sample sizes and uncertainty.
 - Known limitations and failures.
-- Cost assumptions (hourly GPU/host cost, utilization).
+- Cost assumptions (hourly host cost, utilization, or an explicit statement of marginal cost).
 
 ---
 
@@ -336,6 +342,24 @@ Rules:
 - Record seeds when available.
 - Run at least 3 repetitions for stochastic or engine-dependent metrics; report variance.
 - For deterministic evaluators, one run is sufficient if the input/output is deterministic.
+
+### 6.6 Native Ollama evaluation environment (owner amendment, 2026-12-14)
+
+Real-model evaluation runs the evaluation runner **inside the AI container** while inference is served
+by the owner's **native Windows Ollama** at `http://host.docker.internal:11434` (Mode B, D-040).
+
+- The runner must not run on the host Python and must not require GPU access inside Docker.
+- The engine is never started, restarted, or asked to pull a model by the runner. A missing model is a
+  reported `BLOCKED` condition with the model name, not an automatic download.
+- Cold-start and warm-model results are separate measurements and must be labelled:
+  - **cold**: model not resident (unloaded or first call after engine start); record load time;
+  - **warm**: at least one discarded warm-up call preceded the measured calls; record the warm-up
+    policy.
+- Report per-call: prompt-eval tokens/time, generated tokens/time, tokens/second, end-to-end latency,
+  retries, and reasoning tokens where the engine reports them.
+- Estimated inference cost is a documented local-host calculation (host amortization + energy or an
+  explicitly stated $0 marginal cost), never an invented cloud price.
+- Mock-provider runs remain non-evidence for accuracy, regardless of Mode B availability.
 
 ---
 
@@ -589,6 +613,19 @@ Real-model gate, GPU required:
 docker compose --profile ollama run --rm ai python -m evals.runners.real --suite component --model <pinned-model>
 docker compose --profile ollama run --rm ai python -m evals.runners.real --suite e2e --model <pinned-model>
 ```
+
+Real-model gate, native Windows Ollama (Mode B, owner workstation; no GPU in Docker):
+
+```powershell
+docker compose -f docker-compose.yml -f infrastructure/compose/native-ollama.override.yml run --rm ai `
+  python -m evals.runners.real --suite component --model <existing-local-model>
+```
+
+- The runner stays inside the container and reaches the host engine at
+  `http://host.docker.internal:11434`.
+- A missing model or unreachable engine is reported `BLOCKED` with the reason; the runner never pulls a
+  model and never installs anything.
+- Record cold-start and warm-model runs separately (see §6.6).
 
 Ablation and performance:
 

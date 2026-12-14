@@ -121,7 +121,7 @@ def test_success_maps_payload_and_response() -> None:
     assert sent["format"] == {"type": "object"}
     assert sent["stream"] is False
     assert sent["model"] == "qwen3:8b"
-    assert sent["options"] == {"temperature": 0.0, "num_predict": 64}
+    assert sent["options"] == {"temperature": 0.0, "num_predict": 64, "num_ctx": 8192}
     assert sent["messages"][0] == {"role": "system", "content": "be brief"}
 
 

@@ -621,13 +621,20 @@ Adapters:
 - **Mock:** deterministic fixtures keyed by tool + fixture ID; no network; used in CI and UI
   development.
 - **Ollama:** native chat API with JSON-schema format; suitable for one developer and low
-  concurrency.
+  concurrency. In local development it is the owner's **native Windows** service reached at
+  `http://host.docker.internal:11434` (Mode B); a containerized Ollama is an optional deployment
+  (Mode C). The adapter exposes health/model presence, model digest/quantization metadata, and Ollama's
+  own timings (`load_duration`, `prompt_eval_duration`, `eval_duration`) so benchmark reports can
+  distinguish cold-start from warm-model runs.
 - **vLLM/OpenAI-compatible:** deferred by the owner (D-009, 2026-12-13) until benchmark results or
   production throughput requirements justify the operational complexity.
 
 ### Guardrails
 
 - Model and revision pinned; no auto-update.
+- Inference endpoint comes from validated configuration only: http(s), no userinfo, host restricted to
+  an allowlist (`host.docker.internal`, `127.0.0.1`, `localhost`, `inference`). Prompts, tool arguments,
+  and model output can never choose or modify a URL.
 - Context window, max output tokens, and concurrency configured explicitly.
 - Temperature 0 for extraction/verification; low temperature for generation.
 - Disable model-side prompt/response logging.
@@ -850,29 +857,34 @@ None. No Postgres, no Prisma, no SQLite, no file store, no object storage in the
 | Service | Image/build | Networks | Host port | Notes |
 |---|---|---|---|---|
 | `proxy` | Caddy/Traefik (production profile) | edge | 80/443 | TLS, headers, body limits. |
-| `web` | `apps/web` | edge, backend | 127.0.0.1:3000 (dev only) | Next.js standalone. |
-| `ai` | `services/ai` | backend, inference | none | FastAPI; internal HMAC. |
-| `worker` | `services/ai` (same image) | backend, inference | none | Consumer; no HTTP. |
-| `redis` | pinned Redis | backend | none | Auth, no persistence, memory cap. |
-| `inference` | pinned Ollama or vLLM | inference | none | GPU; profile-selected. |
+| `web` | `apps/web` | edge, backend | 127.0.0.1:3000 (dev only) | Next.js standalone; never joins the host bridge. |
+| `ai` | `services/ai` | backend, inference; + `host-inference` in Mode B only | none | FastAPI; internal HMAC. |
+| `worker` | `services/ai` (same image) | backend, inference; + `host-inference` in Mode B only | none | Consumer; no HTTP. |
+| `redis` | pinned Redis | backend | none | Auth, no persistence, memory cap; never joins the host bridge. |
+| `inference` | pinned Ollama or vLLM | inference | none | Mode C only; GPU; profile-selected. |
 
 Networks:
 
 - `edge`: proxy ↔ web.
 - `backend`: web, ai, worker, redis. `internal: true`.
-- `inference`: ai, worker, inference. `internal: true`.
+- `inference`: ai, worker, inference. `internal: true`; unused in Mode A/B.
+- `host-inference`: **Mode B only**, `internal: false`, attached only to `ai`/`worker`, with
+  `extra_hosts: host.docker.internal:host-gateway`. It exists solely to reach the owner's native
+  Ollama on the Windows host. No host port is published by it and no other service joins it.
 
 Only `proxy` publishes ports in production. In development, `web` may publish to `127.0.0.1:3000`.
 
-### 16.2 Profiles
+### 16.2 Development modes
 
-| Profile | Purpose | GPU | Inference |
-|---|---|---|---|
-| `mock` | CI, UI development, onboarding | No | Deterministic mock provider inside `ai`/`worker` |
-| `ollama` | Local AI development | Yes | Ollama |
-| `vllm` | Performance/production candidate | Yes | vLLM |
+| Mode | Compose invocation | Purpose | GPU in Docker | Inference |
+|---|---|---|---|---|
+| A — Mock (default) | `docker compose up -d` | CI, tests, onboarding, UI work | No | Deterministic mock inside `ai`/`worker` |
+| B — Native Ollama | `docker compose -f docker-compose.yml -f infrastructure/compose/native-ollama.override.yml up -d` | Local real-model development and real-model evaluation | No | Owner's native Windows Ollama at `host.docker.internal:11434` |
+| C — Containerized inference (optional, future) | `--profile ollama` / `--profile vllm` | Deployment/benchmark alternative | Yes | `inference` service on the internal `inference` network |
 
-The mock profile is the default for tasks that do not require real model behavior.
+Mode A is the default for tasks that do not require real model behavior and preserves the verified
+T-005 isolation. Mode B never starts an inference container and never pulls a model. Mode C is not a
+local-development requirement, and vLLM remains deferred by D-009.
 
 ### 16.3 Production hardening
 
@@ -892,12 +904,32 @@ The mock profile is the default for tasks that do not require real model behavio
 ### 16.4 Local development (Windows)
 
 - Docker Desktop with WSL2.
-- GPU requires a compatible NVIDIA driver and WSL2 GPU support; otherwise use `mock`.
+- GPU requires a compatible NVIDIA driver and WSL2 GPU support **only for Mode C**; Modes A and B need
+  no GPU inside Docker. In Mode B the GPU belongs to the native Ollama process on Windows.
 - Commands use `docker compose` directly; no `make`.
 - Python tests run inside the `ai` container.
 - `localhost` bindings only.
 
-Exact commands are established in T-005 and the runbook T-050.
+**Native Ollama (Mode B) runbook:**
+
+1. Ollama is already installed on the Windows host; models are managed by it. Do not install a second
+   instance and do not pull duplicate models.
+2. Make Ollama reachable from the Docker bridge: set the user environment variable
+   `OLLAMA_HOST=0.0.0.0:11434` (default `127.0.0.1` is not reachable from the container) and restart
+   the Ollama service/tray app.
+3. Restrict inbound TCP 11434 to the Docker Desktop/WSL adapter subnet with a Windows Firewall inbound
+   rule. Do not open it to the LAN; do not change the firewall from tooling.
+4. Verify from the host: `Invoke-WebRequest http://127.0.0.1:11434/api/tags`. Verify from the container:
+   `docker compose ... exec -T ai python -c "import urllib.request; print(urllib.request.urlopen('http://host.docker.internal:11434/api/tags', timeout=5).status)"`.
+5. Start Mode B with the override and the mock provider disabled:
+   `APPLYSMART_AI_INFERENCE_PROVIDER=ollama`, `APPLYSMART_AI_INFERENCE_BASE_URL=http://host.docker.internal:11434`,
+   `APPLYSMART_AI_INFERENCE_MODEL=<existing local model>`; no model is downloaded automatically.
+6. Real-model evaluation runs the runner **inside** the `ai` container, so it uses the same path.
+
+Loopback-only alternative (higher isolation, deferred): a host-side forwarder that listens on the
+Docker gateway and proxies to `127.0.0.1:11434`, keeping Ollama off non-loopback interfaces.
+
+Exact commands are established in T-005/T-014A and the runbook T-050.
 
 ---
 
@@ -923,10 +955,15 @@ the repository.
 | `MAX_INPUT_CHARS` | Input limit |
 | `MAX_PDF_PAGES` | Client-side PDF limit |
 | `RATE_LIMIT_*` | Quotas and windows |
-| `INFERENCE_PROVIDER` | `mock`, `ollama`, `vllm` |
-| `INFERENCE_BASE_URL` | Internal inference URL |
-| `INFERENCE_MODEL` | Pinned model identifier |
-| `INFERENCE_TIMEOUT_SECONDS` | Per-call timeout |
+| `APPLYSMART_AI_INFERENCE_PROVIDER` | `mock` (default), `ollama`, `vllm` (deferred) |
+| `APPLYSMART_AI_INFERENCE_BASE_URL` | Inference URL; allowlisted host only (`host.docker.internal`, `127.0.0.1`, `localhost`, `inference`) |
+| `APPLYSMART_AI_INFERENCE_MODEL` | Model identifier present in the local engine; never auto-downloaded |
+| `APPLYSMART_AI_INFERENCE_TIMEOUT` | Per-call timeout |
+| `APPLYSMART_AI_INFERENCE_CONTEXT_TOKENS` | Context window requested from the engine |
+| `APPLYSMART_AI_INFERENCE_MAX_OUTPUT_TOKENS` | Generation cap per call |
+| `APPLYSMART_AI_INFERENCE_HEALTH_TIMEOUT` | Health/connectivity probe timeout |
+| `APPLYSMART_AI_INFERENCE_MAX_RETRIES` | Bounded retries for retryable failures |
+| `APPLYSMART_AI_INFERENCE_RETRY_BACKOFF_MS` | Backoff per attempt |
 | `WORKER_CONCURRENCY` | Job concurrency |
 | `LOG_LEVEL` | Log verbosity |
 | `METRICS_ENABLED` | Internal metrics |

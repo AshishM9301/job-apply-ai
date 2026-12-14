@@ -62,6 +62,34 @@ class ChatResponse(BaseModel):
     finish_reason: str | None
     latency_ms: float = Field(ge=0)
     retries: int = Field(default=0, ge=0)
+    # Engine timings are optional: never invent a value the engine omitted.
+    load_ms: float | None = Field(default=None, ge=0)
+    prompt_eval_ms: float | None = Field(default=None, ge=0)
+    generation_ms: float | None = Field(default=None, ge=0)
+    tokens_per_second: float | None = Field(default=None, ge=0)
+
+
+class EngineStatus(BaseModel):
+    """Reachability and model presence; never a configuration instruction."""
+
+    model_config = _FROZEN
+
+    reachable: bool
+    version: str | None = None
+    model_present: bool
+
+
+class ModelInfo(BaseModel):
+    """Typed engine metadata; no raw response body or prompt text."""
+
+    model_config = _FROZEN
+
+    model: str
+    digest: str | None = None
+    quantization: str | None = None
+    parameter_size: str | None = None
+    family: str | None = None
+    format: str | None = None
 
 
 class ChatProvider(Protocol):

@@ -26,6 +26,9 @@ def create_provider(settings: Settings) -> ChatProvider:
             model=settings.inference_model,
             max_retries=settings.inference_max_retries,
             retry_backoff_ms=settings.inference_retry_backoff_ms,
+            context_tokens=settings.inference_context_tokens,
+            max_output_tokens=settings.inference_max_output_tokens,
+            health_timeout_seconds=settings.inference_health_timeout_seconds,
         )
     if provider == "vllm":
         raise ProviderConfigurationError("vllm", _REQUEST_ID, _VLLM_DEFERRED_MESSAGE)

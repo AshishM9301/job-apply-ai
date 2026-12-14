@@ -1,5 +1,7 @@
 """Typed environment configuration for the AI service."""
 
+from __future__ import annotations
+
 import os
 from collections.abc import Mapping
 from functools import lru_cache
@@ -24,6 +26,11 @@ _ENV_PREFIX = "APPLYSMART_AI_"
 
 _MIN_SECRET_LENGTH = 32
 
+# Only these hosts may receive an internal inference URL (T-014A, D-040).
+_ALLOWED_INFERENCE_HOSTS = frozenset(
+    {"host.docker.internal", "127.0.0.1", "localhost", "inference"}
+)
+
 # Contract environment variable for each field, used in value-free errors.
 _FIELD_ENV_NAMES: dict[str, str] = {
     "app_env": "APPLYSMART_APP_ENV",
@@ -36,6 +43,9 @@ _FIELD_ENV_NAMES: dict[str, str] = {
     "inference_max_retries": "APPLYSMART_AI_INFERENCE_MAX_RETRIES",
     "inference_retry_backoff_ms": "APPLYSMART_AI_INFERENCE_RETRY_BACKOFF_MS",
     "inference_base_url": "APPLYSMART_AI_INFERENCE_BASE_URL",
+    "inference_context_tokens": "APPLYSMART_AI_INFERENCE_CONTEXT_TOKENS",
+    "inference_max_output_tokens": "APPLYSMART_AI_INFERENCE_MAX_OUTPUT_TOKENS",
+    "inference_health_timeout_seconds": "APPLYSMART_AI_INFERENCE_HEALTH_TIMEOUT",
     "inference_timeout_seconds": "APPLYSMART_AI_INFERENCE_TIMEOUT",
     "job_deadline_seconds": "APPLYSMART_AI_JOB_DEADLINE",
 }
@@ -88,6 +98,24 @@ class Settings(BaseSettings):
     inference_provider: Literal["mock", "ollama", "vllm"] = "mock"
     inference_model: str | None = None
     inference_base_url: AnyHttpUrl | None = None
+    inference_context_tokens: int = Field(
+        default=8192,
+        ge=512,
+        le=131072,
+        validation_alias=AliasChoices("APPLYSMART_AI_INFERENCE_CONTEXT_TOKENS"),
+    )
+    inference_max_output_tokens: int = Field(
+        default=2048,
+        ge=1,
+        le=8192,
+        validation_alias=AliasChoices("APPLYSMART_AI_INFERENCE_MAX_OUTPUT_TOKENS"),
+    )
+    inference_health_timeout_seconds: int = Field(
+        default=5,
+        ge=1,
+        le=60,
+        validation_alias=AliasChoices("APPLYSMART_AI_INFERENCE_HEALTH_TIMEOUT"),
+    )
     inference_max_retries: int = Field(default=0, ge=0, le=2)
     inference_retry_backoff_ms: int = Field(default=200, gt=0, le=5000)
     inference_timeout_seconds: int = Field(
@@ -158,6 +186,32 @@ class Settings(BaseSettings):
             raise ValueError("is required when the inference provider is not mock")
         return value
 
+    @field_validator("inference_base_url")
+    @classmethod
+    def _allowlist_inference_base_url(cls, value: AnyHttpUrl | None) -> AnyHttpUrl | None:
+        """Reject foreign hosts, userinfo, query, and fragment without echoing."""
+        if value is None:
+            return value
+        if (
+            value.scheme not in ("http", "https")
+            or value.host not in _ALLOWED_INFERENCE_HOSTS
+            or value.username is not None
+            or value.password is not None
+            or value.query
+            or value.fragment
+        ):
+            # Names the variable only; never the supplied URL.
+            raise ValueError("must use an allowlisted inference endpoint")
+        return value
+
+    @field_validator("inference_max_output_tokens")
+    @classmethod
+    def _validate_output_token_bound(cls, value: int, info: ValidationInfo) -> int:
+        context = info.data.get("inference_context_tokens")
+        if context is not None and value > context:
+            raise ValueError("must not exceed inference_context_tokens")
+        return value
+
     def to_safe_dict(self) -> dict[str, str | int | None]:
         """Return loggable values: secrets are redacted, never the raw env."""
         return {
@@ -167,6 +221,9 @@ class Settings(BaseSettings):
             "inference_model": self.inference_model,
             "inference_max_retries": self.inference_max_retries,
             "inference_retry_backoff_ms": self.inference_retry_backoff_ms,
+            "inference_context_tokens": self.inference_context_tokens,
+            "inference_max_output_tokens": self.inference_max_output_tokens,
+            "inference_health_timeout_seconds": self.inference_health_timeout_seconds,
             "inference_base_url": (
                 _safe_url(self.inference_base_url)
                 if self.inference_base_url is not None

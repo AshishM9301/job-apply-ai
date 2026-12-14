@@ -1,0 +1,26 @@
+# Mode B — native Windows Ollama host bridge (T-014A, D-040).
+# Apply only as an extra -f file; never as the default stack:
+#   docker compose -f docker-compose.yml -f infrastructure/compose/native-ollama.override.yml up -d
+#
+# The host engine is NOT a Compose service: no inference container, no model
+# pull, no volume, and no published port are introduced here. Only `ai` gains a
+# non-internal bridge to the host; `web` and `redis` stay on the base networks.
+
+services:
+  ai:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    # Listed explicitly so an override merge cannot silently drop a network.
+    networks:
+      - backend
+      - inference
+      - host-inference
+    environment:
+      APPLYSMART_AI_INFERENCE_PROVIDER: ollama
+      APPLYSMART_AI_INFERENCE_BASE_URL: http://host.docker.internal:11434
+      APPLYSMART_AI_INFERENCE_MODEL: ${APPLYSMART_AI_INFERENCE_MODEL:-}
+
+networks:
+  host-inference:
+    name: applysmart-host-inference
+    driver: bridge

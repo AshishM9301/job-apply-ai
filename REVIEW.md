@@ -336,7 +336,7 @@ proposal until a reproducible baseline exists and the owner approves the gate.
 | T-008 | VERIFIED | Independent QA | PASS (RV-041; Manager accepted; 3 suggestions carried) | 2026-12-14 | `reports/reviews/RV-041.md` |
 | T-009 | VERIFIED | Independent QA | PASS (RV-042; Manager accepted; 2 suggestions carried) | 2026-12-14 | `reports/reviews/RV-042.md` |
 | T-010 | BLOCKED | Independent QA | — (OQ-021 unresolved: hashed IP buckets) | 2026-12-14 | — |
-| T-011 | BLOCKED | Independent QA | PASS (final re-review RV-045) | 2026-12-14 | `reports/reviews/RV-045.md` (prior: `RV-043.md`, `RV-044.md`) |
+| T-011 | VERIFIED | Independent QA | PASS (final re-review RV-045; Manager accepted) | 2026-12-14 | `reports/reviews/RV-045.md` (prior: `RV-043.md`, `RV-044.md`) |
 | T-011A | VERIFIED | Independent QA | PASS (RV-044; Manager accepted) | 2026-12-14 | `reports/reviews/RV-044.md` |
 | T-012 | TODO | — | — | — | — |
 | T-013 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-016.md` |
@@ -344,7 +344,9 @@ proposal until a reproducible baseline exists and the owner approves the gate.
 | T-013A1 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-018.md` |
 | T-013D | VERIFIED | Independent QA | PASS (final re-review RV-036; Manager accepted) | 2026-12-14 | `reports/reviews/RV-036.md` (prior: `RV-032.md`, `RV-033.md`) |
 | T-013D1 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-033.md` |
-| T-014 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-019.md` |
+| T-014 | VERIFIED | Independent QA | PASS (Manager accepted; extended additively by T-014A) | 2026-12-14 | `reports/reviews/RV-019.md` |
+| T-014A | VERIFIED | Independent QA | PASS (RV-046; Manager accepted; 1 suggestion carried) | 2026-12-14 | `reports/reviews/RV-046.md` |
+| T-018 | READY | — | — | — | `prompts/task-018.md` |
 | T-013B | VERIFIED | Independent QA | PASS (final re-review RV-035; Manager accepted) | 2026-12-14 | `reports/reviews/RV-035.md` (prior: `RV-021.md`) |
 | T-015 | VERIFIED | Independent QA | PASS (final re-review RV-034; Manager accepted) | 2026-12-14 | `reports/reviews/RV-034.md` (prior: `RV-022.md`, `RV-023.md`) |
 | T-015A | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-023.md` |
@@ -790,6 +792,54 @@ cleanup, bounded sweeper, purge completeness, TTL error typing, grace rule, erro
 11 T-011 acceptance criteria pass. Live Redis remains NOT RUN; PS7/Node22 debt remains. Full
 findings: `reports/reviews/RV-045.md`.
 
+**T-014A review note (RV-046, 2026-12-14):** PASS with 1 non-blocking suggestion
+(RV46-SUG-001). Independently verified: Mode A compose config unchanged (redis/ai/web, one
+127.0.0.1:3000 binding, backend/inference internal, no host bridge); Mode B config validates with
+`ai` on `backend, host-inference, inference` plus `extra_hosts`, `host-inference` a non-internal
+project-named bridge, no inference container/volume/new port, and `web`/`redis` excluded; a live
+host-gateway probe reached the owner's Ollama (`/api/version` 200, 3 models, no pull). Settings add
+bounded context/output/health fields with an output<=context check and a host allowlist that rejects
+userinfo/query/fragment/foreign hosts value-free. The provider adds optional timing fields,
+`num_ctx`/`min(num_predict)`, health, typed model metadata, and unload without inventing values or
+deleting models; the factory remains the only construction path. Mounted AI suite 316 passed + 1
+skipped; Ruff/mypy clean (51 files); structure verifier exit 0. Suggestion: `dev.ps1 down` does not
+apply the override, so the Mode B network can linger. PS7/Node22 debt remains. Full findings:
+`reports/reviews/RV-046.md`.
+
+**Manager acceptance (2026-12-14, after RV-046):** T-014A is `VERIFIED`. Manager final gate rerun
+independently on the current tree: Mode A `docker compose config` → `redis,ai,web`, one published
+`3000`, no `host-inference`, `backend`/`inference` internal; Mode B two-file config → `ai` networks
+exactly `backend,host-inference,inference` with `extra_hosts`, `web` (`backend,edge`) and `redis`
+(`backend`) excluded, zero volumes, no inference container, `host-inference` not internal; Mode B +
+`--profile ollama` validates. A host-gateway container probe reached the native engine
+(`/api/version` 200, `MODEL_COUNT=3`) with no pull. Settings probes: native URL accepted; foreign host,
+userinfo, and query rejected naming only the variable with no URL echo; `output>context` rejected naming
+`APPLYSMART_AI_INFERENCE_MAX_OUTPUT_TOKENS`. AI suite 316 passed + 1 skipped; Ruff/mypy exit 0 (51
+files); web 97 tests, lint/typecheck/build exit 0; `STRUCTURE OK`. `RV46-SUG-001` is carried as
+**required** scope in T-024 (attach `worker` to the bridge and make the dev-script cleanup include the
+override, verified by a post-down network check).
+
+**Manager decision (2026-12-14, after RV-046):** T-018 is activated `READY` with the already-prepared
+`prompts/task-018.md`; it is the prompt-injection control on the path to T-026 and its dependencies
+(T-013D, T-014, T-016) are `VERIFIED`. T-012 and T-013C remain `TODO` (structurally unblocked, not
+selected), and T-010 stays `BLOCKED` on OQ-021.
+
+**Manager acceptance (2026-12-14, after RV-045):** T-011 is `VERIFIED`. Manager final gate rerun
+independently on the clean tree at HEAD `920ddcf`: mounted AI suite 285 passed + 1 skipped; Ruff/mypy
+exit 0 (51 files); dataset validator `VALIDATION OK`; web 15 files / 97 tests, lint/typecheck/build exit
+0; `STRUCTURE OK`. RV-043's findings were closed by T-011A (RV-044, `VERIFIED`) and re-verified here, so
+all 11 T-011 acceptance criteria have independent PASS evidence.
+
+**Manager decision (2026-12-14) — native Windows Ollama:** The owner runs Ollama natively on Windows and
+manages models there, so duplicating it in Docker is rejected. D-009 and D-016 are amended and D-040 is
+accepted: Mode A (mock, default, topology unchanged), Mode B (native Ollama via an additive Compose
+override and a dedicated non-internal `host-inference` bridge attached only to `ai`/worker), Mode C
+(containerized inference, optional/future). Architecture, EVALS, PRIVACY, THREAT_MODEL (TM-048), README,
+`.env.example`, and the runbook are updated as Manager-owned planning changes. **T-005 and T-014 remain
+`VERIFIED`**: Mode A behaviour and the base Compose file are preserved, and the provider change is
+additive and reviewed under T-014A; no regression is identified. T-014A is created `READY` with
+`prompts/task-014A.md`.
+
 **Manager acceptance (2026-12-14, after RV-044):** T-011A is `VERIFIED`. Manager final gate rerun
 independently on the current tree: mounted AI suite 285 passed + 1 skipped; `test_storage.py` 53
 passed; Ruff/mypy exit 0 (51 files); web 15 files / 97 tests, lint/typecheck/build exit 0; `STRUCTURE
@@ -983,11 +1033,13 @@ and T-004 is re-reviewed.
 | T-008 | Manager, after RV-041 PASS | 2026-12-14 | Independent review + Manager final gate (web 12 files/84 tests, lint/typecheck/build exit 0 with no secrets and no Redis, AI suite 210+1, Ruff/mypy exit 0, `STRUCTURE OK`); 3 suggestions carried into T-024/T-025 |
 | T-009 | Manager, after RV-042 PASS | 2026-12-14 | Independent review + Manager final gate (image rebuilt with `redis==6.4.0`, AI 232+1 from image and mounted source, Ruff/mypy exit 0, web 97 tests/lint/typecheck/build, `STRUCTURE OK`, vector recomputed); 2 suggestions carried into T-024 |
 | T-011A | Manager, after RV-044 PASS | 2026-12-14 | Independent review + Manager final gate (AI 285+1 mounted, storage suite 53 passed, Ruff/mypy exit 0, web 97 tests/lint/typecheck/build, `STRUCTURE OK`); probes re-run: exhaustion false, drain true, key-budget false, grace preserve/delete, TTL typing correct |
+| T-011 | Manager, after RV-045 PASS | 2026-12-14 | Independent review + Manager final gate (AI 285+1 mounted, Ruff/mypy exit 0, validator `VALIDATION OK`, web 97 tests/lint/typecheck/build, `STRUCTURE OK`) |
+| T-014A | Manager, after RV-046 PASS | 2026-12-14 | Independent review + Manager final gate (Mode A/B/C config assertions, ai-only bridge + extra_hosts, live `/api/version` 200 with 3 models and no pull, allowlist/limits probes, AI 316+1, Ruff/mypy exit 0, web 97 tests/lint/typecheck/build, `STRUCTURE OK`); 1 suggestion carried into T-024 |
 
-Remaining blocked tasks: T-010 (OQ-021 unresolved: hashed IP buckets), T-011 (findings closed by
-T-011A; awaiting T-011 final re-review), T-017, T-013E, T-013F, and the deferred Phase 6 tasks
-T-053–T-057. No coding task is `READY`. T-006, T-013C, and T-018 are unblocked structurally but remain
-`TODO` until the Manager marks them `READY`.
+Remaining blocked tasks: T-010 (OQ-021 unresolved: hashed IP buckets), T-017 (hardware and benchmark
+execution), T-013E, T-013F, and the deferred Phase 6 tasks T-053–T-057. T-018 is `READY` with
+`prompts/task-018.md`; T-006, T-012, and T-013C are unblocked structurally but remain `TODO` until the
+Manager marks them `READY`.
 
 ### 8.6 Review debt
 
@@ -1021,6 +1073,9 @@ T-053–T-057. No coding task is `READY`. T-006, T-013C, and T-018 are unblocked
 | Invalid Redis TTL reported as an outage (RV43-SUG-001) | Callers treat a caller error as retryable infrastructure failure | AI Coder | **Resolved by T-011A** (RV-044 PASS) |
 | Sweeper has no grace for fresh inputs (RV43-SUG-002) | A concurrent worker could lose its input | AI Coder | **Resolved by T-011A** (RV-044 PASS; 60 s grace, fail-safe) |
 | OQ-021 hashed IP buckets (T-010) | Rate limiting cannot be completed without deciding a privacy question | Owner/legal | Before T-010 can start |
+| Native Ollama host prerequisites (T-014A) | Container cannot reach the engine unless `OLLAMA_HOST=0.0.0.0:11434`; exposing 11434 beyond the Docker subnet leaks the engine to the LAN | Owner | Before Mode B connectivity can be demonstrated |
+| Mode B live connectivity evidence | Real-model work cannot be validated in CI; the offline suite is the only automated evidence | AI Coder | T-017, before any real-model quality claim |
+| Mode B dev-script cleanup (RV46-SUG-001) | `dev.ps1 down` uses the base file only, so `applysmart-host-inference` can linger | Platform Coder | T-024 (with worker attachment; post-down network check) |
 | Compose default profile + Redis root (RV38-SF-001/002) | `docker compose up` does not start `web`; Redis runs as root contrary to documented hardening | Platform Coder | **Resolved by T-005A** (RV-039 PASS; Manager gate) |
 | Ollama stub image unpinned (RV38-SUG-001) | `image: ollama/ollama` is a floating reference for a declared stub | Platform Coder | When registry access is authorized (T-017 / D-009) |
 | RV12-SUG-001–004 | Fixtures location (accepted), report wording, doc/field mismatch, image freshness | AI/Contracts Coder | **Resolved by T-007A** (RV-013 confirmed; SUG-001 accepted) |

@@ -36,14 +36,14 @@ changed in writing.
 | D-006 | Pydantic canonical schemas with generated Zod/TypeScript | Accepted | — |
 | D-007 | Client-side PDF extraction and generation | Accepted (owner 2026-12-13) | — |
 | D-008 | Retrieval: structured + BM25 baseline; semantic embeddings evaluated by ablation; no permanent vector DB | Accepted as modified (owner 2026-12-13) | T-032 (ablation scope) |
-| D-009 | Provider abstraction; mock + Ollama now; vLLM deferred; benchmark-gated models | Accepted as modified (owner 2026-12-13) | T-017 (hardware) |
+| D-009 | Provider abstraction; mock + Ollama now; vLLM deferred; benchmark-gated models | Accepted as modified (owner 2026-12-13; native Ollama 2026-12-14) | T-017 (hardware) |
 | D-010 | Vault key-wrapping + per-record HKDF + AES-256-GCM | Accepted (architecture; owner 2026-12-13) | T-040 (parameter validation) |
 | D-011 | No persistent server-side career data | Accepted | — |
 | D-012 | HMAC-authenticated internal AI API on a private network | Accepted | — |
 | D-013 | Polling for job progress; no SSE/WebSocket in MVP | Accepted | — |
 | D-014 | tRPC is internal; no public third-party API in MVP | Accepted | — |
 | D-015 | Evaluation-first development with synthetic data and a mock provider | Accepted | — |
-| D-016 | Docker Compose single-host deployment | Accepted | — |
+| D-016 | Docker Compose single-host deployment | Accepted (native Ollama mode 2026-12-14) | — |
 | D-017 | Retention defaults: input at terminal, result 30 min, session 12h/24h | Accepted (development defaults; owner 2026-12-13) | T-008, T-011 (legal review) |
 | D-018 | No external telemetry, APM, tracing, or analytics | Accepted | — |
 | D-019 | English-only, text-PDF-only MVP; no OCR | Accepted (assumption) | — |
@@ -67,6 +67,7 @@ changed in writing.
 | D-037 | Evaluation artifacts are repository-controlled and synthetic by default | Accepted | — |
 | D-038 | AI end-to-end evaluation is distinct from browser end-to-end testing | Accepted | — |
 | D-039 | Evaluation infrastructure is a Phase 1 foundational milestone | Accepted | T-013–T-019 |
+| D-040 | Native host inference bridge for Windows Ollama (Mode B) | Accepted (owner 2026-12-14) | T-014A, T-017 |
 
 ---
 
@@ -290,6 +291,22 @@ Ollama, and vLLM.
 for MVP. Migrate only with a concrete requirement.
 
 **Revisit if:** multi-host, HA, or >1 GPU concurrency is required.
+
+**Owner amendment (2026-12-14) — three development modes:** Compose supports three explicitly separated
+modes instead of treating a containerized inference service as the only Ollama option.
+
+- **Mode A — Mock (default):** `web`, `ai`, `redis`; no inference service; `backend` and `inference`
+  stay `internal: true`. Deterministic tests and CI run here. This preserves the verified T-005
+  topology exactly.
+- **Mode B — Native Ollama (owner workstation):** the same application containers plus a separate
+  override that attaches **only `ai` (and later `worker`)** to an additional non-internal bridge
+  network so it can reach the host's native Ollama at `host.docker.internal:11434`. No inference
+  container is started, no model is downloaded, and `redis`/`web` never join that network.
+- **Mode C — Containerized inference (optional, future):** the existing `inference` service and
+  profiles (`ollama`, `vllm`); not a local-development requirement.
+
+The internal `backend` network, Redis auth/no-persistence, and the loopback-only web port are unchanged
+in every mode. The native bridge never carries Redis traffic or host-published ports.
 
 ---
 
@@ -724,6 +741,48 @@ evaluation after release (too late).
 
 ---
 
+### D-040 — Native host inference bridge for Windows Ollama
+
+**Status:** Accepted (owner, 2026-12-14)
+**Date:** 2026-12-14
+
+**Context:** The owner already runs Ollama natively on Windows with managed models. Running a second
+Ollama inside Docker would duplicate model storage, waste VRAM/RAM, and diverge from the environment
+real-model evaluations must describe. The AI container currently sits only on `internal: true` networks,
+so it has no route to the host.
+
+**Decision:**
+
+- Add a dedicated **non-internal** bridge network (for example `host-inference`) used **only** by
+  `ai` and, later, `worker`, and only in the native-Ollama override. It is attached together with
+  `extra_hosts: host.docker.internal:host-gateway`.
+- `redis` and `web` never join that network; Redis keeps no host port and no persistence; `backend`
+  and `inference` remain `internal: true` in every mode.
+- The inference endpoint is configuration, never prompt-derived. The base URL is validated in settings
+  and restricted to an allowlist (`host.docker.internal`, `127.0.0.1`, `localhost`, and the Compose
+  service name `inference`), with no userinfo and an http(s) scheme.
+- The application still enforces endpoint, timeout, retry, and body limits; no agent or tool gains
+  network access, and no tool can choose a URL.
+- Native Ollama is expected to listen on the Docker-reachable interface; Windows Firewall must be
+  scoped to the Docker/WSL subnet for port 11434. Firewall changes are an owner action, documented, and
+  never applied by tooling.
+- A loopback-only Ollama variant (host-side port forwarder) is a documented alternative for higher
+  isolation, deferred until needed.
+
+**Alternatives:** containerized Ollama (rejected for local development: duplicate models/VRAM), host
+networking for the AI container (rejected: too broad), exposing Redis to the host (rejected), running
+Ollama on 0.0.0.0 with no firewall rule (rejected).
+
+**Consequences:** The AI container gains outbound reachability to the host (and transitively the local
+network) **only in Mode B**, a smaller step than `network_mode: host` but still an isolation reduction
+that must be tested and documented. Real-model evaluation reports must record the native host's
+hardware, Ollama version, and model digest.
+
+**Revisit if:** a second host, GPU passthrough parity, or stronger egress control (proxy allowlist) is
+required.
+
+---
+
 ## 4. Owner decision record (2026-12-13)
 
 ### D-003 — Unified asynchronous job model for all AI tools
@@ -886,8 +945,7 @@ features but is heavier. The target GPU and concurrency are unknown.
 **Decision:**
 
 - Implement a provider interface with mock, Ollama, and vLLM/OpenAI-compatible adapters.
-- Development default: Ollama.
-- Production candidate: whichever passes T-017 on target hardware.
+- Development default: Ollama.- Production candidate: whichever passes T-017 on target hardware.
 - Pin model, quantization, and engine versions.
 - No external LLM APIs.
 
@@ -912,6 +970,18 @@ by engine.
   availability and calibration.
 - Start with one primary runtime model. Do not introduce multiple runtime models without measurable
   justification.
+
+**Owner amendment (2026-12-14) — native Windows Ollama:** The owner runs Ollama natively on the Windows
+development host and manages models there. Therefore:
+
+- Local development and real-model evaluation use the **native Windows Ollama** through
+  `http://host.docker.internal:11434`; the AI service and evaluation runner stay containerized.
+- Do **not** start a second Ollama instance in Compose and do **not** download duplicate models.
+- The deterministic **mock provider remains the default** for tests, CI, and onboarding.
+- A containerized `inference` service (Ollama or a benchmark-selected engine) remains an **optional
+  future deployment** configuration, not a local-development requirement.
+- vLLM stays deferred until benchmarks justify it.
+- Model selection remains benchmark-driven; no model is pinned by this amendment.
 
 ---
 

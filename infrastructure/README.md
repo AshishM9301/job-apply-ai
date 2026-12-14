@@ -144,3 +144,78 @@ the default stack.
 - Stale containers: `scripts/dev.ps1 down` removes mock containers and networks.
 - No model is available: the mock provider is the default and needs no inference
   service.
+- Mode B fails at AI startup: `APPLYSMART_AI_INFERENCE_MODEL` must name a model
+  already present in native Ollama. `scripts/dev.ps1 native` refuses to start
+  when it is unset and never pulls one.
+- `scripts/dev.ps1 down` removes base containers/networks; the override-only
+  network is removed with
+  `docker compose -f docker-compose.yml -f infrastructure/compose/native-ollama.override.yml down --remove-orphans`.
+
+## Native Ollama host bridge (Mode B, T-014A / D-040)
+
+Mode B lets the containerized AI service and the in-container evaluation runner
+call the **owner's native Windows Ollama** at `host.docker.internal:11434`.
+Mock remains the default; Mode A behaviour is unchanged.
+
+```powershell
+# Owner-side prerequisites (done once, outside this repository's tooling):
+#   setx OLLAMA_HOST "0.0.0.0:11434"      # then restart the Ollama service/tray app
+#   Restrict inbound TCP 11434 in Windows Firewall to the Docker Desktop/WSL
+#   adapter subnet. Do not open the port to the LAN. No firewall command is
+#   issued by this repository's scripts or tests.
+$env:APPLYSMART_AI_INFERENCE_MODEL = 'qwen3:8b'   # an already-present local model
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 native
+# Equivalent direct command:
+# docker compose -f docker-compose.yml -f infrastructure/compose/native-ollama.override.yml up -d
+docker compose -f docker-compose.yml -f infrastructure/compose/native-ollama.override.yml run --rm ai `
+  python -c "import urllib.request; print(urllib.request.urlopen('http://host.docker.internal:11434/api/version', timeout=5).status)"
+```
+
+The override adds `extra_hosts: host.docker.internal:host-gateway` and attaches
+**only `ai`** (later `worker`) to a non-internal `bridge` network named
+`applysmart-host-inference`. `web` and `redis` stay on their base networks, no
+inference container starts, no model is pulled or deleted, no volume is added,
+and no host port is published. The model name is never hardcoded: it comes from
+`APPLYSMART_AI_INFERENCE_MODEL`. Missing model is reported by `health()` as
+`model_present=False`; it is never a reason to pull. `unload_model()` uses
+`keep_alive: 0` only and never deletes a model. Endpoint validation accepts
+only `http(s)` URLs without userinfo/query/fragment whose host is one of
+`host.docker.internal`, `127.0.0.1`, `localhost`, or `inference`.
+
+Mode C (`--profile ollama`) remains available but is not started by Mode A or B.
+Without the override, `host.docker.internal` does **not** resolve from `ai` on
+the internal networks (verified: name-resolution failure), so the non-internal
+bridge is required.
+
+### Mode A/B config assertions (rerunnable)
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$failed = 0
+function Check([string]$name, [bool]$ok) {
+    Write-Host ((('{0}: {1}' -f $(if ($ok) { 'PASS' } else { 'FAIL' }), $name)))
+    if (-not $ok) { $script:failed++ }
+}
+$a = docker compose config --format json | ConvertFrom-Json
+$b = docker compose -f docker-compose.yml -f infrastructure/compose/native-ollama.override.yml config --format json | ConvertFrom-Json
+$as = ($a.services.PSObject.Properties.Name | Sort-Object) -join ','
+$bs = ($b.services.PSObject.Properties.Name | Sort-Object) -join ','
+Check 'Mode A services are ai,redis,web' ($as -eq 'ai,redis,web')
+Check 'Mode A has no host-inference network' (-not ($a.networks.PSObject.Properties.Name -contains 'host-inference'))
+Check 'Mode A backends internal' ($a.networks.backend.internal -eq $true -and $a.networks.inference.internal -eq $true)
+$aports = @(); foreach ($s in $a.services.PSObject.Properties) { foreach ($p in $s.Value.ports) { $aports += $p } }
+$bports = @(); foreach ($s in $b.services.PSObject.Properties) { foreach ($p in $s.Value.ports) { $bports += $p } }
+Check 'Mode A publishes only 127.0.0.1:3000' ($aports.Count -eq 1 -and $aports[0].host_ip -eq '127.0.0.1' -and $aports[0].published -eq '3000')
+Check 'Mode B adds no published port' ($bports.Count -eq $aports.Count)
+Check 'Mode B starts no inference container' ($bs -eq 'ai,redis,web')
+$bai = ($b.services.ai.networks.PSObject.Properties.Name | Sort-Object) -join ','
+Check 'Mode B ai has backend,inference,host-inference' ($bai -eq 'backend,host-inference,inference')
+Check 'Mode B ai resolves host.docker.internal' ($b.services.ai.extra_hosts -contains 'host.docker.internal=host-gateway')
+Check 'Mode B web excludes host-inference' (-not ($b.services.web.networks.PSObject.Properties.Name -contains 'host-inference'))
+Check 'Mode B redis excludes host-inference' (-not ($b.services.redis.networks.PSObject.Properties.Name -contains 'host-inference'))
+Check 'host-inference is a non-internal bridge' ($b.networks.'host-inference'.driver -eq 'bridge' -and -not $b.networks.'host-inference'.internal)
+Check 'host-inference is project-named' ($b.networks.'host-inference'.name -eq 'applysmart-host-inference')
+$aov = @(); $bov = @(); foreach ($n in @('ai','web','redis')) { $aov += @($a.services.$n.volumes).Count; $bov += @($b.services.$n.volumes).Count }
+Check 'Mode B adds no volumes' (($aov -join ',') -eq ($bov -join ','))
+if ($failed -gt 0) { exit 1 }
+```
