@@ -11,7 +11,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from evaluators.stats import wilson_interval
+from evaluators.stats import bootstrap_ratio_ci, wilson_interval
 from evaluators.types import MetricDetail, MetricResult
 
 _PUNCTUATION_RE = re.compile(r"[^\w\s]")
@@ -98,16 +98,25 @@ def per_field_prf(
     scores: dict[str, FieldScores] = {}
     for field_name in fields:
         tp = fp = fn = 0
+        per_example: list[tuple[int, int, int]] = []
         for reference, prediction in zip(references, predictions, strict=True):
             reference_set = _as_set(reference.get(field_name))
             prediction_set = _as_set(prediction.get(field_name))
-            tp += len(reference_set & prediction_set)
-            fp += len(prediction_set - reference_set)
-            fn += len(reference_set - prediction_set)
+            example_tp = len(reference_set & prediction_set)
+            example_fp = len(prediction_set - reference_set)
+            example_fn = len(reference_set - prediction_set)
+            tp += example_tp
+            fp += example_fp
+            fn += example_fn
+            per_example.append((example_tp, example_fp, example_fn))
         scores[field_name] = FieldScores(
-            precision=_ratio("precision", field_name, tp, tp + fp, len(ids), tp, fp, fn),
-            recall=_ratio("recall", field_name, tp, tp + fn, len(ids), tp, fp, fn),
-            f1=_ratio("f1", field_name, 2 * tp, 2 * tp + fp + fn, len(ids), tp, fp, fn),
+            precision=_ratio(
+                "precision", field_name, tp, tp + fp, len(ids), tp, fp, fn, per_example
+            ),
+            recall=_ratio("recall", field_name, tp, tp + fn, len(ids), tp, fp, fn, per_example),
+            f1=_ratio(
+                "f1", field_name, 2 * tp, 2 * tp + fp + fn, len(ids), tp, fp, fn, per_example
+            ),
         )
     return scores
 
@@ -154,6 +163,7 @@ def _ratio(
     tp: int,
     fp: int,
     fn: int,
+    per_example: list[tuple[int, int, int]],
 ) -> MetricResult:
     metric_name = f"{field_name}_{name}"
     if denominator == 0:
@@ -163,12 +173,28 @@ def _ratio(
             n=n,
             undefinedReason="no extracted or gold items",
         )
+    ci: tuple[float, float] | None = None
+    if name == "precision":
+        ci = wilson_interval(tp, tp + fp)
+    elif name == "recall":
+        ci = wilson_interval(tp, tp + fn)
+    else:
+        ci = bootstrap_ratio_ci(
+            [2 * example[0] for example in per_example],
+            [2 * example[0] + example[1] + example[2] for example in per_example],
+        )
     return MetricResult(
         name=metric_name,
         value=numerator / denominator,
         n=n,
-        details=[MetricDetail(exampleId=f"field:{field_name}", score=numerator / denominator,
-                              rule=f"tp={tp},fp={fp},fn={fn}")],
+        ci=ci,
+        details=[
+            MetricDetail(
+                exampleId=f"field:{field_name}",
+                score=numerator / denominator,
+                rule=f"tp={tp},fp={fp},fn={fn}",
+            )
+        ],
     )
 
 

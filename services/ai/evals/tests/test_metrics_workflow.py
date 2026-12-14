@@ -15,15 +15,20 @@ from evaluators.workflow import (
 
 def test_workflow_fixture(
     load_metric_fixture: Callable[[str], dict[str, Any]],
+    assert_ci_bounds: Callable[[Any], None],
 ) -> None:
     fixture = load_metric_fixture("workflow.json")
     outcomes = [WorkflowOutcome(**item) for item in fixture["outcomes"]]
     expected = fixture["expected"]
 
-    assert completion_rate(outcomes).value == expected["completionRate"]
+    completion = completion_rate(outcomes)
+    assert completion.value == expected["completionRate"]
+    assert_ci_bounds(completion)
     assert retry_frequency(outcomes).value == expected["retryFrequency"]
     assert tool_selection_accuracy(outcomes).value == expected["toolSelectionAccuracy"]
-    assert budget_violation_count(outcomes).value == expected["budgetViolationCount"]
+    budget = budget_violation_count(outcomes)
+    assert budget.value == expected["budgetViolationCount"]
+    assert budget.ci is None  # counts carry no interval
     assert terminal_rate(outcomes).value == expected["terminalRate"]
 
 

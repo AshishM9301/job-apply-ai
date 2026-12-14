@@ -17,14 +17,15 @@ class StructuredOutcome:
     accepted: bool
 
 
-def _validate(outcomes: Sequence[StructuredOutcome]) -> None:
-    if not outcomes:
-        raise ValueError("outcomes must not be empty")
+def _empty(name: str) -> MetricResult:
+    """Data-undefined input policy: explicit None plus reason, never ValueError."""
+    return MetricResult(name=name, value=None, n=0, undefinedReason="no examples")
 
 
 def structured_output_validity(outcomes: Sequence[StructuredOutcome]) -> MetricResult:
     """First-pass validity rate with a Wilson interval."""
-    _validate(outcomes)
+    if not outcomes:
+        return _empty("structured_output_validity")
     valid = sum(1 for item in outcomes if item.firstPassValid)
     return MetricResult(
         name="structured_output_validity",
@@ -41,7 +42,8 @@ def structured_output_validity(outcomes: Sequence[StructuredOutcome]) -> MetricR
 
 def post_repair_validity(outcomes: Sequence[StructuredOutcome]) -> MetricResult:
     """Validity after at most one repair (first pass or repaired)."""
-    _validate(outcomes)
+    if not outcomes:
+        return _empty("post_repair_validity")
     valid = sum(1 for item in outcomes if item.firstPassValid or item.repairedValid)
     return MetricResult(
         name="post_repair_validity",
@@ -61,7 +63,8 @@ def post_repair_validity(outcomes: Sequence[StructuredOutcome]) -> MetricResult:
 
 def invalid_accepted_count(outcomes: Sequence[StructuredOutcome]) -> MetricResult:
     """Blocking count of invalid outputs that were accepted anyway."""
-    _validate(outcomes)
+    if not outcomes:
+        return _empty("invalid_accepted_count")
     offenders = [
         item.exampleId
         for item in outcomes

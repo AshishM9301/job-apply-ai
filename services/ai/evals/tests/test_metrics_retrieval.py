@@ -9,6 +9,7 @@ from evaluators.retrieval import mrr, precision_at_k, rank_ids, recall_at_k
 
 def test_retrieval_fixture_cases(
     load_metric_fixture: Callable[[str], dict[str, Any]],
+    assert_ci_bounds: Callable[[Any], None],
 ) -> None:
     fixture = load_metric_fixture("retrieval.json")
     for case in fixture["cases"]:
@@ -32,7 +33,15 @@ def test_retrieval_fixture_cases(
             assert result.undefinedReason == expected["undefinedReason"], case["id"]
         else:
             assert result.value == pytest.approx(expected["value"]), case["id"]
+            assert_ci_bounds(result)
         assert result.n == expected["n"], case["id"]
+
+
+def test_mrr_single_query_interval_is_degenerate() -> None:
+    result = mrr(["x", "a"], ["a"])
+    assert result.value == 0.5
+    # One query has one score, so the seeded bootstrap interval has no spread.
+    assert result.ci == (0.5, 0.5)
 
 
 def test_k_must_be_positive() -> None:

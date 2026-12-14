@@ -1,0 +1,10 @@
+{
+  "description": "Deliberately wrong copy of the classification perfect_binary case. The fixture pipeline must flag it; a test that trusts it must fail.",
+  "metric": "precision",
+  "references": [["positive"], ["positive"], ["positive"]],
+  "predictions": [["positive"], ["positive"], ["positive"]],
+  "labels": ["positive"],
+  "average": "micro",
+  "expected": { "value": 0.5 },
+  "documentation": "Actual precision is tp/(tp+fp) = 3/3 = 1.0. This file claims 0.5 on purpose."
+}

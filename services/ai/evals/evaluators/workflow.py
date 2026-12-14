@@ -22,17 +22,22 @@ class WorkflowOutcome:
     terminalState: str | None = None
 
 
-def _validate(outcomes: Sequence[WorkflowOutcome]) -> None:
-    if not outcomes:
-        raise ValueError("outcomes must not be empty")
+def _check_arguments(outcomes: Sequence[WorkflowOutcome]) -> None:
+    """Programmer errors raise; data-undefined inputs return MetricResult(None)."""
     for item in outcomes:
         if item.retries < 0:
             raise ValueError("retries must not be negative")
 
 
+def _empty(name: str) -> MetricResult:
+    return MetricResult(name=name, value=None, n=0, undefinedReason="no examples")
+
+
 def completion_rate(outcomes: Sequence[WorkflowOutcome]) -> MetricResult:
     """Share of scenarios that reached a successful completion."""
-    _validate(outcomes)
+    _check_arguments(outcomes)
+    if not outcomes:
+        return _empty("completion_rate")
     completed = sum(1 for item in outcomes if item.completed)
     return MetricResult(
         name="completion_rate",
@@ -48,7 +53,9 @@ def completion_rate(outcomes: Sequence[WorkflowOutcome]) -> MetricResult:
 
 def retry_frequency(outcomes: Sequence[WorkflowOutcome]) -> MetricResult:
     """Mean retries per scenario (a rate, not a proportion)."""
-    _validate(outcomes)
+    _check_arguments(outcomes)
+    if not outcomes:
+        return _empty("retry_frequency")
     total = sum(item.retries for item in outcomes)
     return MetricResult(
         name="retry_frequency",
@@ -62,7 +69,7 @@ def retry_frequency(outcomes: Sequence[WorkflowOutcome]) -> MetricResult:
 
 def tool_selection_accuracy(outcomes: Sequence[WorkflowOutcome]) -> MetricResult:
     """Share of scenarios with an expected tool where the expected tool was chosen."""
-    _validate(outcomes)
+    _check_arguments(outcomes)
     relevant = [item for item in outcomes if item.expectedTool is not None]
     if not relevant:
         return MetricResult(
@@ -90,7 +97,9 @@ def tool_selection_accuracy(outcomes: Sequence[WorkflowOutcome]) -> MetricResult
 
 def budget_violation_count(outcomes: Sequence[WorkflowOutcome]) -> MetricResult:
     """Blocking count of scenarios that exceeded a step, call, or time budget."""
-    _validate(outcomes)
+    _check_arguments(outcomes)
+    if not outcomes:
+        return _empty("budget_violation_count")
     offenders = [item.exampleId for item in outcomes if item.budgetViolated]
     return MetricResult(
         name="budget_violation_count",
@@ -104,7 +113,9 @@ def budget_violation_count(outcomes: Sequence[WorkflowOutcome]) -> MetricResult:
 
 def terminal_rate(outcomes: Sequence[WorkflowOutcome]) -> MetricResult:
     """Share of scenarios that ended in a documented terminal state."""
-    _validate(outcomes)
+    _check_arguments(outcomes)
+    if not outcomes:
+        return _empty("terminal_rate")
     terminal = sum(1 for item in outcomes if item.terminalState in TERMINAL_STATES)
     return MetricResult(
         name="terminal_rate",

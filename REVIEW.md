@@ -334,7 +334,7 @@ proposal until a reproducible baseline exists and the owner approves the gate.
 | T-008–T-012 | TODO/BLOCKED | — | — | — | — |
 | T-013 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-016.md` |
 | T-013A | BLOCKED | Independent QA | FAIL (RV17-SF-001/002) | 2026-12-14 | `reports/reviews/RV-017.md` |
-| T-013A1 | READY | — | — | — | `prompts/fix-T-013A-01.md` |
+| T-013A1 | READY | Independent QA | PASS | 2026-12-14 | `reports/reviews/RV-018.md` |
 | T-014–T-019, T-013B–T-013F | TODO/BLOCKED | — | — | — | — |
 | T-020 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-13 | `reports/reviews/RV-011.md` |
 | T-021–T-057 | TODO/BLOCKED | — | — | — | — |
@@ -500,6 +500,15 @@ averages, retrieval, and per-field PRF proportions also lack Wilson intervals. F
 (empty-input policy, report says 80 records while the registry totals 70, macro-averaging decision,
 mutated fixture). T-013A is not verified. Full findings: `reports/reviews/RV-017.md`.
 
+**T-013A1 review note (RV-018, 2026-12-14):** PASS (0 blockers, 0 should-fix, 0 suggestions).
+RV17-SF-001 and RV17-SF-002 are independently confirmed fixed: verifier FP/FN now match `EVALS.md`
+§5.1 with a swap-detecting asymmetric fixture; Wilson intervals cover the single-proportion metrics
+and seeded bootstrap covers F1, macro averages, and MRR, with bounds and reproducibility tests.
+Empty-input policy is consistent, macro averaging is documented with `labels_included`, and a real
+mutated fixture is rejected. Validator OK, 33 evaluator tests (1.09 s), Ruff/mypy clean (23 files),
+AI suite 69 passed + 1 skipped, structure verifier exit 0. T-013A is ready for its re-review. Full
+findings: `reports/reviews/RV-018.md`.
+
 **Manager decision (2026-12-14, after RV-017):** T-013A1 created (`prompts/fix-T-013A-01.md`).
 Verifier FP/FN must match `EVALS.md`; proportion metrics carry Wilson intervals and F1/macro/MRR
 carry seeded bootstrap intervals; data-undefined inputs return `MetricResult(value=None, reason=...)`;
@@ -545,7 +554,7 @@ and T-004 is re-reviewed.
 | T-007 | Manager, after RV-015 PASS | 2026-12-14 | Independent review + Manager final gate (AI container 69 tests, contracts test/typecheck/build exit 0, drift check exit 0, web 48 tests, structure verifier exit 0) |
 | T-013 | Manager, after RV-016 PASS | 2026-12-14 | Independent review + Manager final gate (validator `VALIDATION OK`, mounted dataset Pytest 13 passed, structure verifier exit 0) |
 
-No other task has been marked `VERIFIED`. T-004 remains `BLOCKED` pending its final re-review; T-013A is the next `READY` task.
+No other task has been marked `VERIFIED`. T-004 remains `BLOCKED` pending its final re-review; T-013A1 is the next `READY` task.
 
 ### 8.6 Review debt
 
@@ -564,7 +573,8 @@ No other task has been marked `VERIFIED`. T-004 remains `BLOCKED` pending its fi
 | T-004 web half + AI config findings (RV8-BLK-001/SF-001/SF-002) | Contract enforced on one side; URL credential logging; unknown-variable mismatch | Web/AI Coder | **Resolved in T-004A** (RV-009 confirmed) |
 | Web secret/URL validation + runtime fail-fast (RV9-SF-001, RV9-SUG-001) | Weak production secret validation; server runs with invalid config | Web Coder | **Resolved by T-004B** (RV-010 PASS; Manager gate) |
 | Contract versioning + inliner approval (RV12-SF-001/002) | Missing `schemaVersion`; unapproved generation code | AI/Contracts Coder | **Resolved by T-007A** (RV-013 confirmed) |
-| Zod version-presence test + doc overclaim (RV13-SF-001) | Envelope rule untested on the TS side | Contracts Coder | T-007B, then T-007 re-review |
+| Zod version-presence test + doc overclaim (RV13-SF-001) | Envelope rule untested on the TS side | Contracts Coder | **Resolved by T-007B** (RV-014 PASS; Manager gate) |
+| Verifier FP/FN swap + missing metric intervals (RV17-SF-001/002) | Gates would target the wrong failure modes; F1/proportions lack uncertainty | AI Coder | T-013A1, then T-013A re-review |
 | RV12-SUG-001–004 | Fixtures location (accepted), report wording, doc/field mismatch, image freshness | AI/Contracts Coder | **Resolved by T-007A** (RV-013 confirmed; SUG-001 accepted) |
 | E2E determinism (RV5-SF-001) | Required Playwright command was flaky and blocked T-002 verification | Web Coder | **Resolved by T-002B** (RV-006 PASS; Manager gate 5/5 ×5) |
 | Target hardware/engine benchmark | Unmeasured performance model | Owner/AI lead | T-017 |

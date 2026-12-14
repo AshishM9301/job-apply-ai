@@ -1,5 +1,5 @@
 {
-  "description": "Hand-computed claim verification cases. c1..c4: gold [S,S,U,U], predicted [S,U,S,U].",
+  "description": "Hand-computed claim verification cases. EVALS.md section 5.1 definitions: verifier false positive = valid claims incorrectly rejected / valid claims (gold supported, predicted unsupported); verifier false negative = unsupported claims incorrectly accepted / unsupported claims (gold unsupported, predicted supported).",
   "primary": {
     "gold": ["supported", "supported", "unsupported", "unsupported"],
     "predicted": ["supported", "unsupported", "supported", "unsupported"],
@@ -11,13 +11,23 @@
       "falseNegativeRate": 0.5,
       "acceptedUnsupported": 1
     },
-    "documentation": "2 gold supported, 1 kept -> 0.5. 2 gold unsupported, 1 rejected -> 0.5. FP = 1 wrongly accepted of 2 unsupported -> 0.5. FN = 1 wrongly rejected of 2 supported -> 0.5. Accepted unsupported count = 1."
+    "documentation": "Supported kept: 1 of 2 -> 0.5. Unsupported rejected: 1 of 2 -> 0.5. FP (valid rejected) = c2: 1/2 = 0.5. FN (unsupported accepted) = c3: 1/2 = 0.5. Accepted unsupported count = 1. Both rates are 0.5 here, so this case alone cannot detect a swap."
+  },
+  "asymmetric": {
+    "gold": ["supported", "supported", "supported", "unsupported"],
+    "predicted": ["unsupported", "supported", "supported", "supported"],
+    "exampleIds": ["d1", "d2", "d3", "d4"],
+    "expected": {
+      "falsePositiveRate": 0.3333333333,
+      "falseNegativeRate": 1.0
+    },
+    "documentation": "FP (valid rejected) = d1: 1/3 = 0.3333. FN (unsupported accepted) = d4: 1/1 = 1.0. The values differ, so swapped formulas fail the test."
   },
   "zero_supported": {
     "gold": ["unsupported"],
     "predicted": ["unsupported"],
     "exampleIds": ["z1"],
-    "expected": { "supportedRate": null, "falseNegativeRate": null },
+    "expected": { "supportedRate": null, "falsePositiveRate": null },
     "documentation": "no gold-supported examples -> undefined, never 0 or 1"
   }
 }

@@ -19,6 +19,7 @@ def test_normalization_is_documented() -> None:
 
 def test_extraction_fixture(
     load_metric_fixture: Callable[[str], dict[str, Any]],
+    assert_ci_bounds: Callable[[Any], None],
 ) -> None:
     fixture = load_metric_fixture("extraction.json")
     case = fixture["cases"][0]
@@ -39,6 +40,9 @@ def test_extraction_fixture(
             case["expectedRecall"][field_name]
         )
         assert scores[field_name].f1.value == pytest.approx(case["expectedF1"][field_name])
+        field_scores = scores[field_name]
+        for metric in (field_scores.precision, field_scores.recall, field_scores.f1):
+            assert_ci_bounds(metric)
 
     accounting = field_accounting(references, predictions, fields)
     rules = " ".join(detail.rule or "" for detail in accounting.details)
