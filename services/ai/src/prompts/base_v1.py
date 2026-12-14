@@ -1,4 +1,9 @@
-"""Archived v1.0.0 base prompt entry, retained for versioned lookup."""
+"""Archived released v1.0.0 base prompt entry, restored byte-for-byte.
+
+The system, developer, user_template, and inputs below are the exact values
+from the v1.0.0 release (commit b62651a). Do not reword, reflow, or improve
+them; the historical hash is pinned by a test.
+"""
 
 from prompts.types import PromptEntry
 
@@ -13,12 +18,13 @@ BASE_RESUME_ANALYSIS_V1 = PromptEntry(
         "invent facts."
     ),
     developer=(
-        "Use the JSON schema as the required output shape. Derive every claim "
-        "from the supplied data."
+        "Use the JSON schema below as the required output shape. Derive every "
+        "claim from the supplied data. Omit unsupported claims rather than "
+        "guessing.\n{{SCHEMA_BLOCK}}"
     ),
     user_template=(
         "Analyze the supplied data and return one JSON object matching the "
-        "schema.\n{{SCHEMA_BLOCK}}\n{{DATA_BLOCKS}}"
+        "schema.\n{{DATA_BLOCKS}}"
     ),
     inputs=("resume_text", "jd_text", "answers"),
 )

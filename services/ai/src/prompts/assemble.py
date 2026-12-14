@@ -11,7 +11,11 @@ from collections.abc import Mapping
 from typing import Any
 
 from prompts.canonical import canonical_schema_json, content_hash, estimate_tokens
-from prompts.errors import PromptAssemblyError, PromptBudgetExceeded
+from prompts.errors import (
+    PromptAssemblyError,
+    PromptBudgetExceeded,
+    PromptVersionNotRenderableError,
+)
 from prompts.registry import get
 from prompts.types import AssemblyResult, Message, PromptEntry, TokenEstimator
 
@@ -31,6 +35,20 @@ _ROLES = ("system", "developer", "user")
 def generate_data_token() -> str:
     """16 random bytes as lowercase hex (the default per-assembly token)."""
     return secrets.token_hex(DATA_TOKEN_BYTES)
+
+
+def _require_renderable(entry: PromptEntry) -> None:
+    """Reject a version whose placeholders the current assembler cannot fill.
+
+    This runs before any rendering so a non-renderable archived version fails
+    with a typed, ID/version-only error instead of a generic integrity error.
+    """
+    if (
+        "{{SCHEMA_BLOCK}}" in entry.developer
+        or "{{SCHEMA_BLOCK}}" not in entry.user_template
+        or "{{DATA_BLOCKS}}" not in entry.user_template
+    ):
+        raise PromptVersionNotRenderableError(entry.id, entry.version)
 
 
 def _open_marker(token: str, field: str) -> str:
@@ -78,6 +96,7 @@ def assemble(
 ) -> AssemblyResult:
     """Assemble one provider-ready prompt or fail closed with a typed error."""
     entry: PromptEntry = get(prompt_id, version)
+    _require_renderable(entry)
     if not isinstance(schema, dict):
         raise PromptAssemblyError("The response schema must be a mapping.")
     if isinstance(max_input_tokens, bool) or not isinstance(max_input_tokens, int):

@@ -346,8 +346,9 @@ proposal until a reproducible baseline exists and the owner approves the gate.
 | T-013D1 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-033.md` |
 | T-014 | VERIFIED | Independent QA | PASS (Manager accepted; extended additively by T-014A) | 2026-12-14 | `reports/reviews/RV-019.md` |
 | T-014A | VERIFIED | Independent QA | PASS (RV-046; Manager accepted; 1 suggestion carried) | 2026-12-14 | `reports/reviews/RV-046.md` |
-| T-018 | BLOCKED | Independent QA | FAIL (RV47-SF-001, RV47-SUG-001/002) | 2026-12-14 | `reports/reviews/RV-047.md` |
-| T-018A | READY | Independent QA | FAIL (RV48-SF-001) | 2026-12-14 | `reports/reviews/RV-048.md` |
+| T-018 | BLOCKED | Independent QA | PASS (final re-review RV-049) | 2026-12-14 | `reports/reviews/RV-049.md` (prior: `RV-047.md`) |
+| T-018A | BLOCKED | Independent QA | PASS (resolved by T-018B; RV-049) | 2026-12-14 | `reports/reviews/RV-049.md` (prior: `RV-048.md`) |
+| T-018B | READY | Independent QA | PASS | 2026-12-14 | `reports/reviews/RV-049.md` |
 | T-013B | VERIFIED | Independent QA | PASS (final re-review RV-035; Manager accepted) | 2026-12-14 | `reports/reviews/RV-035.md` (prior: `RV-021.md`) |
 | T-015 | VERIFIED | Independent QA | PASS (final re-review RV-034; Manager accepted) | 2026-12-14 | `reports/reviews/RV-034.md` (prior: `RV-022.md`, `RV-023.md`) |
 | T-015A | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-023.md` |
@@ -834,6 +835,31 @@ lock hash changed from `5b700e02...` to `a188ac63...`. An immutable released ver
 byte-identical or be superseded by a new version; restore the released content and pin the
 historical hash in a test. T-018 remains BLOCKED. Full findings: `reports/reviews/RV-048.md`.
 
+**T-018 final re-review note (RV-049, 2026-12-14):** PASS (0 blockers, 0 should-fix, 0 suggestions).
+RV48-SF-001 is independently confirmed fixed: the archived v1.0.0 entry matches the released strings
+(developer and user template), `content_hash` is again `5b700e02...`, v1.1.0 remains `ee176090...`,
+and `verify_lock()` passes. `get(id)` returns 1.1.0, `get(id, "1.0.0")` returns the released entry,
+an unknown version is a typed error, and `assemble(version="1.0.0")` raises
+`PromptVersionNotRenderableError` carrying only the ID and version (no template content); default
+assembly uses 1.1.0. Prompt test modules 28 passed with corpus rates 1.000 (n=4); full mounted suite
+344 passed + 1 skipped; Ruff/mypy clean (59 files); structure verifier exit 0. All RV-047 and RV-048
+findings are resolved. Full findings: `reports/reviews/RV-049.md`.
+
+**Manager verification (2026-12-14, after RV-048):** Confirmed independently: `git show
+b62651a:services/ai/src/prompts/base.py` has the developer text `"Use the JSON schema below … Omit
+unsupported claims rather than guessing.\n{{SCHEMA_BLOCK}}"` and a user template without
+`{{SCHEMA_BLOCK}}`, while `base_v1.py` has a shortened developer text and a user template containing
+`{{SCHEMA_BLOCK}}`; the released lock recorded `5b700e02…a96` for v1.0.0 and the current lock records
+`a188ac63…d495`. Baseline gate on the current tree: prompt modules 26 passed; full AI suite 342 passed +
+1 skipped; Ruff/mypy exit 0 (59 files); `STRUCTURE OK`.
+
+**Manager decision (2026-12-14, after RV-048):** T-018B created (`prompts/fix-T-018-02.md`). Required:
+restore the released v1.0.0 byte-for-byte, regenerate the lock to the released hash, pin the released
+strings and hash in a test, and add an explicit renderability guard so a version that cannot satisfy the
+current rendering contract fails closed with a typed value-free error instead of a generic integrity
+failure. v1.1.0 content and the assembly contract are unchanged. T-018A and T-018 stay `BLOCKED` until
+T-018B is implemented and re-reviewed.
+
 **Manager decision (2026-12-14, after RV-047):** T-018A created (`prompts/fix-T-018-01.md`) covering all
 three findings. `RV47-SF-001` is required because versioned lookup is the registry's core contract and
 T-026/T-030 will record prompt versions. Both suggestions are required: `RV47-SUG-001` because an
@@ -1078,10 +1104,10 @@ and T-004 is re-reviewed.
 | T-011 | Manager, after RV-045 PASS | 2026-12-14 | Independent review + Manager final gate (AI 285+1 mounted, Ruff/mypy exit 0, validator `VALIDATION OK`, web 97 tests/lint/typecheck/build, `STRUCTURE OK`) |
 | T-014A | Manager, after RV-046 PASS | 2026-12-14 | Independent review + Manager final gate (Mode A/B/C config assertions, ai-only bridge + extra_hosts, live `/api/version` 200 with 3 models and no pull, allowlist/limits probes, AI 316+1, Ruff/mypy exit 0, web 97 tests/lint/typecheck/build, `STRUCTURE OK`); 1 suggestion carried into T-024 |
 
-Remaining blocked tasks: T-010 (OQ-021 unresolved: hashed IP buckets), T-018 (awaiting T-018A and
-re-review), T-017 (hardware and benchmark execution), T-013E, T-013F, and the deferred Phase 6 tasks
-T-053–T-057. T-018A is `READY` with `prompts/fix-T-018-01.md`; T-006, T-012, and T-013C are unblocked
-structurally but remain `TODO` until the Manager marks them `READY`.
+Remaining blocked tasks: T-010 (OQ-021 unresolved: hashed IP buckets), T-018 and T-018A (awaiting
+T-018B and re-review), T-017 (hardware and benchmark execution), T-013E, T-013F, and the deferred Phase 6
+tasks T-053–T-057. T-018B is `READY` with `prompts/fix-T-018-02.md`; T-006, T-012, and T-013C are
+unblocked structurally but remain `TODO` until the Manager marks them `READY`.
 
 ### 8.6 Review debt
 
@@ -1118,9 +1144,10 @@ structurally but remain `TODO` until the Manager marks them `READY`.
 | Native Ollama host prerequisites (T-014A) | Container cannot reach the engine unless `OLLAMA_HOST=0.0.0.0:11434`; exposing 11434 beyond the Docker subnet leaks the engine to the LAN | Owner | Before Mode B connectivity can be demonstrated |
 | Mode B live connectivity evidence | Real-model work cannot be validated in CI; the offline suite is the only automated evidence | AI Coder | T-017, before any real-model quality claim |
 | Mode B dev-script cleanup (RV46-SUG-001) | `dev.ps1 down` uses the base file only, so `applysmart-host-inference` can linger | Platform Coder | T-024 (with worker attachment; post-down network check) |
-| Registry collapses prompt versions (RV47-SF-001) | Versioned lookup and "latest" are wrong once a second version exists; T-026/T-030 record versions | AI Coder | T-018A, then T-018 re-review |
-| Developer message not byte-identical (RV47-SUG-001) | The hash guarantee does not cover the rendered instruction text | AI Coder | T-018A (schema moved to the user message, 1.1.0 + lock) |
-| Confinement not asserted (RV47-SUG-002) | The control does not prove per-field content placement | AI Coder | T-018A (invariant + tamper test) |
+| Registry collapses prompt versions (RV47-SF-001) | Versioned lookup and "latest" are wrong once a second version exists; T-026/T-030 record versions | AI Coder | **Resolved by T-018A** (RV-048 confirmed) |
+| Developer message not byte-identical (RV47-SUG-001) | The hash guarantee does not cover the rendered instruction text | AI Coder | **Resolved by T-018A** (RV-048 confirmed; schema moved to the user message, 1.1.0 + lock) |
+| Confinement not asserted (RV47-SUG-002) | The control does not prove per-field content placement | AI Coder | **Resolved by T-018A** (RV-048 confirmed; invariant + tamper test) |
+| Released prompt version rewritten (RV48-SF-001) | Prompt history is untrustworthy: v1.0.0 content and hash changed after release | AI Coder | T-018B (restore bytes, pin historical hash, renderability guard) |
 | Owner acceptance of local Mode A deployment | Running stack is unverified by the owner; UI/UX feedback is outstanding | Owner | Before any UI task is marked accepted |
 | Compose default profile + Redis root (RV38-SF-001/002) | `docker compose up` does not start `web`; Redis runs as root contrary to documented hardening | Platform Coder | **Resolved by T-005A** (RV-039 PASS; Manager gate) |
 | Ollama stub image unpinned (RV38-SUG-001) | `image: ollama/ollama` is a floating reference for a declared stub | Platform Coder | When registry access is authorized (T-017 / D-009) |

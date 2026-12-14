@@ -29,12 +29,12 @@ board remains unchanged until the Manager records it.
 |---|---:|
 | `READY` | 1 |
 | `TODO` | 32 |
-| `BLOCKED` | 10 |
+| `BLOCKED` | 11 |
 | `IN_PROGRESS` | 0 |
 | `IMPLEMENTED` | 0 |
 | `IN_REVIEW` | 0 |
 | `VERIFIED` | 35 |
-| **Total** | **78** |
+| **Total** | **79** |
 
 ### Phase summary
 
@@ -76,9 +76,9 @@ gates model-dependent quality work. Tool tasks depend on the relevant evaluation
 the harness. T-014A (native Windows Ollama, D-040) precedes T-017 so real-model runs use the owner's
 existing engine and models.
 
-**Current bottleneck:** T-018A (`prompts/fix-T-018-01.md`) is `READY` and must close
-`RV47-SF-001/SUG-001/002` before T-018 can be re-reviewed; the assembly control itself is independently
-verified (isolation 1.0, neutralization 1.0), but the registry cannot yet hold two versions. T-014A is
+**Current bottleneck:** T-018B (`prompts/fix-T-018-02.md`) is `READY` and must restore the released
+v1.0.0 prompt byte-for-byte (`RV48-SF-001`); the three RV-047 findings are already fixed and independently
+re-verified, so only version-history integrity remains before T-018A/T-018 can be re-reviewed. T-014A is
 `VERIFIED` (RV-046), so real-model work can run in Mode B. T-010 remains `BLOCKED` on `OQ-021` (hashed IP
 bucket approval), which still gates the job-runtime chain `T-024 → T-026 → T-030`. T-004, T-004A, T-005,
 T-005A, T-008, T-009, T-011, T-011A, T-014, T-014A, T-013B, T-013D, and T-013D1 are `VERIFIED`; T-006,
@@ -1231,10 +1231,11 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-018A — Multi-version registry, byte-identical instructions, and block confinement
 
-- **Status:** `READY`
+- **Status:** `BLOCKED` (RV48-SF-001; awaiting T-018B and re-review)
 - **Prompt:** `prompts/fix-T-018-01.md`
-- **Implementation:** `reports/implementation/T-018A.md` (to be written)
-- **Review:** Pending; source findings `reports/reviews/RV-047.md` (`RV47-SF-001`, `RV47-SUG-001/002`)
+- **Implementation:** `reports/implementation/T-018A.md`
+- **Review:** `reports/reviews/RV-048.md` (FAIL; RV47 findings fixed, archived v1.0.0 rewritten under the
+  same version)
 - **Dependencies:** T-013D, T-014, T-016 (`VERIFIED`); T-018 implementation present
 - **Objective:** Make versioned lookup real, keep system/developer messages byte-identical to the
   registry by moving the schema block to the user message, and prove per-field content confinement.
@@ -1255,6 +1256,30 @@ implement the evaluation infrastructure itself and are verified by their own met
 - **Privacy/security:** Synthetic data only; no content logging; counts/booleans in results.
 - **Performance:** Token estimation only; no claim.
 - **Deliverables:** Corrected prompts package and tests, `reports/implementation/T-018A.md`.
+
+#### T-018B — Immutable released prompt version and renderability guard
+
+- **Status:** `READY`
+- **Prompt:** `prompts/fix-T-018-02.md`
+- **Implementation:** `reports/implementation/T-018B.md` (to be written)
+- **Review:** Pending; source finding `reports/reviews/RV-048.md` (`RV48-SF-001`)
+- **Dependencies:** T-018A implementation present; T-013D, T-014, T-016 (`VERIFIED`)
+- **Objective:** Restore the released v1.0.0 prompt byte-for-byte, pin its historical hash, and reject
+  non-renderable versions explicitly so prompt history cannot be rewritten.
+- **Requirements:** NFR-DEV-005, NFR-SEC-009, D-024
+- **Scope:** `base_v1.py` restored from the released commit; lock regenerated to the released v1.0.0
+  hash; historical string/hash pin test; `PromptVersionNotRenderableError` guard in `assemble()`; tests.
+- **Allowed paths:** `services/ai/src/prompts/**`, `services/ai/tests/**`,
+  `reports/implementation/T-018B.md`
+- **Out of scope:** v1.1.0 content, assembly contract, datasets, API/config, Compose, T-026/T-030.
+- **Acceptance criteria:** v1.0.0 byte-identical to release with hash `5b700e02…a96`; v1.1.0 hash
+  unchanged; historical pin test; `get(id,"1.0.0")` succeeds; `assemble(version="1.0.0")` raises the
+  typed guard error; default assembly uses 1.1.0; suites and structure verifier pass.
+- **Required tests:** Released-string equality, historical hash constant, lock match/mismatch, lookup
+  semantics, guard rejection, default assembly, corpus rates, full regression.
+- **Privacy/security:** Synthetic data only; value-free errors; no content logging.
+- **Performance:** Token estimation only; no claim.
+- **Deliverables:** Restored version module, guard, tests, `reports/implementation/T-018B.md`.
 
 #### T-019 — Evidence model and claim ledger contract
 

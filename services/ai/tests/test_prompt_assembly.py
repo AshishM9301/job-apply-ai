@@ -1,7 +1,7 @@
 """Injection-safe assembly, delimiters, schema, and budget tests (T-018/T-018A)."""
 
 import ast
-from dataclasses import FrozenInstanceError
+from dataclasses import FrozenInstanceError, replace
 from pathlib import Path
 from typing import cast
 
@@ -12,6 +12,7 @@ from prompts.assemble import (
     SCHEMA_RULE_LINE,
     _assert_invariants,
     _data_block,
+    _require_renderable,
     assemble,
     generate_data_token,
     neutralize,
@@ -21,6 +22,7 @@ from prompts.errors import (
     PromptAssemblyError,
     PromptBudgetExceeded,
     PromptVersionNotFoundError,
+    PromptVersionNotRenderableError,
 )
 from prompts.registry import get
 
@@ -181,13 +183,24 @@ def test_bad_data_fields_and_version_fail_value_free() -> None:
         )
 
 
-def test_archived_version_can_be_selected() -> None:
-    result = assemble(
-        PROMPT_ID, DATA, SCHEMA, 100_000, version="1.0.0", data_token=TOKEN
-    )
-    assert result.prompt_version == "1.0.0"
-    assert result.messages[0].content == get(PROMPT_ID, "1.0.0").system
-    assert result.messages[1].content == get(PROMPT_ID, "1.0.0").developer
+def test_archived_version_is_lookupable_but_not_renderable() -> None:
+    archived = get(PROMPT_ID, "1.0.0")
+    assert archived.version == "1.0.0"
+    with pytest.raises(PromptVersionNotRenderableError) as excinfo:
+        assemble(PROMPT_ID, DATA, SCHEMA, 100_000, version="1.0.0", data_token=TOKEN)
+    message = str(excinfo.value)
+    assert PROMPT_ID in message and "1.0.0" in message
+    assert DATA["resume_text"] not in message
+    assert archived.user_template not in message
+
+
+def test_renderability_guard_covers_both_placeholder_conditions() -> None:
+    entry = get(PROMPT_ID)
+    bad_developer = replace(entry, developer=entry.developer + "\n{{SCHEMA_BLOCK}}")
+    bad_user = replace(entry, user_template="No placeholders here.")
+    for bad in (bad_developer, bad_user):
+        with pytest.raises(PromptVersionNotRenderableError):
+            _require_renderable(bad)
 
 
 def test_results_are_immutable_and_isolated() -> None:
