@@ -68,7 +68,7 @@ function Get-ScannedFiles {
 
 function Test-SecretScan {
     param(
-        [string]$Root = (Split-Path -Parent $PSScriptRoot),
+        [string]$Root = (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)),
         [string[]]$Paths = @()
     )
     $findings = New-Object System.Collections.Generic.List[string]
@@ -105,8 +105,9 @@ function Test-SecretScan {
 }
 
 if ($MyInvocation.InvocationName -ne '.') {
-    $result = Test-SecretScan -Paths $args
+    $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+    $result = Test-SecretScan -Root $repoRoot -Paths $args
+    if ($result.Pass) { Write-Host 'OK'; exit 0 }
     foreach ($finding in $result.Findings) { Write-Host $finding }
-    if ($result.Pass) { exit 0 }
     exit 1
 }

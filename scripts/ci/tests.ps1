@@ -164,10 +164,16 @@ try {
     $otherCwd = New-TempRoot
     Push-Location -LiteralPath $otherCwd
     try {
-        foreach ($helper in @('workflow-lint.ps1', 'lockfile-check.ps1')) {
+        foreach ($helper in @('workflow-lint.ps1', 'lockfile-check.ps1', 'secret-scan.ps1')) {
             $out = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repoRoot ('scripts/ci/' + $helper)) 2> $null
             Assert-True ($LASTEXITCODE -eq 0 -and (@($out) -join '').Trim() -eq 'OK') ($helper + ' runs standalone from another directory')
         }
+        Write-Fake -Path (Join-Path $otherCwd 'relative-seed.txt') -Content $aws
+        $relativeOut = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repoRoot 'scripts/ci/secret-scan.ps1') 'relative-seed.txt' 2> $null
+        $relativeJoined = (@($relativeOut) -join "`n")
+        Assert-True ($LASTEXITCODE -eq 1) 'relative explicit path resolves against current location'
+        Assert-True ($relativeJoined -match 'relative-seed.txt:1:aws_access_key') 'relative path finding is path:line:pattern'
+        Assert-True ($relativeJoined -notmatch [regex]::Escape($aws)) 'relative path finding never prints value'
         $scanOut = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repoRoot 'scripts/ci/secret-scan.ps1') $seedPath 2> $null
         $scanJoined = (@($scanOut) -join "`n")
         Assert-True ($LASTEXITCODE -eq 1) 'standalone secret scan rejects absolute seeded path'
@@ -178,6 +184,8 @@ try {
         Pop-Location
         Remove-Item -LiteralPath $otherCwd -Recurse -Force -ErrorAction SilentlyContinue
     }
+    $rootStandalone = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repoRoot 'scripts/ci/secret-scan.ps1') 2> $null
+    Assert-True ($LASTEXITCODE -eq 0 -and (@($rootStandalone) -join '').Trim() -eq 'OK') 'secret-scan.ps1 runs standalone from repository root'
 
     # --- Network inspection ------------------------------------------------
     $ciSource = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'scripts/ci.ps1'))
