@@ -1,0 +1,7 @@
+{
+  "actions/checkout": "v4.2.2",
+  "actions/setup-node": "v4.2.0",
+  "pnpm/action-setup": "v4.1.0",
+  "pypa/gh-action-pip-audit": "v1.1.0",
+  "aquasecurity/trivy-action": "0.28.0"
+}

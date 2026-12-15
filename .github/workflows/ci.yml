@@ -1,0 +1,57 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.2.2
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4.1.0
+        with:
+          version: 11.3.0
+      - name: Install Node
+        uses: actions/setup-node@v4.2.0
+        with:
+          node-version: 22.24.0
+          cache: pnpm
+      - name: Install workspace dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build AI test image
+        run: docker build --target test -t applysmart-ai:test -f services/ai/Dockerfile services/ai
+      - name: Run deterministic gates
+        run: pwsh -File scripts/ci.ps1 -Only structure,contracts,web,ai,evals,secrets,lockfile
+      - name: Capture pnpm audit report
+        run: pwsh -Command "& pnpm audit --json > pnpm-audit.json; exit 0"
+      - name: Export AI requirements
+        run: pipx run uv==0.13.15 export --project services/ai --frozen --no-hashes --format requirements-txt > ai-requirements.txt
+      - name: Capture pip-audit report
+        uses: pypa/gh-action-pip-audit@v1.1.0
+        with:
+          inputs: ai-requirements.txt
+          format: json
+          output: pip-audit.json
+          exit-code: '0'
+      - name: Capture image scan report
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: image
+          image-ref: applysmart-ai:test
+          format: json
+          output: trivy.json
+          exit-code: '0'
+      - name: Evaluate dependency and image gates
+        run: pwsh -File scripts/ci.ps1 -Only audit,image -AuditPnpm pnpm-audit.json -AuditPip pip-audit.json -ImageReport trivy.json

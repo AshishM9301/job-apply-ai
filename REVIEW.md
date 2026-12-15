@@ -329,7 +329,7 @@ proposal until a reproducible baseline exists and the owner approves the gate.
 | T-004B | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-13 | `reports/reviews/RV-010.md` |
 | T-005 | VERIFIED | Independent QA | PASS (final re-review RV-040; Manager accepted) | 2026-12-14 | `reports/reviews/RV-040.md` (prior: `RV-038.md`, `RV-039.md`) |
 | T-005A | VERIFIED | Independent QA | PASS (RV-039; Manager accepted) | 2026-12-14 | `reports/reviews/RV-039.md` |
-| T-006 | READY | — | — | — | `prompts/task-006.md` |
+| T-006 | READY | Independent QA | FAIL (RV53-SF-001) | 2026-12-15 | `reports/reviews/RV-053.md` |
 | T-006A | BLOCKED | — | — | — | Hosted CI activation; owner must configure the D-023 remote |
 | T-007 | VERIFIED | Independent QA | PASS (final re-review RV-015; Manager accepted) | 2026-12-14 | `reports/reviews/RV-015.md` (prior: `RV-012.md`, `RV-013.md`) |
 | T-007A | VERIFIED | Independent QA | PASS via T-007B + final re-review RV-015 | 2026-12-14 | `reports/reviews/RV-013.md`, `RV-014.md`, `RV-015.md` |
@@ -887,6 +887,21 @@ report accepted while missing identity, missing prompt entries, malformed totals
 are rejected; `ToolRun(mode="bogus")` -> `ValueError`; independent corpus hash `8a354d28...`
 unchanged. T-013C is ready for the Manager's final status. Real-model E2E remains NOT RUN. Full
 findings: `reports/reviews/RV-052.md`.
+
+**T-006 review note (RV-053, 2026-12-15):** FAIL with 1 should-fix (+1 suggestion). Independently
+verified: `scripts/ci/tests.ps1` 34/34; `scripts/ci.ps1 -Offline -Json` exit 0 with every executed
+step pass and audit/image `not_run(offline)` (no timestamps); the `-Only` offline subset exits 0;
+`-Only nope` exits 2 with `E_INVALID_ARGS`; contract drift check reports no drift; the pipeline
+re-ran structure, contracts, web lint/typecheck/test/build, AI service + evals suites, the three
+evaluation CLIs, secret scan, and lockfile check successfully. The secret scan reports
+`path:line:patternName` only (independent seeded-key probe: finding reported, value absent); the
+audit/image gates fail closed on missing/malformed reports; the workflow is least-privilege today,
+secret-free, and every `uses:` ref matches `actions.lock.json`. **RV53-SF-001** (SHOULD FIX): the
+workflow lint does not enforce "permissions grant no more than contents: read" - a copy with
+`id-token: write` passes (`MUTATED_PERMISSIONS_PASS=True`). SUGGESTION: the standalone helper CLIs
+derive paths incorrectly (`lockfile-check` -> `E_LOCK_MISSING_FILE`, `workflow-lint` ->
+`E_WORKFLOW_MISSING`), though their functions work from `ci.ps1`/`tests.ps1`. Hosted run, YAML parse,
+and live scanners remain NOT RUN (T-006A). Full findings: `reports/reviews/RV-053.md`.
 
 **Manager acceptance (2026-12-15, after RV-050):** T-012 is `VERIFIED`. Manager final gate rerun
 independently on the clean tree at HEAD `39bfaf2`: web 16 files / 107 tests, lint/typecheck/build exit 0

@@ -8,6 +8,7 @@
     "json-schema-to-zod": "2.8.1"
   },
   "scripts": {
-    "verify:structure": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify-structure.ps1"
+    "verify:structure": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify-structure.ps1",
+    "ci": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ci.ps1"
   }
 }
