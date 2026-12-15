@@ -27,11 +27,11 @@ export async function deriveKek(
   salt: Uint8Array,
   params: KdfParameters,
 ): Promise<Uint8Array> {
-  const password = encodePassphrase(passphrase);
+  const passphraseBytes = encodePassphrase(passphrase);
   let result: Uint8Array;
   try {
     const derived = await argon2id({
-      password,
+      password: passphraseBytes,
       salt,
       iterations: params.iterations,
       memorySize: params.memoryKiB,
@@ -42,10 +42,10 @@ export async function deriveKek(
     if (typeof derived === "string") fail("E_VAULT_KDF_FAILED");
     result = derived;
   } catch {
-    password.fill(0);
+    passphraseBytes.fill(0);
     fail("E_VAULT_KDF_FAILED");
   }
-  password.fill(0);
+  passphraseBytes.fill(0);
   if (result.length !== params.hashLength) fail("E_VAULT_KDF_FAILED");
   return result;
 }

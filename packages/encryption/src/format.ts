@@ -118,30 +118,70 @@ export function recordAad(formatVersion: number, type: RecordType, id: string): 
   return utf8(`${formatVersion}|${type}|${id}`);
 }
 
+type KdfStrength = Omit<KdfParams, "salt">;
+
+function checkKdfStrength(value: Record<string, unknown>): KdfStrength {
+  if (value.algorithm !== "argon2id") fail("E_VAULT_WEAK_KDF");
+  if (value.hashLength !== KEY_BYTES || value.parallelism !== 1) {
+    fail("E_VAULT_WEAK_KDF");
+  }
+  if (
+    typeof value.memoryKiB !== "number" ||
+    !Number.isFinite(value.memoryKiB) ||
+    !Number.isInteger(value.memoryKiB) ||
+    typeof value.iterations !== "number" ||
+    !Number.isFinite(value.iterations) ||
+    !Number.isInteger(value.iterations)
+  ) {
+    fail("E_VAULT_FORMAT");
+  }
+  if (
+    value.memoryKiB < MIN_MEMORY_KIB ||
+    value.memoryKiB > MAX_MEMORY_KIB ||
+    value.iterations < MIN_ITERATIONS ||
+    value.iterations > MAX_ITERATIONS
+  ) {
+    fail("E_VAULT_WEAK_KDF");
+  }
+  return {
+    algorithm: "argon2id",
+    memoryKiB: value.memoryKiB,
+    iterations: value.iterations,
+    parallelism: 1,
+    hashLength: KEY_BYTES,
+  };
+}
+
+/** createVault parameters: strength fields only, with exact shape enforced. */
+export function validateKdfStrength(value: unknown): KdfStrength {
+  if (!isObject(value)) fail("E_VAULT_FORMAT");
+  exactKeys(
+    value,
+    ["algorithm", "memoryKiB", "iterations", "parallelism", "hashLength"],
+    "E_VAULT_FORMAT",
+  );
+  return checkKdfStrength(value);
+}
+
+/** Full header KDF validation, including the 16-byte salt. */
+export function validateKdfParameters(value: unknown): KdfParams {
+  if (!isObject(value)) fail("E_VAULT_FORMAT");
+  exactKeys(
+    value,
+    ["algorithm", "salt", "memoryKiB", "iterations", "parallelism", "hashLength"],
+    "E_VAULT_FORMAT",
+  );
+  const strength = checkKdfStrength(value);
+  const salt = base64urlDecode(value.salt, SALT_BYTES);
+  return { ...strength, salt: base64urlEncode(salt) };
+}
+
 export function validateHeader(value: unknown): VaultHeaderV1 {
   if (!isObject(value)) fail("E_VAULT_FORMAT");
   const hasLabel = Object.prototype.hasOwnProperty.call(value, "label");
   exactKeys(value, hasLabel ? ["formatVersion", "kdf", "wrappedKey", "createdAt", "label"] : ["formatVersion", "kdf", "wrappedKey", "createdAt"], "E_VAULT_FORMAT");
   if (value.formatVersion !== FORMAT_VERSION) fail("E_VAULT_FORMAT");
-  if (!isObject(value.kdf)) fail("E_VAULT_FORMAT");
-  exactKeys(value.kdf, ["algorithm", "salt", "memoryKiB", "iterations", "parallelism", "hashLength"], "E_VAULT_FORMAT");
-  if (value.kdf.algorithm !== "argon2id") fail("E_VAULT_WEAK_KDF");
-  if (value.kdf.hashLength !== KEY_BYTES || value.kdf.parallelism !== 1) {
-    fail("E_VAULT_WEAK_KDF");
-  }
-  if (
-    typeof value.kdf.memoryKiB !== "number" ||
-    !Number.isInteger(value.kdf.memoryKiB) ||
-    value.kdf.memoryKiB < MIN_MEMORY_KIB ||
-    value.kdf.memoryKiB > MAX_MEMORY_KIB ||
-    typeof value.kdf.iterations !== "number" ||
-    !Number.isInteger(value.kdf.iterations) ||
-    value.kdf.iterations < MIN_ITERATIONS ||
-    value.kdf.iterations > MAX_ITERATIONS
-  ) {
-    fail("E_VAULT_WEAK_KDF");
-  }
-  base64urlDecode(value.kdf.salt, SALT_BYTES);
+  const kdf = validateKdfParameters(value.kdf);
   if (!isObject(value.wrappedKey)) fail("E_VAULT_FORMAT");
   exactKeys(value.wrappedKey, ["nonce", "ciphertext"], "E_VAULT_FORMAT");
   base64urlDecode(value.wrappedKey.nonce, NONCE_BYTES);

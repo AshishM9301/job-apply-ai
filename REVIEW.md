@@ -366,7 +366,9 @@ proposal until a reproducible baseline exists and the owner approves the gate.
 | T-022 | VERIFIED | Independent QA | PASS (re-review RV-030; Manager accepted) | 2026-12-14 | `reports/reviews/RV-030.md` (prior: `RV-029.md`) |
 | T-022A | VERIFIED | Independent QA | Completed T-022 deliverable; RV-030 PASS | 2026-12-14 | `reports/reviews/RV-030.md` |
 | T-023 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-031.md` |
-| T-040 | READY | Independent QA | PASS | 2026-12-15 | `reports/reviews/RV-056.md` |
+| T-040 | BLOCKED | Independent QA | PASS (RV-056; 1 suggestion) but Manager gate FAIL (`MG-056-001`) | 2026-12-15 | `reports/reviews/RV-056.md`; correction `prompts/fix-T-040-01.md` |
+| T-0401 | BLOCKED | Independent QA | FAIL (RV57-BLK-001 resolved by Manager; `MG-057-001` report wording) | 2026-12-15 | `reports/reviews/RV-057.md`; correction `prompts/fix-T-0401-01.md` |
+| T-0401A | READY | — | — | — | `prompts/fix-T-0401-01.md` |
 | T-024-T-057 | TODO/BLOCKED | - | - | - | - |
 
 **T-001 review note (RV-001, 2026-12-13):** PASS with 5 non-blocking suggestions
@@ -977,6 +979,51 @@ weak-parameter tests, the client-only boundary test, value-free/no-network stati
 KDF benchmark; the independent review must include a security review of the crypto composition and library
 choice. No auth, session, IP-bucket, or Phase 2/3 decision is bypassed: T-010 remains `BLOCKED` on OQ-021.
 
+**T-040 review note (RV-056, 2026-12-15):** PASS with one non-blocking suggestion. The reviewer independently
+reproduced the Argon2id, HKDF-SHA-256, and AES-256-GCM known-answer constants (including a cross-check of
+`hash-wasm` against Node `crypto.argon2Sync`), the lifecycle rewrap, the tamper matrix, weak-parameter
+rejection, the boundary negative fixture, and the static no-network/no-storage/no-logging scans;
+encryption typecheck exit 0 and 36 tests; web 107 tests/lint/typecheck/build; contracts/structure green.
+`RV56-SUG-001`: `createVault` accepts arbitrary `KdfParameters` and derives before any bounds check, so a
+caller can create a header that `validateHeader` later rejects as `E_VAULT_WEAK_KDF`. Full findings:
+`reports/reviews/RV-056.md`.
+
+**Manager gate decision (2026-12-15, after RV-056 PASS):** T-040 is `BLOCKED`, not `VERIFIED`, and
+correction task T-0401 is `READY` with `prompts/fix-T-040-01.md`. The post-commit gate on HEAD `b44f3a9`
+found a mandatory failure the pre-commit review could not see: `scripts/ci/tests.ps1` is **51/54** with
+three secret-scan failures, the standalone scan exits 1 on
+`packages/encryption/src/kdf.ts:30:generic_assignment`, and the offline subset exits 1 with
+`secrets=fail E_SECRETS_FOUND`. Reproduced by me directly (`git status --short` clean; scan output is
+value-free). Root cause: a local variable named `password` was assigned the 16-character identifier
+`encodePassphrase`, which matches the generic assignment heuristic; the scan covers `git ls-files` only,
+and the new package files were untracked when the coder and reviewer ran 54/54. The fix must not weaken detection: no allowlist entry for `packages/encryption/src`, no
+pattern change. `RV56-SUG-001` is carried into T-0401 as required scope, and the tracked-files blind spot
+is recorded as review debt with the post-commit gate as the control. All other gate items were green:
+encryption 36 tests, web 107 tests/lint/typecheck/build, contracts up to date, `STRUCTURE OK`, and a
+lockfile delta limited to `hash-wasm@4.13.0`, the new importer, and pnpm peer-suffix normalization with no
+version changes.
+
+**T-0401 review note (RV-057, 2026-12-15):** FAIL, but both Coder-attributable corrections are independently
+verified: `kdf.ts` renames the false-positive-shaped local with unchanged UTF-8/zeroization behaviour,
+`createVault` now validates KDF parameters before randomness/derivation via helpers shared with
+`validateHeader`, and the derive-spy test rejects 14 invalid sets with zero derivations; encryption 53
+tests pass, web 107 tests/lint/typecheck/build, contracts, and structure are green. **RV57-BLK-001**
+(task-level, Manager action): the uncommitted planning-document edits quoted the pre-fix literal, so the
+tree scan failed on `NOTES.md:2026` and `REVIEW.md:996`. **RV57-SUG-001**: `createVault` spreads
+`algorithm: "argon2id"` into the strength check, so a caller-supplied extra `algorithm` field is
+normalized rather than rejected as an extra field. Full findings: `reports/reviews/RV-057.md`.
+
+**Manager resolution (2026-12-15, after RV-057 FAIL):** I reworded both planning-document lines (no scanner
+change, no allowlist); the tracked tree now scans `OK`, `scripts/ci/tests.ps1` is **54/54**, and the offline
+subset exits 0 with `secrets=pass`; encryption typecheck exit 0 and 53 tests. I then scanned the prospective
+commit explicitly, including every untracked deliverable: the only remaining match is
+`reports/implementation/T-0401.md:10` (**MG-057-001**) — the Coder-owned report quotes the pre-fix literal
+and would fail the committed-tree scan. I do not edit implementation reports, so T-0401 stays `BLOCKED`
+and T-0401A is `READY` with `prompts/fix-T-0401-01.md`: reword that one line, mark the report
+`IMPLEMENTED`, and record the final gate evidence; no code change authorized. `RV57-SUG-001` is carried
+into T-041 as required scope, not deferred. This also confirms the review's task-level finding was correct
+and that the post-commit gate is doing its job.
+
 **Manager decision (2026-12-15, after RV-054 FAIL):** T-0061 is `BLOCKED` and correction task T-0061A is
 `READY` with `prompts/fix-T-0061-01.md`. I reproduced `RV54-SF-001` myself on the reviewed tree: running
 the absolute `scripts/ci/secret-scan.ps1` from `$env:TEMP` exits 1 and reports `ci/tests.ps1:47:aws_access_key`,
@@ -1293,6 +1340,18 @@ instrumentation fail fast at runtime after a value-free log (RV9-SUG-001 include
 an explicit T-004 objective). T-004A is `BLOCKED`; T-004 remains `BLOCKED` until T-004B is implemented
 and T-004 is re-reviewed.
 
+**T-0401 review note (RV-057, 2026-12-15):** FAIL, but no coder-attributable should-fix remains.
+Both in-scope corrections are independently confirmed: `kdf.ts` renames the false-positive-shaped
+local (no allowlist or regex change) and `createVault` now validates KDF strength via a helper shared
+with `validateHeader` before randomness/derivation (derive spy: 14 rejected sets, zero calls).
+Encryption typecheck exit 0 and 53 tests pass; an explicit scan of every package `.ts` file reports
+no package findings. **RV57-BLK-001** (task-level, Manager action): `NOTES.md:2026` and
+`REVIEW.md:996` quote the pre-fix literal, so `secret-scan.ps1` exits 1 with only those two
+`generic_assignment` findings, `tests.ps1` is 51/54, and the offline subset fails with
+`secrets=E_SECRETS_FOUND`. The scanner must not be weakened and the coder may not edit planning
+documents. A suggestion remains: `createVault` injects `algorithm: "argon2id"` before validation, so
+a caller-supplied extra `algorithm` is normalized rather than rejected.
+
 ### 8.5 Verified tasks
 
 | Task | Verified by | Date | Basis |
@@ -1343,9 +1402,11 @@ and T-004 is re-reviewed.
 | T-014A | Manager, after RV-046 PASS | 2026-12-14 | Independent review + Manager final gate (Mode A/B/C config assertions, ai-only bridge + extra_hosts, live `/api/version` 200 with 3 models and no pull, allowlist/limits probes, AI 316+1, Ruff/mypy exit 0, web 97 tests/lint/typecheck/build, `STRUCTURE OK`); 1 suggestion carried into T-024 |
 
 Remaining blocked tasks: T-010 (OQ-021 unresolved: hashed IP buckets), T-017 (hardware and benchmark
-execution), T-013E, T-013F, T-006A (hosted CI; owner must configure the D-023 remote), and the deferred
-Phase 6 tasks T-053–T-057. T-006/T-0061/T-0061A are `VERIFIED` (RV-055); T-013C/T-013C1 are `VERIFIED`
-(RV-052); T-040 is `READY` with `prompts/task-040.md`.
+execution), T-013E, T-013F, T-006A (hosted CI; owner must configure the D-023 remote), T-040 (blocked via
+T-0401), T-0401 (RV-057 code PASS; `MG-057-001` report wording; correction T-0401A `READY`), and the
+deferred Phase 6 tasks T-053–T-057. T-006/T-0061/T-0061A are `VERIFIED` (RV-055); T-013C/T-013C1 are
+`VERIFIED` (RV-052). T-041 and the rest of the vault chain wait on T-040; `RV57-SUG-001` is required scope
+in T-041.
 
 ### 8.6 Review debt
 
@@ -1355,6 +1416,7 @@ Phase 6 tasks T-053–T-057. T-006/T-0061/T-0061A are `VERIFIED` (RV-055); T-013
 | Git initialization/hosting | Local commits exist, but no remote is configured | Owner | Before publishing/collaboration |
 | PowerShell 7 compatibility run | `scripts/verify-structure.ps1`, `scripts/test-verify-structure.ps1`, `scripts/generate-contracts.ps1`, and the new `scripts/dev.ps1` have only been exercised on Windows PowerShell 5.1. A Linux `sh` run is not PS 7 evidence. | Platform Coder | Owner authorizes native `pwsh` or a PowerShell container image |
 | Verifier coverage gaps SUG-001–SUG-004 | Narrow false-negative risk in structure checks | Platform Coder | Optional hardening task |
+| Secret scan covers tracked files only (`git ls-files`) | A task that adds new files can report 54/54 pre-commit, then fail the same gate once the owner commits them (seen in T-040 / `MG-056-001`); the post-commit Manager gate is the compensating control | Platform Coder | Before relying on pre-commit scans for release evidence; candidates: scan untracked non-ignored files in the "current tree" fixture or document the explicit-path procedure |
 | T-001 verifier rejects post-install trees (RV2-BLK-001) | Blocks T-002 AC-12 and every later install/build task | Platform Coder | **Resolved by T-002A** (RV-005 confirmed AC-12 passes) |
 | Web toolchain not run on pinned Node 22 | Host Node 24 may mask a Node-22-only incompatibility; the production artifact runs on Node 22, but the test/lint/build toolchain does not | Web Coder | Owner authorizes registry access for a frozen-lockfile install |
 | Node 22 verification path | Use the pinned `node:22-alpine` digest, an isolated Linux-native dependency directory or Docker volume, `pnpm install --frozen-lockfile` (never reuse Windows `node_modules`, never edit the lockfile), then run web test/lint/typecheck/build. NOT YET EXECUTED; compatibility stays unverified until it runs. | Web Coder | Before closing the debt |
@@ -1397,6 +1459,11 @@ Phase 6 tasks T-053–T-057. T-006/T-0061/T-0061A are `VERIFIED` (RV-055); T-013
 | Workflow lint accepts non-read permissions (RV53-SF-001) | A workflow could silently gain `id-token`/`issues` write scopes and the CI security gate would not notice | Platform Coder | **Resolved by T-0061** (RV-055 PASS; Manager gate; `E_WORKFLOW_PERMISSIONS` probes) |
 | Standalone CI helpers resolve the wrong root (RV53-SUG-001) | Operators cannot run the lint/lockfile checks directly, so the gates are harder to use and audit | Platform Coder | **Resolved by T-0061/T-0061A** (RV-055 PASS; all three helpers `OK` standalone) |
 | Standalone secret scan derives `scripts` as root (RV54-SF-001) | The clean tree reports three false positives and the gate cannot be run directly on the repo | Platform Coder | **Resolved by T-0061A** (RV-055 PASS; Manager gate; root derivation + 5 regression tests; allowlist unchanged) |
+| Secret scan fails on the committed T-040 tree (MG-056-001) | A mandatory CI gate fails on `kdf.ts:30` (`generic_assignment`); pre-commit runs saw 54/54 because the new files were untracked (`git ls-files` scope) | Vault Coder | **Resolved by T-0401** (rename only; no allowlist or pattern change; RV-057 verified) |
+| `createVault` derives before validating KDF parameters (RV56-SUG-001) | A caller can create a vault header that `validateHeader` rejects, producing an unusable vault | Vault Coder | **Resolved by T-0401** (shared validators + derive-spy tests; RV-057 verified) |
+| Planning documents quoted the pre-fix literal (RV57-BLK-001) | The tracked-tree secret scan failed on two Manager-owned lines, blocking the mandatory gate | Manager | **Resolved by Manager** (reworded both lines; tree scan `OK`, 54/54, subset exit 0) |
+| Implementation report quotes the pre-fix literal (MG-057-001) | Committing the report as-is would re-break the secret-scan gate; the Coder owns the report text | Vault Coder | **T-0401A** (`prompts/fix-T-0401-01.md`; reword, status, final gate evidence) |
+| `createVault` normalizes an injected `algorithm` field (RV57-SUG-001) | A caller-supplied extra field is silently accepted instead of rejected as an extra parameter | Vault Coder | **T-041** (required scope: validate the exact `KdfParameters` shape + regression test) |
 | Owner acceptance of local Mode A deployment | Running stack is unverified by the owner; UI/UX feedback is outstanding | Owner | Before any UI task is marked accepted |
 | Compose default profile + Redis root (RV38-SF-001/002) | `docker compose up` does not start `web`; Redis runs as root contrary to documented hardening | Platform Coder | **Resolved by T-005A** (RV-039 PASS; Manager gate) |
 | Ollama stub image unpinned (RV38-SUG-001) | `image: ollama/ollama` is a floating reference for a declared stub | Platform Coder | When registry access is authorized (T-017 / D-009) |

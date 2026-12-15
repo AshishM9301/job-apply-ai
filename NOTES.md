@@ -29,12 +29,12 @@ board remains unchanged until the Manager records it.
 |---|---:|
 | `READY` | 1 |
 | `TODO` | 28 |
-| `BLOCKED` | 10 |
+| `BLOCKED` | 12 |
 | `IN_PROGRESS` | 0 |
 | `IMPLEMENTED` | 0 |
 | `IN_REVIEW` | 0 |
 | `VERIFIED` | 44 |
-| **Total** | **83** |
+| **Total** | **85** |
 
 ### Phase summary
 
@@ -76,19 +76,19 @@ gates model-dependent quality work. Tool tasks depend on the relevant evaluation
 the harness. T-014A (native Windows Ollama, D-040) precedes T-017 so real-model runs use the owner's
 existing engine and models.
 
-**Current bottleneck:** T-040 (Vault crypto core and test vectors) is `READY` with
-`prompts/task-040.md`. Its dependencies T-002 and T-006 are `VERIFIED` (T-006 closed via T-0061 → T-0061A,
-RV-055 PASS and Manager gate), and D-010's owner decision already approves the architecture with KDF
-parameters and library validated at implementation and no passphrase recovery in the MVP, so no open
-owner question blocks it. T-040 is the only executable task in the current board: every Phase 2/3 task is
-gated by T-010, which is blocked on `OQ-021`. T-013C and T-013C1 are `VERIFIED` (RV-052); T-012 is
-`VERIFIED` (RV-050); T-018 is `VERIFIED` (RV-049); T-014A is `VERIFIED` (RV-046). Hosted CI activation
-(`T-006A`) stays `BLOCKED` on the owner configuring the D-023 remote and confirming OQ-013. T-010 remains
-`BLOCKED` on `OQ-021` (hashed IP bucket approval), which still gates the job-runtime chain
-`T-024 → T-026 → T-030`. T-004, T-004A, T-005, T-005A, T-006, T-0061, T-0061A, T-008, T-009, T-011,
-T-011A, T-012, T-013C, T-013C1, T-014, T-014A, T-018, T-018A, T-018B, T-013B, T-013D, and T-013D1 are
-`VERIFIED`. The first complete mock slice is gated by T-010 → T-024 → T-026 → T-030, then
-T-025/T-028/T-029 → T-039.
+**Current bottleneck:** T-0401A (report rewording and final gate evidence) is `READY` with
+`prompts/fix-T-0401-01.md`. T-0401's code corrections are independently verified (RV-057: `kdf.ts`
+false-positive rename and shared pre-derivation KDF validation, 53 package tests, derive-spy coverage),
+and the Manager resolved the review's task-level blocker (`RV57-BLK-001`) by rewording the two quoted
+literals in `NOTES.md`/`REVIEW.md`. The tracked tree now scans `OK`, `scripts/ci/tests.ps1` is 54/54, and
+the offline subset exits 0 with `secrets=pass`. One Manager-gate hazard remains (`MG-057-001`): the T-0401
+implementation report itself quotes the pre-fix literal, so committing it as-is would fail the scan again.
+The Coder must reword that one line, mark the report `IMPLEMENTED`, and record the final gate evidence; no
+code change is authorized. `RV57-SUG-001` is required scope in T-041. T-0401A is the only executable task:
+every Phase 2/3 task is gated by T-010 on `OQ-021`, and T-041 waits on T-040. T-013C/T-013C1 (RV-052),
+T-012 (RV-050), T-018 (RV-049), T-014A (RV-046), and T-006/T-0061/T-0061A (RV-055) are `VERIFIED`. Hosted
+CI (`T-006A`) stays `BLOCKED` on the D-023 remote and OQ-013. The first complete mock slice remains gated
+by T-010 → T-024 → T-026 → T-030, then T-025/T-028/T-029 → T-039.
 
 ### Local deployment status (2026-12-15)
 
@@ -2011,16 +2011,29 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-040 — Vault crypto core and test vectors
 
-- **Status:** `READY`
-- **Prompt:** `prompts/task-040.md`
+- **Status:** `BLOCKED` (Manager gate: secret-scan regression on the committed tree; correction
+  `prompts/fix-T-040-01.md` → T-0401)
+- **Prompt:** `prompts/task-040.md`; correction `prompts/fix-T-040-01.md`
 - **Dependencies:** T-002, T-006 (both `VERIFIED`)
-- **Implementation:** `reports/implementation/T-040.md` (to be written)
-- **Review:** Pending (independent review must include a security review of the crypto composition and
-  the selected library/parameters)
-- **Manager note (2026-12-15):** T-006 closed via T-0061/T-0061A (RV-055 PASS; Manager gate), so both
-  dependencies are `VERIFIED`. OQ-005/OQ-019 are answered in writing by the owner's D-010 decision
-  (2026-12-13): architecture approved, KDF parameters and library validated at implementation, no
-  passphrase recovery in the MVP. The prompt therefore requires the coder to select an audited Argon2
+- **Implementation:** `reports/implementation/T-040.md` (commit `b44f3a9`)
+- **Review:** `reports/reviews/RV-056.md` (PASS; 1 suggestion `RV56-SUG-001`, carried into T-0401 as
+  required)
+- **Manager gate note (2026-12-15):** the review PASS did not survive the post-commit gate. On the
+  committed tree at HEAD `b44f3a9`, `scripts/ci/tests.ps1` is **51/54** (three failures: "current tree
+  passes secret scan", "secret-scan.ps1 runs standalone from another directory", "secret-scan.ps1 runs
+  standalone from repository root"), the standalone scan exits 1 with
+  `packages/encryption/src/kdf.ts:30:generic_assignment`, and
+  `ci.ps1 -Only structure,contracts,web,secrets,lockfile -Offline` exits 1 with `secrets=fail
+  E_SECRETS_FOUND`. Root cause: a local variable named `password` was assigned the 16-character identifier
+  `encodePassphrase`, which matches the generic assignment heuristic; because the scan uses `git ls-files`,
+  the pre-commit review and report saw 54/54 while the new files were still untracked. All other gate items were green: encryption typecheck exit 0
+  and 36 tests; web 107 tests/lint/typecheck/build exit 0; contracts up to date; `STRUCTURE OK`; lockfile
+  delta is `hash-wasm@4.13.0` plus new importer and peer-suffix normalization only. T-040 is not
+  `VERIFIED`; the fix must not weaken the scan or add a file-level allowlist entry.
+- **Manager note (2026-12-15, activation):** T-006 closed via T-0061/T-0061A (RV-055 PASS; Manager gate),
+  so both dependencies are `VERIFIED`. OQ-005/OQ-019 are answered in writing by the owner's D-010
+  decision (2026-12-13): architecture approved, KDF parameters and library validated at implementation,
+  no passphrase recovery in the MVP. The prompt therefore requires the coder to select an audited Argon2
   WASM library, record exact parameters/library/license/rationale, and validate with published vectors
   and a measured KDF benchmark; the independent reviewer validates that choice. No owner decision is
   pending for T-040.
@@ -2047,12 +2060,88 @@ implement the evaluation infrastructure itself and are verified by their own met
 - **Deliverables:** Crypto package, tests, KDF benchmark report section,
   `reports/implementation/T-040.md`.
 
+#### T-0401 — Secret-scan clean-tree correction and createVault parameter validation
+
+- **Status:** `BLOCKED` (RV-057 FAIL; report correction `prompts/fix-T-0401-01.md` → T-0401A)
+- **Prompt:** `prompts/fix-T-040-01.md`; correction `prompts/fix-T-0401-01.md`
+- **Parent:** T-040 (`BLOCKED` by the Manager gate; review RV-056 PASS)
+- **Source findings:** `MG-056-001` (Manager gate: secret scan fails on the committed tree),
+  `MG-057-001` (Manager gate after RV-057: the implementation report itself quotes the pre-fix literal),
+  `RV56-SUG-001` (createVault accepts unvalidated KDF parameters; carried as required),
+  `RV57-SUG-001` (carried into T-041 as required scope)
+- **Dependencies:** T-040 implementation present at HEAD `b44f3a9`; T-002, T-006 (`VERIFIED`)
+- **Implementation:** `reports/implementation/T-0401.md`
+- **Review:** `reports/reviews/RV-057.md` (FAIL: `RV57-BLK-001` Manager-owned planning-doc lines quoted the
+  pre-fix literal; `RV57-SUG-001` createVault normalizes an injected `algorithm` field). Manager resolved
+  `RV57-BLK-001` by rewording `NOTES.md`/`REVIEW.md`; code findings are otherwise clean.
+- **Objective:** Restore a clean secret-scan result on the committed tree without weakening detection or
+  adding a file-level allowlist entry, and make `createVault` validate KDF parameters before derivation so
+  the public API cannot produce a header that `validateHeader` rejects.
+- **Requirements:** NFR-SEC-012, NFR-SEC-013, FR-VAULT-002, D-010, PRIVACY.md §5
+- **Scope:** Rename/restructure the `kdf.ts` local that trips `generic_assignment`; factor and reuse the
+  KDF parameter bounds validator in `createVault`; regression tests; no behavior change to crypto, formats,
+  error codes, or the public shape beyond the added validation.
+- **Allowed paths:** `packages/encryption/src/**`, `packages/encryption/tests/**`,
+  `packages/encryption/README.md`, `reports/implementation/T-0401.md`
+- **Out of scope:** `scripts/**`, `.github/**`, `services/**`, `apps/web` application code, secret-scan
+  allowlist or pattern changes, dependency/lockfile changes, new crypto features, storage/UI work, hosted
+  execution.
+- **Acceptance criteria:** `secret-scan.ps1` exits 0 with `OK` on the tracked tree and from a temp
+  directory; `tests.ps1` returns 54/54; the offline subset exits 0 with `secrets=pass`; no allowlist entry
+  or pattern change was added; `createVault` rejects sub-minimum/unknown KDF parameters before calling the
+  derive function with `E_VAULT_WEAK_KDF`/`E_VAULT_FORMAT`; valid minimum and default parameters still
+  create and unlock a vault; existing 36 tests still pass (suite may grow); typecheck/web/contracts/
+  structure baselines unchanged; new/untracked files are explicitly scanned with the standalone script
+  before reporting (because `git ls-files` skips them).
+- **Required tests:** `scripts/ci/secret-scan.ps1`; `scripts/ci/tests.ps1`;
+  `ci.ps1 -Only structure,contracts,web,secrets,lockfile -Offline`; encryption typecheck/test; weak-param
+  `createVault` cases with a derive spy proving no derivation; minimum/default success; web/contracts/
+  structure regression.
+- **Privacy/security:** Value-free findings; synthetic fixtures only; detection must not be weakened; no
+  secret values in output.
+- **Performance:** Informational only.
+- **Deliverables:** Corrected `kdf.ts`/`vault.ts` and tests, `reports/implementation/T-0401.md`.
+
+#### T-0401A — T-0401 report rewording and final gate evidence
+
+- **Status:** `READY`
+- **Prompt:** `prompts/fix-T-0401-01.md`
+- **Parent:** T-0401 (`BLOCKED` by RV-057; Manager resolved `RV57-BLK-001` in the planning documents)
+- **Source finding:** `MG-057-001` (the T-0401 implementation report quotes the pre-fix literal and would
+  fail the committed-tree secret scan)
+- **Dependencies:** T-0401 code changes present on the working tree; T-002, T-006 (`VERIFIED`)
+- **Implementation:** `reports/implementation/T-0401.md` (rewrite only; no code change)
+- **Review:** Pending (a final independent confirmation of the report and gate; RV-057 already verified the
+  code)
+- **Objective:** Reword the one pre-fix source quote in `reports/implementation/T-0401.md` so it no longer
+  matches the unchanged secret-scan heuristic, mark the report `IMPLEMENTED`, and record the final gate
+  evidence now that the Manager-owned planning documents are clean.
+- **Requirements:** NFR-SEC-012, NFR-SEC-013
+- **Scope:** Report wording/status/evidence only. No source, test, script, allowlist, pattern, dependency,
+  or lockfile change.
+- **Allowed paths:** `reports/implementation/T-0401.md`
+- **Out of scope:** Everything else, including `packages/encryption/**`, `scripts/**`, planning documents.
+- **Acceptance criteria:** The report no longer matches `generic_assignment` (explicit-path scan of the
+  report is clean); report status `IMPLEMENTED`; evidence shows the tracked-tree scan `OK`, `tests.ps1`
+  54/54, offline subset exit 0 with `secrets=pass`, encryption 53 tests, web 107 tests/lint/typecheck/build,
+  contracts and `STRUCTURE OK`; only the report changed; no Git write.
+- **Required tests:** `scripts/ci/secret-scan.ps1` (tree) and an explicit-path scan including the report;
+  `scripts/ci/tests.ps1`; offline subset; encryption typecheck/test; web regression; contracts; structure.
+- **Privacy/security:** Value-free output; no secret values; detection not weakened.
+- **Performance:** Informational only.
+- **Deliverables:** Corrected `reports/implementation/T-0401.md`.
+
 #### T-041 — Vault storage adapter and record schema
 
 - **Status:** `TODO`
+- **Prompt:** none yet (generated when T-040/T-0401 close)
 - **Objective:** Persist encrypted vault records in IndexedDB with versioned schema and lock state.
 - **Requirements:** FR-VAULT-004/006, NFR-SEC-013
 - **Dependencies:** T-040
+- **Required carry (2026-12-15):** `RV57-SUG-001` — make `createVault` validate the exact
+  `KdfParameters` shape instead of injecting `algorithm` into a spread, so a caller-supplied extra
+  `algorithm` field is rejected rather than silently normalized; add the matching regression test. This
+  is required scope, not optional.
 - **Scope:** Dexie schema; meta/records; CRUD; record types; migrations; lock state; ciphertext-only
   inspection; tests with fake IndexedDB.
 - **Allowed paths:** `apps/web/src/features/vault/**`, `packages/encryption/**`, tests
