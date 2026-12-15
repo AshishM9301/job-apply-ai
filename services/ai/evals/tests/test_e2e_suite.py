@@ -1,4 +1,4 @@
-"""Deterministic tests for the end-to-end AI evaluation suite (T-013C)."""
+"""Deterministic tests for the end-to-end AI evaluation suite (T-013C/T-013C1)."""
 
 import ast
 import json
@@ -16,13 +16,18 @@ from suites.e2e.fake_tool import (
     RaisingAdapter,
     TimeoutAdapter,
 )
-from suites.e2e.registry import registered
+from suites.e2e.registry import get, registered
 from suites.e2e.report import build_report, validate_report
 from suites.e2e.run import main
-from suites.e2e.runner import run_scenarios
+from suites.e2e.runner import ScenarioCase, run_scenarios
 from suites.e2e.schema import RawScenario
 from suites.e2e.scoring import aggregate, score_case
-from suites.e2e.types import DuplicateToolError
+from suites.e2e.types import (
+    DuplicateToolError,
+    ToolRun,
+    UnknownToolError,
+    Usage,
+)
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "e2e"
 PROMPT_LOCK = Path(__file__).resolve().parents[2] / "src" / "prompts" / "registry.lock.json"
@@ -196,3 +201,119 @@ def test_no_browser_tooling_import() -> None:
                 assert all("playwright" not in alias.name for alias in node.names)
             if isinstance(node, ast.ImportFrom) and node.module:
                 assert "playwright" not in node.module
+
+
+CANARY = "CANARY_REAL_RESUME_VALUE"
+SENTINEL_ADAPTER_TEXT = "SENTINEL_ADAPTER_TEXT_DO_NOT_PROPAGATE"
+
+
+def test_invalid_scenario_leaks_nothing(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    payload = json.loads(json.dumps(BASE))
+    payload["input"]["resume_text"] = f"{CANARY} not synthetic"
+    (tmp_path / "bad.json").write_text(json.dumps(payload), encoding="utf-8")
+    assert main(["--scenarios", str(tmp_path)]) == 2
+    captured = capsys.readouterr()
+    combined = captured.out + captured.err
+    assert CANARY not in combined
+    assert "Traceback" not in combined
+    assert "input_value" not in combined
+    assert str(tmp_path) not in combined
+    assert "bad.json" not in combined
+    assert "E_INVALID_SCENARIO_CORPUS" in combined
+
+
+def test_malformed_json_leaks_nothing(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (tmp_path / "broken.json").write_text('\ufeff{"id": "e2e_broken"', encoding="utf-8")
+    assert main(["--scenarios", str(tmp_path)]) == 2
+    captured = capsys.readouterr()
+    combined = captured.out + captured.err
+    assert "Traceback" not in combined
+    assert "input_value" not in combined
+    assert "broken.json" not in combined
+    assert "E_INVALID_SCENARIO_CORPUS" in combined
+
+
+def test_duplicate_ids_rejected_without_payload(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    first = json.loads(json.dumps(BASE))
+    first["input"]["resume_text"] = "SYNTHETIC_CANARY_DUPLICATE_VALUE"
+    second = json.loads(json.dumps(first))
+    (tmp_path / "a.json").write_text(json.dumps(first), encoding="utf-8")
+    (tmp_path / "b.json").write_text(json.dumps(second), encoding="utf-8")
+    assert main(["--scenarios", str(tmp_path)]) == 2
+    captured = capsys.readouterr()
+    combined = captured.out + captured.err
+    assert "E_DUPLICATE_SCENARIO_ID" in combined
+    assert "CANARY_DUPLICATE_VALUE" not in combined
+    assert "a.json" not in combined and "b.json" not in combined
+
+
+def test_containment_after_raising_adapter() -> None:
+    tool_registry.replace_for_tests(
+        [RaisingAdapter("resume_analyzer"), FakeToolAdapter("jd_analyzer")]
+    )
+    good = scenario(id="e2e_good", tool="jd_analyzer")
+    cases = run_scenarios([scenario(id="e2e_bad"), good])
+    assert [case.status for case in cases] == ["failed", "passed"]
+    assert [case.failures for case in cases] == [("E_ADAPTER_ERROR",), ()]
+    assert SENTINEL_ADAPTER_TEXT not in str(cases)
+
+
+def test_unregistered_tool_raises_typed_error() -> None:
+    with pytest.raises(UnknownToolError):
+        get("no_such_tool")
+
+
+def test_unsupported_claim_without_evidence_is_flagged() -> None:
+    target = scenario()
+    run = ToolRun(
+        output={
+            "claims": [
+                {
+                    "id": "claim_0",
+                    "text": "SYNTHETIC_CLAIM",
+                    "status": "supported",
+                    "evidenceIds": [],
+                }
+            ]
+        },
+        evidence=[],
+        usage=Usage(),
+        latency_ms=1.0,
+        model=None,
+        mode="mock",
+        failures=[],
+    )
+    case = ScenarioCase(target.id, "passed", target.tool.value, run, ())
+    assert score_case(target, case).unsupported_claims is False
+
+
+def test_report_schema_rejects_missing_identity_blocks() -> None:
+    scenarios = [
+        RawScenario.model_validate_json(path.read_text(encoding="utf-8"))
+        for path in sorted(FIXTURES.glob("*.json"))
+    ]
+    cases = run_scenarios(scenarios)
+    scores = [score_case(item, case) for item, case in zip(scenarios, cases, strict=True)]
+    valid = build_report(
+        dataset_id="e2e_harness",
+        dataset_version="0.1.0",
+        split="mixed",
+        dataset_sha256="a" * 64,
+        prompt_entries=json.loads(PROMPT_LOCK.read_text(encoding="utf-8")),
+        cases=cases,
+        scores=scores,
+        generated_at="2026-12-15T00:00:00Z",
+    )
+    assert validate_report(valid) == []
+    no_dataset = {**valid, "dataset": {}}
+    no_prompts = {**valid, "promptRegistry": {}}
+    assert validate_report(no_dataset)
+    assert validate_report(no_prompts)
+
+
+def test_tool_run_rejects_unknown_mode() -> None:
+    with pytest.raises(ValueError):
+        ToolRun({}, [], Usage(), 1.0, None, "invalid", [])  # type: ignore[arg-type]
+

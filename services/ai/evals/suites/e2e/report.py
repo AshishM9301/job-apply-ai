@@ -32,13 +32,92 @@ REPORT_SCHEMA: dict[str, Any] = {
     "properties": {
         "suite": {"const": "e2e"},
         "mode": {"enum": ["mock", "real"]},
-        "dataset": {"type": "object"},
-        "promptRegistry": {"type": "object"},
+        "dataset": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["datasetId", "version", "split", "sha256"],
+            "properties": {
+                "datasetId": {"type": "string", "minLength": 1},
+                "version": {"type": "string", "minLength": 1},
+                "split": {"type": "string", "minLength": 1},
+                "sha256": {"type": "string", "minLength": 64},
+            },
+        },
+        "promptRegistry": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["entries"],
+            "properties": {
+                "entries": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": False,
+                        "required": ["id", "version", "sha256"],
+                        "properties": {
+                            "id": {"type": "string", "minLength": 1},
+                            "version": {"type": "string", "minLength": 1},
+                            "sha256": {"type": "string", "minLength": 64},
+                        },
+                    },
+                }
+            },
+        },
         "model": {"type": ["object", "null"]},
-        "engine": {"type": "object"},
-        "hardware": {"type": "object"},
-        "cases": {"type": "array"},
-        "totals": {"type": "object"},
+        "engine": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["name", "version"],
+            "properties": {
+                "name": {"type": ["string", "null"]},
+                "version": {"type": ["string", "null"]},
+            },
+        },
+        "hardware": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["source"],
+            "properties": {
+                "source": {"type": "string", "minLength": 1},
+                "reason": {"type": "string", "minLength": 1},
+                "name": {"type": ["string", "null"]},
+                "version": {"type": ["string", "null"]},
+            },
+        },
+        "cases": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": [
+                    "scenarioId",
+                    "status",
+                    "scores",
+                    "usage",
+                    "latencyMs",
+                    "failures",
+                ],
+                "properties": {
+                    "scenarioId": {"type": "string", "minLength": 1},
+                    "status": {"enum": ["passed", "failed"]},
+                    "scores": {"type": "object"},
+                    "usage": {"type": "object"},
+                    "latencyMs": {"type": "number", "minimum": 0},
+                    "failures": {"type": "array", "items": {"type": "string"}},
+                },
+            },
+        },
+        "totals": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["cases", "passed", "failed"],
+            "properties": {
+                "cases": {"type": "integer", "minimum": 0},
+                "passed": {"type": "integer", "minimum": 0},
+                "failed": {"type": "integer", "minimum": 0},
+                "aggregate": {"type": "object"},
+            },
+        },
         "notRun": {"type": "array", "items": {"type": "string"}},
         "evidenceClass": {"enum": ["harness", "model"]},
         "generatedAt": {"type": "string", "format": "date-time"},

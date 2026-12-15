@@ -5,7 +5,7 @@ scores, and codes; it never carries raw input, prompts, or model output text.
 """
 
 from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 
 
 class E2EError(Exception):
@@ -59,8 +59,12 @@ class ToolRun:
     usage: Usage
     latency_ms: float
     model: ToolModel | None
-    mode: str
+    mode: Literal["mock", "real"]
     failures: list[str]
+
+    def __post_init__(self) -> None:
+        if self.mode not in ("mock", "real"):
+            raise ValueError("invalid tool run mode")
 
 
 class ToolAdapter(Protocol):

@@ -329,7 +329,8 @@ proposal until a reproducible baseline exists and the owner approves the gate.
 | T-004B | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-13 | `reports/reviews/RV-010.md` |
 | T-005 | VERIFIED | Independent QA | PASS (final re-review RV-040; Manager accepted) | 2026-12-14 | `reports/reviews/RV-040.md` (prior: `RV-038.md`, `RV-039.md`) |
 | T-005A | VERIFIED | Independent QA | PASS (RV-039; Manager accepted) | 2026-12-14 | `reports/reviews/RV-039.md` |
-| T-006 | TODO | — | — | — | — |
+| T-006 | READY | — | — | — | `prompts/task-006.md` |
+| T-006A | BLOCKED | — | — | — | Hosted CI activation; owner must configure the D-023 remote |
 | T-007 | VERIFIED | Independent QA | PASS (final re-review RV-015; Manager accepted) | 2026-12-14 | `reports/reviews/RV-015.md` (prior: `RV-012.md`, `RV-013.md`) |
 | T-007A | VERIFIED | Independent QA | PASS via T-007B + final re-review RV-015 | 2026-12-14 | `reports/reviews/RV-013.md`, `RV-014.md`, `RV-015.md` |
 | T-007B | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-014.md` |
@@ -350,7 +351,8 @@ proposal until a reproducible baseline exists and the owner approves the gate.
 | T-018A | VERIFIED | Independent QA | PASS via T-018B; final re-review RV-049 | 2026-12-14 | `reports/reviews/RV-049.md` (prior: `RV-048.md`) |
 | T-018B | VERIFIED | Independent QA | PASS (RV-049; Manager accepted) | 2026-12-14 | `reports/reviews/RV-049.md` |
 | T-013B | VERIFIED | Independent QA | PASS (final re-review RV-035; Manager accepted) | 2026-12-14 | `reports/reviews/RV-035.md` (prior: `RV-021.md`) |
-| T-013C | READY | Independent QA | FAIL (RV51-SF-001/002) | 2026-12-15 | `reports/reviews/RV-051.md` |
+| T-013C | VERIFIED | Independent QA | PASS (final re-review RV-052; Manager accepted) | 2026-12-15 | `reports/reviews/RV-052.md` (prior: `RV-051.md`) |
+| T-013C1 | VERIFIED | Independent QA | PASS (RV-052; Manager accepted) | 2026-12-15 | `reports/reviews/RV-052.md` |
 | T-015 | VERIFIED | Independent QA | PASS (final re-review RV-034; Manager accepted) | 2026-12-14 | `reports/reviews/RV-034.md` (prior: `RV-022.md`, `RV-023.md`) |
 | T-015A | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-023.md` |
 | T-016 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-024.md` |
@@ -874,6 +876,18 @@ behaviours pass. Two suggestions: looseness of the inner report schema, and `Too
 plus registry lookup outside the runner guard. Real-model E2E is NOT RUN. Full findings:
 `reports/reviews/RV-051.md`.
 
+**T-013C1 review note (RV-052, 2026-12-15):** PASS (0 blockers, 0 should-fix, 0 suggestions).
+RV51-SF-001/002 and RV51-SUG-001/002 are independently confirmed resolved. Re-ran: evals suite 132
+passed; full suite 366 passed; Ruff/mypy clean (63 files); dataset validator `VALIDATION OK`; e2e CLI
+exit 0 with 5/5 cases, `mode=mock`, `evidenceClass=harness`, `notRun=real_model_e2e`, `model=null`;
+structure verifier exit 0. Reviewer probes: non-synthetic scenario -> exit 2 with stderr exactly
+`E_INVALID_SCENARIO_CORPUS` and no canary/`input_value`/traceback/path; BOM and truncated JSON ->
+exit 2 with no leak; duplicate IDs -> exit 2 with `E_DUPLICATE_SCENARIO_ID` and no payload; valid
+report accepted while missing identity, missing prompt entries, malformed totals, and malformed case
+are rejected; `ToolRun(mode="bogus")` -> `ValueError`; independent corpus hash `8a354d28...`
+unchanged. T-013C is ready for the Manager's final status. Real-model E2E remains NOT RUN. Full
+findings: `reports/reviews/RV-052.md`.
+
 **Manager acceptance (2026-12-15, after RV-050):** T-012 is `VERIFIED`. Manager final gate rerun
 independently on the clean tree at HEAD `39bfaf2`: web 16 files / 107 tests, lint/typecheck/build exit 0
 with no `APPLYSMART*` variables; AI suite 353 passed + 1 skipped; Ruff/mypy exit 0 (64 files);
@@ -889,6 +903,41 @@ must use the real web logger.
 `prompts/task-013C.md`. It is the last evaluation-layer prerequisite for T-030 and is executable without a
 model: the harness, schema, scoring, and report are proven by deterministic meta-tests, and the real-model
 block stays `NOT RUN` with no accuracy claim. T-006 remains `TODO`; T-010 stays `BLOCKED` on OQ-021.
+
+**Manager decision (2026-12-15, after RV-051 FAIL):** T-013C is `BLOCKED` and correction task T-013C1 is
+`READY` with `prompts/fix-T-013C-01.md`. I reproduced RV51-SF-001 myself on the clean tree at HEAD
+`1fc4acd` (synthetic canary, repository mounted read-only): exit 1, traceback present, and
+`input_value='CANARY_REAL_RESUME_VALUE not synthetic'` echoed to stderr — a real leak path and a breach
+of the documented invalid-corpus exit 2. No `VERIFIED` gate is run for T-013C. RV51-SUG-001/002 are in the
+same files, so they are carried as **required** T-013C1 scope rather than deferred. The reviewer's other
+evidence stays green (evals 124, full 366, Ruff/mypy, validator, CLI 5/5, `STRUCTURE OK`), so the fix is
+narrow: parsing-error confinement, four missing tests, and schema/mode tightening. T-006 remains `TODO`;
+T-010 stays `BLOCKED` on OQ-021.
+
+**Manager acceptance (2026-12-15, after RV-052):** T-013C and T-013C1 are `VERIFIED`. Manager final gate
+rerun independently on the tree at HEAD `1fc4acd` plus the reviewed T-013C1 changes: evals suite **132
+passed**; full mounted suite **366 passed**; Ruff/mypy exit 0 (63 files); dataset validator `VALIDATION
+OK`; e2e CLI exit 0 with `cases=5 passed=5 failed=0`, `mode=mock`, `evidenceClass=harness`,
+`notRun=["real_model_e2e"]`; contract check `Contracts are up to date.`; `STRUCTURE OK`. My own probe
+suite (23/23) confirmed: invalid corpus exits 2 with `E_INVALID_SCENARIO_CORPUS` and no canary,
+`input_value`, traceback, or path; BOM and truncated JSON exit 2 with no leak; duplicate IDs exit 2 with
+`E_DUPLICATE_SCENARIO_ID`; report validation rejects a missing `dataset.sha256`, missing
+`promptRegistry.entries`, non-integer totals, and a case missing `latencyMs`; `ToolRun(mode="bogus")`
+raises; `get("no_such_tool")` raises `UnknownToolError`; raising-then-good adapters yield
+`failed,passed` with `E_ADAPTER_ERROR` only; and the corpus SHA-256 is unchanged at
+`8a354d2824918b480b26c009b93f5593fa84fa54b8759d2d9f925ec969096ef6`. Real-model E2E stays `NOT RUN`
+(T-017/T-046); no accuracy is claimed.
+
+**Manager decision (2026-12-15, after RV-052):** T-006 is activated `READY` with `prompts/task-006.md`.
+It is the only executable task remaining: every Phase 2/3 task is gated by T-010/OQ-021. Because no Git
+remote exists (D-023 owner action) and no network access is authorized, hosted-runner execution and a
+real YAML parse cannot be verified now, so the Manager splits the task: **T-006** delivers and verifies
+the provider-neutral pipeline, scan gates, lockfile check, secret scan, workflow definition, and
+structural lint locally/offline; **T-006A** (hosted activation) is `BLOCKED` until the owner configures
+the remote. OQ-013 remains open with the owner, but the workflow follows the D-023 private-GitHub
+decision and the pipeline script is provider-neutral, so a provider change would replace only the YAML
+wrapper. No gate or threshold is weakened; SHA/digest pinning is explicitly deferred to T-006A because
+the host cannot resolve them offline.
 
 **Manager acceptance (2026-12-14, after RV-049):** T-018, T-018A, and T-018B are `VERIFIED`. Manager
 final gate rerun independently on the clean tree at HEAD `00fb8ed`: prompt modules 28 passed; full AI
@@ -1164,11 +1213,14 @@ and T-004 is re-reviewed.
 | T-018A | Manager, after RV-049 PASS | 2026-12-14 | Completed via T-018B; RV-047 findings re-verified in RV-048 and closed by the final re-review |
 | T-018B | Manager, after RV-049 PASS | 2026-12-14 | Independent review + Manager final gate (released v1.0.0 restored and pinned; renderability guard verified; AI 344+1; `STRUCTURE OK`) |
 | T-012 | Manager, after RV-050 PASS | 2026-12-15 | Independent review + Manager final gate (web 107 tests/lint/typecheck/build, AI 353+1, Ruff/mypy exit 0, `STRUCTURE OK`, live Mode A healthy with allowlisted JSON events and 0 restarts); 4 suggestions carried into T-024 |
+| T-013C | Manager, after RV-052 PASS | 2026-12-15 | Independent review + Manager final gate (evals 132, full 366, Ruff/mypy exit 0, validator OK, CLI 5/5, `STRUCTURE OK`, contract check clean, corpus hash unchanged, 23/23 independent probes including value-free invalid-corpus exit 2); hosted CI N/A |
+| T-013C1 | Manager, after RV-052 PASS | 2026-12-15 | Independent review + Manager final gate (same gate; `RV51-SF-001/002` and `RV51-SUG-001/002` independently confirmed resolved) |
 | T-014A | Manager, after RV-046 PASS | 2026-12-14 | Independent review + Manager final gate (Mode A/B/C config assertions, ai-only bridge + extra_hosts, live `/api/version` 200 with 3 models and no pull, allowlist/limits probes, AI 316+1, Ruff/mypy exit 0, web 97 tests/lint/typecheck/build, `STRUCTURE OK`); 1 suggestion carried into T-024 |
 
 Remaining blocked tasks: T-010 (OQ-021 unresolved: hashed IP buckets), T-017 (hardware and benchmark
-execution), T-013E, T-013F, and the deferred Phase 6 tasks T-053–T-057. T-013C is `READY` with
-`prompts/task-013C.md`; T-006 remains `TODO` until the Manager marks it `READY`.
+execution), T-013E, T-013F, T-006A (hosted CI; owner must configure the D-023 remote), and the deferred
+Phase 6 tasks T-053–T-057. T-006 is `READY` with `prompts/task-006.md`; T-013C/T-013C1 are `VERIFIED`
+(RV-052).
 
 ### 8.6 Review debt
 
@@ -1213,6 +1265,10 @@ execution), T-013E, T-013F, and the deferred Phase 6 tasks T-053–T-057. T-013C
 | Developer message not byte-identical (RV47-SUG-001) | The hash guarantee does not cover the rendered instruction text | AI Coder | **Resolved by T-018A** (RV-048 confirmed; schema moved to the user message, 1.1.0 + lock) |
 | Confinement not asserted (RV47-SUG-002) | The control does not prove per-field content placement | AI Coder | **Resolved by T-018A** (RV-048 confirmed; invariant + tamper test) |
 | Released prompt version rewritten (RV48-SF-001) | Prompt history is untrustworthy: v1.0.0 content and hash changed after release | AI Coder | **Resolved by T-018B** (RV-049 PASS; bytes restored and pinned, guard added) |
+| Rejected scenario input echoed with exit 1 (RV51-SF-001) | An invalid evaluation file leaks its rejected text in a traceback and violates the documented exit-2 contract | AI Coder | **Resolved by T-013C1** (RV-052 PASS; value-free exit 2 verified) |
+| Required E2E test cases missing (RV51-SF-002) | Duplicate-ID, containment, negative unsupported-claims, and unknown-tool behaviour has no regression protection | AI Coder | **Resolved by T-013C1** (RV-052 PASS; 17 e2e tests) |
+| Report schema accepts malformed blocks (RV51-SUG-001) | A report without dataset identity or prompt entries still validates | AI Coder | **Resolved by T-013C1** (RV-052 PASS) |
+| Un-typed adapter mode + unguarded registry lookup (RV51-SUG-002) | A registry change could abort a whole corpus run; mode is free-form | AI Coder | **Resolved by T-013C1** (RV-052 PASS) |
 | Owner acceptance of local Mode A deployment | Running stack is unverified by the owner; UI/UX feedback is outstanding | Owner | Before any UI task is marked accepted |
 | Compose default profile + Redis root (RV38-SF-001/002) | `docker compose up` does not start `web`; Redis runs as root contrary to documented hardening | Platform Coder | **Resolved by T-005A** (RV-039 PASS; Manager gate) |
 | Ollama stub image unpinned (RV38-SUG-001) | `image: ollama/ollama` is a floating reference for a declared stub | Platform Coder | When registry access is authorized (T-017 / D-009) |

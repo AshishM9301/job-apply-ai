@@ -28,13 +28,13 @@ board remains unchanged until the Manager records it.
 | Status | Count |
 |---|---:|
 | `READY` | 1 |
-| `TODO` | 30 |
-| `BLOCKED` | 9 |
+| `TODO` | 29 |
+| `BLOCKED` | 10 |
 | `IN_PROGRESS` | 0 |
 | `IMPLEMENTED` | 0 |
 | `IN_REVIEW` | 0 |
-| `VERIFIED` | 39 |
-| **Total** | **79** |
+| `VERIFIED` | 41 |
+| **Total** | **81** |
 
 ### Phase summary
 
@@ -76,15 +76,18 @@ gates model-dependent quality work. Tool tasks depend on the relevant evaluation
 the harness. T-014A (native Windows Ollama, D-040) precedes T-017 so real-model runs use the owner's
 existing engine and models.
 
-**Current bottleneck:** T-013C (end-to-end AI evaluation suite) is `READY` with
-`prompts/task-013C.md`; it is the last evaluation-layer prerequisite for T-030 and can proceed without a
-model (harness-only with an explicitly `NOT RUN` real-model block). T-012 is `VERIFIED` (RV-050), so the
-logging/metrics gate before AI data handling is satisfied. T-018 is `VERIFIED` (RV-049) and T-014A is
-`VERIFIED` (RV-046). T-010 remains `BLOCKED` on `OQ-021` (hashed IP bucket approval), which still gates
-the job-runtime chain `T-024 → T-026 → T-030`. T-004, T-004A, T-005, T-005A, T-008, T-009, T-011, T-011A,
-T-012, T-014, T-014A, T-018, T-018A, T-018B, T-013B, T-013D, and T-013D1 are `VERIFIED`; T-006 remains
-`TODO` (not selected). The first complete mock slice is gated by T-010 → T-024 → T-026 → T-030, then
-T-025/T-028/T-029 → T-039.
+**Current bottleneck:** T-006 (CI baseline and dependency/security scanning) is `READY` with
+`prompts/task-006.md`, and it is the only executable task left in the current board: every Phase 2/3
+task is gated by T-010, which is blocked on `OQ-021`. T-013C and T-013C1 are `VERIFIED` (RV-052), so the
+last evaluation-layer prerequisite for T-030 is satisfied (harness-only, real-model `NOT RUN`). T-012 is
+`VERIFIED` (RV-050), so the logging/metrics gate before AI data handling is satisfied. T-018 is
+`VERIFIED` (RV-049) and T-014A is `VERIFIED` (RV-046). T-006 is split so that hosted-runner activation
+(`T-006A`) stays `BLOCKED` on the owner configuring the D-023 remote and confirming OQ-013; T-006 itself
+delivers and verifies the pipeline, scans, gate logic, and workflow definition locally/offline. T-010
+remains `BLOCKED` on `OQ-021` (hashed IP bucket approval), which still gates the job-runtime chain
+`T-024 → T-026 → T-030`. T-004, T-004A, T-005, T-005A, T-008, T-009, T-011, T-011A, T-012, T-013C,
+T-013C1, T-014, T-014A, T-018, T-018A, T-018B, T-013B, T-013D, and T-013D1 are `VERIFIED`. The first
+complete mock slice is gated by T-010 → T-024 → T-026 → T-030, then T-025/T-028/T-029 → T-039.
 
 ### Local deployment status (2026-12-15)
 
@@ -527,28 +530,51 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-006 — CI baseline and dependency/security scanning
 
-- **Status:** `TODO`
+- **Status:** `READY`
+- **Prompt:** `prompts/task-006.md`
+- **Dependencies:** T-002, T-003, T-004 (all `VERIFIED`)
+- **Implementation:** `reports/implementation/T-006.md` (to be written)
+- **Review:** Pending
 - **Objective:** Add CI that runs structure, lint, typecheck, unit/contract tests, and dependency/
   secret/image scans without a GPU or network model.
-- **Requirements:** NFR-DEV-004, NFR-SEC-012, NFR-EVAL-005
-- **Dependencies:** T-002, T-003, T-004
-- **Scope:** Provider-neutral `scripts/ci.ps1`; CI workflow (GitHub Actions assumed unless OQ-013
-  specifies otherwise); pnpm audit, pip-audit, secret scan, lockfile check, contract drift check;
-  a fast-evaluation hook that runs the deterministic suites when they exist (T-013F owns the gate);
-  fail on high/critical findings.
-- **Allowed paths:** `.github/workflows/**`, `scripts/ci.ps1`, `package.json`, `services/ai/**/pyproject.toml`
-  (CI config only)
+- **Requirements:** NFR-DEV-004, NFR-SEC-012, NFR-EVAL-005, D-023
+- **Scope:** Provider-neutral `scripts/ci.ps1`; a GitHub Actions workflow under the D-023 private-GitHub
+  decision; `pnpm audit`, pip-audit, secret scan, lockfile check, contract drift check; a fast-evaluation
+  hook that runs the deterministic suites when they exist (T-013F owns the gate); fail on high/critical
+  findings. **Manager split (2026-12-15):** hosted-runner activation on a clean checkout moves to
+  `T-006A` (blocked on the owner configuring the D-023 remote); T-006 delivers and verifies the
+  pipeline, scans, gate logic, and workflow definition locally/offline.
+- **Allowed paths:** `.github/workflows/**`, `scripts/ci.ps1`, `scripts/ci/**`, `package.json`,
+  `services/ai/**/pyproject.toml` (CI config only), `reports/implementation/T-006.md`
 - **Out of scope:** Deployment, GPU benchmarks, live model tests, release signing, evaluation metric
-  implementation.
-- **Acceptance criteria:** CI runs on a clean checkout; no secrets required; no live model/network;
-  contract drift fails; high/critical dependency findings fail; the fast-evaluation hook is present
-  and skips cleanly until suites exist; artifacts/logs contain no payloads.
-- **Required tests:** Run `scripts/ci.ps1` locally; workflow syntax check; intentionally break contract
-  generation to confirm failure; scan result review.
-- **Privacy/security:** No real data in CI; pinned actions; least-privilege token.
+  implementation, installing new dependencies, hosted-runner execution (T-006A).
+- **Acceptance criteria:** The local pipeline runs the documented gates green and emits machine-readable
+  status; no secrets required; no live model; contract drift fails; a seeded high/critical dependency
+  finding fails (fixture-tested); the secret scan detects a seeded fake secret and ignores allowlisted
+  placeholders; the fast-evaluation hook runs the deterministic suites and skips cleanly when absent;
+  the workflow is least-privilege, action-pinned, and passes the structural lint; artifacts/logs contain
+  no payloads. Hosted execution is explicitly `NOT RUN` and owned by T-006A.
+- **Required tests:** Run `scripts/ci.ps1 -Offline` on the working tree; per-step negative tests with
+  fixtures (drift, high/critical audit finding, seeded secret, unpinned action, over-broad permission);
+  workflow structural lint; scan-status reporting; no-network assertion for the deterministic steps.
+- **Privacy/security:** No real data in CI; pinned actions; least-privilege token; no secret values in
+  output; scan fixtures use obvious fake values only.
 - **Performance:** CI time target is informational; no product claim.
-- **Deliverables:** CI config, local script, scan baseline,
-  `reports/implementation/T-006.md`.
+- **Deliverables:** CI config, local script, scan baseline, `reports/implementation/T-006.md`.
+
+#### T-006A — Hosted CI activation
+
+- **Status:** `BLOCKED` (owner must configure the D-023 private-GitHub remote; OQ-013 confirmation)
+- **Prompt:** none yet (generated when unblocked)
+- **Dependencies:** T-006, D-023 owner action
+- **Objective:** Run the T-006 workflow on a clean checkout on the hosted runner and record the run.
+- **Scope:** First hosted run, branch protection/required checks, artifact retention, and a recorded
+  green/red baseline; no new pipeline logic.
+- **Out of scope:** Changing the T-006 gates or thresholds; deployment.
+- **Acceptance criteria:** A hosted run on a clean checkout executes the T-006 pipeline, required checks
+  are enforced, and the run log contains no secrets or payloads.
+- **Privacy/security:** Owner-owned remote; least-privilege token; no secrets in logs.
+- **Deliverables:** Hosted run evidence, `reports/implementation/T-006A.md`.
 
 #### T-007 — Contract pipeline (Pydantic → JSON Schema → Zod/TypeScript)
 
@@ -916,11 +942,22 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-013C - End-to-end AI evaluation suite
 
-- **Status:** `READY`
-- **Prompt:** `prompts/task-013C.md`
+- **Status:** `VERIFIED` (via T-013C1; final re-review RV-052 PASS)
+- **Prompt:** `prompts/task-013C.md`; correction `prompts/fix-T-013C-01.md`
 - **Dependencies:** T-013B (`VERIFIED`)
-- **Implementation:** `reports/implementation/T-013C.md` (to be written)
-- **Review:** Pending
+- **Implementation:** `reports/implementation/T-013C.md`, `T-013C1.md`
+- **Reviews:** `reports/reviews/RV-051.md` (FAIL: `RV51-SF-001` rejected input echoed with exit 1;
+  `RV51-SF-002` four required tests missing; `RV51-SUG-001/002`), `RV-052.md` (T-013C1 PASS; covers
+  T-013C)
+- **Verification:** RV-052 PASS and Manager final gate on 2026-12-15: evals suite 132 passed; full
+  mounted suite 366 passed; Ruff/mypy exit 0 (63 files); dataset validator `VALIDATION OK`; e2e CLI exit 0
+  with 5/5 cases, `mode=mock`, `evidenceClass=harness`, `notRun=["real_model_e2e"]`; `STRUCTURE OK`.
+  Independent Manager probes (23/23): invalid corpus 2 with `E_INVALID_SCENARIO_CORPUS` and no
+  canary/`input_value`/traceback/path; BOM and truncated JSON 2 with no leak; duplicate IDs 2 with
+  `E_DUPLICATE_SCENARIO_ID`; report schema rejects missing `dataset.sha256`, missing
+  `promptRegistry.entries`, non-integer totals, and a case missing `latencyMs`; `ToolRun(mode="bogus")`
+  raises; `get("no_such_tool")` raises `UnknownToolError`; raising-then-good adapters yield
+  `failed,passed`; corpus SHA-256 `8a354d28…6ef6` unchanged.
 - **Objective:** Evaluate complete tool workflows from original raw inputs and score final AI output,
   evidence, latency, tokens, and cost.
 - **Requirements:** NFR-EVAL-002, NFR-EVAL-007, NFR-EVAL-008, NFR-EVAL-013, D-038
@@ -941,6 +978,46 @@ implement the evaluation infrastructure itself and are verified by their own met
 - **Performance:** Measures and reports; does not assume targets.
 - **Deliverables:** E2E suite, runner, report schema, tests,
   `reports/implementation/T-013C.md`.
+
+#### T-013C1 — E2E harness: value-free scenario rejection and regression coverage
+
+- **Status:** `VERIFIED`
+- **Prompt:** `prompts/fix-T-013C-01.md`
+- **Parent:** T-013C (`VERIFIED` via this task)
+- **Dependencies:** T-013C implementation present; T-013B (`VERIFIED`)
+- **Implementation:** `reports/implementation/T-013C1.md`
+- **Review:** `reports/reviews/RV-052.md` (PASS; 0 blockers, 0 should-fix, 0 suggestions)
+- **Verification:** RV-052 PASS and Manager final gate on 2026-12-15 (same gate as T-013C): evals 132
+  passed, full suite 366 passed, Ruff/mypy exit 0 (63 files), validator `VALIDATION OK`, CLI 5/5 exit 0,
+  `STRUCTURE OK`, corpus hash unchanged, 23/23 independent probes. `RV51-SF-001/002` and
+  `RV51-SUG-001/002` are all closed.
+- **Objective:** Stop invalid scenario files from echoing rejected input or exiting 1, restore the
+  documented exit-2 contract, add the four missing required tests, and tighten the report schema and
+  adapter-mode/lookup contract.
+- **Requirements:** NFR-EVAL-002, NFR-EVAL-007, NFR-EVAL-008, NFR-EVAL-013, NFR-PRIV-008, D-038
+- **Scope:** Catch `ValidationError`/parse errors per file in `load_scenarios` with value-free codes and
+  exit 2; no path, exception text, or `input_value` in output; duplicate-ID path unchanged; tighten
+  `REPORT_SCHEMA` to the documented block shape; constrain `ToolRun.mode` to `mock|real`; move registry
+  `get()` inside the guarded runner block; add duplicate-ID, containment, negative
+  unsupported-claims, unknown-tool, invalid-corpus, and report-identity tests.
+- **Allowed paths:** `services/ai/evals/suites/e2e/**`, `services/ai/evals/tests/**`,
+  `services/ai/evals/fixtures/**` (test-only; the `fixtures/e2e` corpus and hash are frozen),
+  `reports/implementation/T-013C1.md`
+- **Out of scope:** Real adapters and tool workflows (T-030–T-037), real-model runs (T-017/T-046),
+  browser E2E, datasets, evaluator metrics, harness report modules, app code, dependencies.
+- **Acceptance criteria:** No rejected input in stdout/stderr/report; invalid corpus exits 2 while a
+  failing scenario still exits 1; the four missing tests exist and assert behaviour; report validation
+  rejects missing dataset identity, missing prompt entries, and malformed case/total blocks;
+  `ToolRun.mode` constrained and a registry mismatch fails one case only; mock labelling unchanged;
+  all §6 commands pass; evals suite grows from 124; validator `VALIDATION OK`; corpus hash unchanged.
+- **Required tests:** Non-synthetic and malformed JSON files exit 2 with no canary/traceback/path;
+  duplicate IDs exit 2; raising adapter followed by a good scenario yields `failed,passed`; negative
+  unsupported-claims path; `get("no_such_tool")` typed error; report identity rejections; mode
+  constraint; full-suite, Ruff/mypy, validator, CLI, and structure regressions.
+- **Privacy/security:** Synthetic canary only; no payload or path in errors; no network/model/tool
+  execution; sentinel enforcement must not be weakened.
+- **Performance:** No model or cost claim; record suite runtime only.
+- **Deliverables:** Corrected e2e suite and tests, `reports/implementation/T-013C1.md`.
 
 #### T-013D — Adversarial and security evaluation suite
 

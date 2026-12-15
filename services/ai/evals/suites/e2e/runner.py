@@ -24,8 +24,9 @@ class ScenarioCase:
 
 
 async def _execute(scenario: RawScenario) -> ScenarioCase:
-    adapter = get(scenario.tool.value)
     try:
+        # A registry change after validation fails only this scenario.
+        adapter = get(scenario.tool.value)
         run = await asyncio.wait_for(
             adapter.run(scenario), timeout=scenario.limits.deadlineMs / 1000
         )

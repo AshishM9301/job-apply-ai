@@ -2,7 +2,7 @@
 
 import asyncio
 import hashlib
-from typing import Any
+from typing import Any, Literal
 
 from suites.e2e.schema import RawScenario
 from suites.e2e.types import EvidenceRef, ToolRun, Usage
@@ -49,7 +49,7 @@ def _output(scenario: RawScenario) -> dict[str, Any]:
 class FakeToolAdapter:
     """Scripted adapter: output is derived only from expected fields."""
 
-    mode = "mock"
+    mode: Literal["mock", "real"] = "mock"
 
     def __init__(self, tool: str) -> None:
         self.tool = tool

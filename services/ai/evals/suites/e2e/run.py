@@ -15,6 +15,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from pydantic import ValidationError
+
 # Importing the package registers the deterministic fake adapters.
 from suites.e2e import registry  # noqa: F401
 from suites.e2e.registry import get, registered
@@ -32,7 +34,13 @@ def load_scenarios(directory: Path) -> tuple[list[RawScenario], list[str]]:
     seen: set[str] = set()
     failures: list[str] = []
     for path in sorted(directory.glob("*.json")):
-        scenario = RawScenario.model_validate_json(path.read_text(encoding="utf-8"))
+        try:
+            scenario = RawScenario.model_validate_json(path.read_text(encoding="utf-8"))
+        except (ValidationError, OSError, UnicodeDecodeError, ValueError):
+            # Never format, re-raise, or echo the exception: its input_value and
+            # file content are untrusted raw scenario text.
+            failures.append("E_INVALID_SCENARIO_CORPUS")
+            continue
         if scenario.id in seen:
             failures.append("E_DUPLICATE_SCENARIO_ID")
             continue
@@ -76,7 +84,9 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     scenarios, load_failures = load_scenarios(directory)
     if not scenarios or load_failures:
-        print("E_INVALID_SCENARIO_CORPUS", file=sys.stderr)
+        # Exactly one deterministic, value-free code per distinct problem.
+        codes = sorted(set(load_failures)) or ["E_INVALID_SCENARIO_CORPUS"]
+        print(" ".join(codes), file=sys.stderr)
         return 2
 
     identities = {(item.datasetId, item.datasetVersion) for item in scenarios}
