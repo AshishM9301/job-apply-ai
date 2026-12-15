@@ -338,7 +338,7 @@ proposal until a reproducible baseline exists and the owner approves the gate.
 | T-010 | BLOCKED | Independent QA | — (OQ-021 unresolved: hashed IP buckets) | 2026-12-14 | — |
 | T-011 | VERIFIED | Independent QA | PASS (final re-review RV-045; Manager accepted) | 2026-12-14 | `reports/reviews/RV-045.md` (prior: `RV-043.md`, `RV-044.md`) |
 | T-011A | VERIFIED | Independent QA | PASS (RV-044; Manager accepted) | 2026-12-14 | `reports/reviews/RV-044.md` |
-| T-012 | READY | Independent QA | PASS | 2026-12-15 | `reports/reviews/RV-050.md` |
+| T-012 | VERIFIED | Independent QA | PASS (RV-050; Manager accepted; 4 suggestions carried) | 2026-12-15 | `reports/reviews/RV-050.md` |
 | T-013 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-016.md` |
 | T-013A | VERIFIED | Independent QA | PASS (final re-review RV-020; Manager accepted) | 2026-12-14 | `reports/reviews/RV-020.md` (prior: `RV-017.md`, `RV-018.md`) |
 | T-013A1 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-018.md` |
@@ -350,6 +350,7 @@ proposal until a reproducible baseline exists and the owner approves the gate.
 | T-018A | VERIFIED | Independent QA | PASS via T-018B; final re-review RV-049 | 2026-12-14 | `reports/reviews/RV-049.md` (prior: `RV-048.md`) |
 | T-018B | VERIFIED | Independent QA | PASS (RV-049; Manager accepted) | 2026-12-14 | `reports/reviews/RV-049.md` |
 | T-013B | VERIFIED | Independent QA | PASS (final re-review RV-035; Manager accepted) | 2026-12-14 | `reports/reviews/RV-035.md` (prior: `RV-021.md`) |
+| T-013C | READY | Independent QA | FAIL (RV51-SF-001/002) | 2026-12-15 | `reports/reviews/RV-051.md` |
 | T-015 | VERIFIED | Independent QA | PASS (final re-review RV-034; Manager accepted) | 2026-12-14 | `reports/reviews/RV-034.md` (prior: `RV-022.md`, `RV-023.md`) |
 | T-015A | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-023.md` |
 | T-016 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-024.md` |
@@ -857,6 +858,38 @@ request IDs are validated/replaced. Suggestions: no `http.request` event on an u
 the correlation test rebuilds the web event with the AI logger. PS7/Node22 debt remains. Full
 findings: `reports/reviews/RV-050.md`.
 
+**T-013C review note (RV-051, 2026-12-15):** FAIL with 2 should-fix. Independently verified in the
+container: evals suite 124 passed; full suite 366 passed; Ruff/mypy clean (63 files); dataset validator
+`VALIDATION OK`; e2e CLI exit 0 with 5/5 cases, `mode=mock`, `evidenceClass=harness`,
+`notRun=real_model_e2e`, `model=null`, dataset block with sha256, 2 prompt entries, Wilson aggregates
+with n=5, and no payload leak; structure verifier exit 0. The raw-input schema rejects
+preprocessed/non-synthetic/extra fields, the registry is typed, the runner contains failures with
+code-only reasons, scoring reuses the existing Wilson/claim metrics, and the report rejects
+real-mode identity gaps. **RV51-SF-001**: an invalid scenario file is uncaught - the CLI exits 1 with
+a Pydantic traceback that echoes the rejected input value to stderr (probe:
+`input_value='CANARY_REAL_RESUME_VALUE not synthetic'`), instead of a value-free exit 2.
+**RV51-SF-002**: required test cases are missing (duplicate IDs, cross-scenario containment,
+negative unsupported-claims scoring, registry unknown-tool), though my probes confirm all four
+behaviours pass. Two suggestions: looseness of the inner report schema, and `ToolRun.mode` typing
+plus registry lookup outside the runner guard. Real-model E2E is NOT RUN. Full findings:
+`reports/reviews/RV-051.md`.
+
+**Manager acceptance (2026-12-15, after RV-050):** T-012 is `VERIFIED`. Manager final gate rerun
+independently on the clean tree at HEAD `39bfaf2`: web 16 files / 107 tests, lint/typecheck/build exit 0
+with no `APPLYSMART*` variables; AI suite 353 passed + 1 skipped; Ruff/mypy exit 0 (64 files);
+`STRUCTURE OK`. Live Mode A: all three services healthy, restart counts 0, `/health` 200, and the last
+application events are `{"durationMs":…,"event":"http.request","level":"INFO","requestId":"req_…",
+"service":"ai","status":"2xx","ts":…}` — allowlisted keys only, with no request path, uvicorn access
+line, body, password, or traceback. The four suggestions are non-blocking and are carried as **required**
+T-024 scope rather than dropped: 5xx must also emit one `http.request` event, the route label must be
+classified from known prefixes, 400/405/422 must map to their documented codes, and the correlation test
+must use the real web logger.
+
+**Manager decision (2026-12-15, after RV-050):** T-013C is activated `READY` with
+`prompts/task-013C.md`. It is the last evaluation-layer prerequisite for T-030 and is executable without a
+model: the harness, schema, scoring, and report are proven by deterministic meta-tests, and the real-model
+block stays `NOT RUN` with no accuracy claim. T-006 remains `TODO`; T-010 stays `BLOCKED` on OQ-021.
+
 **Manager acceptance (2026-12-14, after RV-049):** T-018, T-018A, and T-018B are `VERIFIED`. Manager
 final gate rerun independently on the clean tree at HEAD `00fb8ed`: prompt modules 28 passed; full AI
 suite 344 passed + 1 skipped; Ruff/mypy exit 0 (59 files); `STRUCTURE OK`. My own probe confirmed
@@ -1130,12 +1163,12 @@ and T-004 is re-reviewed.
 | T-018 | Manager, after RV-049 PASS | 2026-12-14 | Independent review + Manager final gate (prompt modules 28 passed, AI 344+1, Ruff/mypy exit 0, `STRUCTURE OK`); probe: released v1.0.0 hash, lock OK, guard typed, default 1.1.0 assembly |
 | T-018A | Manager, after RV-049 PASS | 2026-12-14 | Completed via T-018B; RV-047 findings re-verified in RV-048 and closed by the final re-review |
 | T-018B | Manager, after RV-049 PASS | 2026-12-14 | Independent review + Manager final gate (released v1.0.0 restored and pinned; renderability guard verified; AI 344+1; `STRUCTURE OK`) |
+| T-012 | Manager, after RV-050 PASS | 2026-12-15 | Independent review + Manager final gate (web 107 tests/lint/typecheck/build, AI 353+1, Ruff/mypy exit 0, `STRUCTURE OK`, live Mode A healthy with allowlisted JSON events and 0 restarts); 4 suggestions carried into T-024 |
 | T-014A | Manager, after RV-046 PASS | 2026-12-14 | Independent review + Manager final gate (Mode A/B/C config assertions, ai-only bridge + extra_hosts, live `/api/version` 200 with 3 models and no pull, allowlist/limits probes, AI 316+1, Ruff/mypy exit 0, web 97 tests/lint/typecheck/build, `STRUCTURE OK`); 1 suggestion carried into T-024 |
 
 Remaining blocked tasks: T-010 (OQ-021 unresolved: hashed IP buckets), T-017 (hardware and benchmark
-execution), T-013E, T-013F, and the deferred Phase 6 tasks T-053–T-057. T-012 is `READY` with
-`prompts/task-012.md`; T-006 and T-013C are unblocked structurally but remain `TODO` until the Manager
-marks them `READY`.
+execution), T-013E, T-013F, and the deferred Phase 6 tasks T-053–T-057. T-013C is `READY` with
+`prompts/task-013C.md`; T-006 remains `TODO` until the Manager marks it `READY`.
 
 ### 8.6 Review debt
 
@@ -1172,6 +1205,10 @@ marks them `READY`.
 | Native Ollama host prerequisites (T-014A) | Container cannot reach the engine unless `OLLAMA_HOST=0.0.0.0:11434`; exposing 11434 beyond the Docker subnet leaks the engine to the LAN | Owner | Before Mode B connectivity can be demonstrated |
 | Mode B live connectivity evidence | Real-model work cannot be validated in CI; the offline suite is the only automated evidence | AI Coder | T-017, before any real-model quality claim |
 | Mode B dev-script cleanup (RV46-SUG-001) | `dev.ps1 down` uses the base file only, so `applysmart-host-inference` can linger | Platform Coder | T-024 (with worker attachment; post-down network check) |
+| AI 5xx emits no request event (RV50-SUG-001) | Failures are invisible in the only operational signal | AI Coder | T-024 (log in `finally`/exception path + test) |
+| `route` label always "other" (RV50-SUG-002) | Latency metrics cannot be attributed to a route | AI Coder | T-024 (prefix classification, no path logged) |
+| 400/405/422 mapped to `E_INTERNAL` (RV50-SUG-003) | Validation/method errors are mislabelled in metrics and logs | AI Coder | T-024 (extend the status→code map) |
+| Correlation test rebuilt with AI logger (RV50-SUG-004) | Web-side correlation is not actually exercised | AI Coder | T-024 (assert the real web event) |
 | Registry collapses prompt versions (RV47-SF-001) | Versioned lookup and "latest" are wrong once a second version exists; T-026/T-030 record versions | AI Coder | **Resolved by T-018A** (RV-048 confirmed) |
 | Developer message not byte-identical (RV47-SUG-001) | The hash guarantee does not cover the rendered instruction text | AI Coder | **Resolved by T-018A** (RV-048 confirmed; schema moved to the user message, 1.1.0 + lock) |
 | Confinement not asserted (RV47-SUG-002) | The control does not prove per-field content placement | AI Coder | **Resolved by T-018A** (RV-048 confirmed; invariant + tamper test) |

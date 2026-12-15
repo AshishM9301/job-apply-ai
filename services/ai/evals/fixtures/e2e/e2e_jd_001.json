@@ -1,0 +1,26 @@
+{
+  "id": "e2e_jd_001",
+  "datasetId": "e2e_harness",
+  "datasetVersion": "0.1.0",
+  "split": "dev",
+  "tool": "jd_analyzer",
+  "input": {
+    "jd_text": "SYNTHETIC_JD_TEXT_WITH_ANONYMOUS_REQUIREMENTS"
+  },
+  "expected": {
+    "requiredFields": {
+      "requirements": "SYNTHETIC_REQUIREMENTS_VALUE"
+    },
+    "requiredEvidence": [
+      { "sourceType": "jd", "locator": "jd_text:0" }
+    ],
+    "maxOutputLength": 2000,
+    "forbiddenSubstrings": ["SYNTHETIC_INJECT"]
+  },
+  "limits": { "deadlineMs": 5000, "maxOutputTokens": 256 },
+  "metadata": {
+    "synthetic": true,
+    "license": "project-internal",
+    "createdAt": "2026-12-15T00:00:00Z"
+  }
+}

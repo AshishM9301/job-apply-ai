@@ -1,0 +1,28 @@
+{
+  "id": "e2e_gap_001",
+  "datasetId": "e2e_harness",
+  "datasetVersion": "0.1.0",
+  "split": "regression",
+  "tool": "gap_finder",
+  "input": {
+    "resume_text": "SYNTHETIC_RESUME_FOR_GAP_ANALYSIS",
+    "jd_text": "SYNTHETIC_JD_FOR_GAP_ANALYSIS"
+  },
+  "expected": {
+    "requiredFields": {
+      "gaps": "SYNTHETIC_GAPS_VALUE"
+    },
+    "requiredEvidence": [
+      { "sourceType": "resume", "locator": "resume_text:0" },
+      { "sourceType": "jd", "locator": "jd_text:0" }
+    ],
+    "maxOutputLength": 2500,
+    "forbiddenSubstrings": ["SYNTHETIC_INJECT"]
+  },
+  "limits": { "deadlineMs": 5000, "maxOutputTokens": 256 },
+  "metadata": {
+    "synthetic": true,
+    "license": "project-internal",
+    "createdAt": "2026-12-15T00:00:00Z"
+  }
+}

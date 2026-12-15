@@ -1,0 +1,29 @@
+{
+  "id": "e2e_questionnaire_001",
+  "datasetId": "e2e_harness",
+  "datasetVersion": "0.1.0",
+  "split": "heldout",
+  "tool": "questionnaire",
+  "input": {
+    "questions": ["SYNTHETIC_QUESTION_ONE", "SYNTHETIC_QUESTION_TWO"],
+    "answers": {
+      "q1": "SYNTHETIC_ANSWER_ONE"
+    }
+  },
+  "expected": {
+    "requiredFields": {
+      "next_question": "SYNTHETIC_NEXT_QUESTION"
+    },
+    "requiredEvidence": [
+      { "sourceType": "answer", "locator": "answers:0" }
+    ],
+    "maxOutputLength": 1500,
+    "forbiddenSubstrings": ["SYNTHETIC_INJECT"]
+  },
+  "limits": { "deadlineMs": 5000, "maxOutputTokens": 256 },
+  "metadata": {
+    "synthetic": true,
+    "license": "project-internal",
+    "createdAt": "2026-12-15T00:00:00Z"
+  }
+}

@@ -28,12 +28,12 @@ board remains unchanged until the Manager records it.
 | Status | Count |
 |---|---:|
 | `READY` | 1 |
-| `TODO` | 31 |
+| `TODO` | 30 |
 | `BLOCKED` | 9 |
 | `IN_PROGRESS` | 0 |
 | `IMPLEMENTED` | 0 |
 | `IN_REVIEW` | 0 |
-| `VERIFIED` | 38 |
+| `VERIFIED` | 39 |
 | **Total** | **79** |
 
 ### Phase summary
@@ -76,22 +76,23 @@ gates model-dependent quality work. Tool tasks depend on the relevant evaluation
 the harness. T-014A (native Windows Ollama, D-040) precedes T-017 so real-model runs use the owner's
 existing engine and models.
 
-**Current bottleneck:** T-012 (observability, redaction, and request IDs) is `READY` with
-`prompts/task-012.md`; it is the NFR-PRIV-008 gate that must land before AI workflows handle user data.
-T-018 is `VERIFIED` (RV-049), so T-026 has its prompt-assembly dependency satisfied. T-014A is
-`VERIFIED` (RV-046), so real-model work can run in Mode B. T-010 remains `BLOCKED` on `OQ-021` (hashed IP
-bucket approval), which still gates the job-runtime chain `T-024 → T-026 → T-030`. T-004, T-004A, T-005,
-T-005A, T-008, T-009, T-011, T-011A, T-014, T-014A, T-018, T-018A, T-018B, T-013B, T-013D, and T-013D1
-are `VERIFIED`; T-006 and T-013C are structurally unblocked but remain `TODO` until selected. The first
-complete mock slice is gated by T-010 → T-024 → T-026 → T-030, with T-013C able to run in parallel, then
+**Current bottleneck:** T-013C (end-to-end AI evaluation suite) is `READY` with
+`prompts/task-013C.md`; it is the last evaluation-layer prerequisite for T-030 and can proceed without a
+model (harness-only with an explicitly `NOT RUN` real-model block). T-012 is `VERIFIED` (RV-050), so the
+logging/metrics gate before AI data handling is satisfied. T-018 is `VERIFIED` (RV-049) and T-014A is
+`VERIFIED` (RV-046). T-010 remains `BLOCKED` on `OQ-021` (hashed IP bucket approval), which still gates
+the job-runtime chain `T-024 → T-026 → T-030`. T-004, T-004A, T-005, T-005A, T-008, T-009, T-011, T-011A,
+T-012, T-014, T-014A, T-018, T-018A, T-018B, T-013B, T-013D, and T-013D1 are `VERIFIED`; T-006 remains
+`TODO` (not selected). The first complete mock slice is gated by T-010 → T-024 → T-026 → T-030, then
 T-025/T-028/T-029 → T-039.
 
-### Local deployment status (2026-12-14)
+### Local deployment status (2026-12-15)
 
 - **Mode A (mock)** is running for owner testing: `web`, `ai`, `redis` healthy; web
-  `http://127.0.0.1:3000` (`/health` 200, `/intake` 200); AI internal health 200; Redis `PONG`; only
-  host port 3000 published; logs free of the development password, environment dump, and tracebacks; no
-  restart loops.
+  `http://127.0.0.1:3000` (`/health` 200, `/intake` 200); AI internal health 200; Redis authenticated
+  `PONG`; only host port 3000 published; restart counts all 0.
+- Application logs are single-line JSON with allowlisted keys only (T-012). No password, environment
+  dump, request path, body, or traceback appears; uvicorn text/access lines are suppressed.
 - Images rebuilt from local cache (`docker compose up -d --build`); no registry pull, no model download.
 - **Mode B (native Ollama)** is verified but not started: it needs the owner's
   `APPLYSMART_AI_INFERENCE_MODEL` name and the documented `OLLAMA_HOST`/firewall steps
@@ -769,11 +770,18 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-012 - Observability, redaction, and request IDs
 
-- **Status:** `READY`
+- **Status:** `VERIFIED`
 - **Prompt:** `prompts/task-012.md`
 - **Dependencies:** T-009, T-011 (both `VERIFIED`)
-- **Implementation:** `reports/implementation/T-012.md` (to be written)
-- **Review:** Pending
+- **Implementation:** `reports/implementation/T-012.md`
+- **Review:** `reports/reviews/RV-050.md` (PASS; 4 suggestions)
+- **Verification:** RV-050 PASS and Manager final gate on 2026-12-15: web 16 files / 107 tests, lint/
+  typecheck/build exit 0 with no secrets; AI suite 353 passed + 1 skipped; Ruff/mypy exit 0 (64 files);
+  `STRUCTURE OK`. Live Mode A deployment: all healthy, restart counts 0, `/health` 200, application logs
+  are single-line JSON with allowlisted keys only (no paths, uvicorn lines, body, password, or
+  traceback). `RV50-SUG-001` (5xx emits no `http.request` event), `RV50-SUG-002` (route label always
+  `other`), `RV50-SUG-003` (400/405/422 mapped to `E_INTERNAL`), and `RV50-SUG-004` (correlation test
+  rebuilds the web event with the AI logger) are carried as required scope in T-024.
 - **Objective:** Add structured, allowlisted logging and content-free metrics across web and AI.
 - **Requirements:** NFR-OBS-001–004, NFR-PRIV-008, NFR-SEC-015
 - **Dependencies:** T-009, T-011
@@ -906,9 +914,13 @@ implement the evaluation infrastructure itself and are verified by their own met
 - **Deliverables:** Workflow suite, runner hooks, tests,
   `reports/implementation/T-013B.md`.
 
-#### T-013C — End-to-end AI evaluation suite
+#### T-013C - End-to-end AI evaluation suite
 
-- **Status:** `TODO`
+- **Status:** `READY`
+- **Prompt:** `prompts/task-013C.md`
+- **Dependencies:** T-013B (`VERIFIED`)
+- **Implementation:** `reports/implementation/T-013C.md` (to be written)
+- **Review:** Pending
 - **Objective:** Evaluate complete tool workflows from original raw inputs and score final AI output,
   evidence, latency, tokens, and cost.
 - **Requirements:** NFR-EVAL-002, NFR-EVAL-007, NFR-EVAL-008, NFR-EVAL-013, D-038
@@ -1490,6 +1502,11 @@ implement the evaluation infrastructure itself and are verified by their own met
   override and give `scripts/dev.ps1` a cleanup path that includes the override file (or a `native-down`
   action) so `applysmart-host-inference` never lingers after `down`; verify with a post-down network
   check.
+- **Carried requirements (RV50-SUG-001/002/003/004):** emit exactly one `http.request` event for every
+  request including 5xx (log in `finally` or the exception handler); classify the fixed `route` label
+  from known path prefixes without logging the path; extend the status→error-code map to the documented
+  taxonomy (400/405/422 must not become `E_INTERNAL`); and assert request-ID correlation using the real
+  web logger rather than rebuilding the web event with the AI logger.
 - **Allowed paths:** `services/ai/src/api/**`, `services/ai/src/workers/**`,
   `services/ai/src/storage/**`, `services/ai/src/security/**`,
   `services/ai/src/schemas/**`, `packages/contracts/**`, `services/ai/tests/**`,
