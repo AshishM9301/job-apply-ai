@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { register } from "./instrumentation";
 import { ConfigurationError, resetServerEnv } from "./server/config/env";
 
-const SENTINEL = "CANARY_SECRET_VALUE_do_not_log";
+const SENTINEL = "CANARY_SECRET_VALUE_do_not_log!";
 
 const managedEnv = new Map<string, string | undefined>();
 
@@ -25,10 +25,13 @@ function productionEnv(): Record<string, string> {
   };
 }
 
+function loggedLines(): string[] {
+  return vi.mocked(console.log).mock.calls.map((call) => String(call[0]));
+}
+
 beforeEach(() => {
   resetServerEnv();
-  vi.spyOn(console, "info").mockImplementation(() => undefined);
-  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  vi.spyOn(console, "log").mockImplementation(() => undefined);
 });
 
 afterEach(() => {
@@ -47,18 +50,23 @@ describe("instrumentation register", () => {
 
     await expect(register()).resolves.toBeUndefined();
 
-    expect(console.info).not.toHaveBeenCalled();
-    expect(console.error).not.toHaveBeenCalled();
+    expect(console.log).not.toHaveBeenCalled();
   });
 
-  it("logs one summary at startup", async () => {
+  it("logs one structured summary at startup", async () => {
     setEnv({ NEXT_RUNTIME: "nodejs", NEXT_PHASE: undefined });
 
     await register();
 
-    expect(console.info).toHaveBeenCalledTimes(1);
-    const line = String(vi.mocked(console.info).mock.calls[0]?.[0]);
-    expect(line).toContain("app_env");
+    expect(console.log).toHaveBeenCalledTimes(1);
+    const line = loggedLines()[0] ?? "";
+    const event = JSON.parse(line) as Record<string, unknown>;
+    expect(event.event).toBe("config.loaded");
+    expect(event.service).toBe("web");
+    expect(event.counts).toMatchObject({
+      missingProductionRequired: expect.any(Number),
+    });
+    expect(line).not.toContain("redis://");
   });
 
   it("is a no-op during next build", async () => {
@@ -70,17 +78,20 @@ describe("instrumentation register", () => {
 
     await expect(register()).resolves.toBeUndefined();
 
-    expect(console.error).not.toHaveBeenCalled();
+    expect(console.log).not.toHaveBeenCalled();
   });
 
-  it("rethrows invalid runtime configuration without echoing values", async () => {
+  it("rethrows invalid configuration and emits a value-free error event", async () => {
     setEnv({ ...productionEnv(), APPLYSMART_REDIS_URL: SENTINEL });
 
     await expect(register()).rejects.toBeInstanceOf(ConfigurationError);
 
-    expect(console.error).toHaveBeenCalledTimes(1);
-    const logged = vi.mocked(console.error).mock.calls.flat().join(" ");
-    expect(logged).toContain("APPLYSMART_REDIS_URL");
-    expect(logged).not.toContain(SENTINEL);
+    expect(console.log).toHaveBeenCalledTimes(1);
+    const line = loggedLines()[0] ?? "";
+    const event = JSON.parse(line) as Record<string, unknown>;
+    expect(event.event).toBe("config.invalid");
+    expect(event.errorCode).toBe("E_CONFIGURATION");
+    expect(line).not.toContain(SENTINEL);
+    expect(line).not.toContain("APPLYSMART_REDIS_URL");
   });
 });

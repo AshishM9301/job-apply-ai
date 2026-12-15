@@ -338,7 +338,7 @@ proposal until a reproducible baseline exists and the owner approves the gate.
 | T-010 | BLOCKED | Independent QA | — (OQ-021 unresolved: hashed IP buckets) | 2026-12-14 | — |
 | T-011 | VERIFIED | Independent QA | PASS (final re-review RV-045; Manager accepted) | 2026-12-14 | `reports/reviews/RV-045.md` (prior: `RV-043.md`, `RV-044.md`) |
 | T-011A | VERIFIED | Independent QA | PASS (RV-044; Manager accepted) | 2026-12-14 | `reports/reviews/RV-044.md` |
-| T-012 | TODO | — | — | — | — |
+| T-012 | READY | Independent QA | PASS | 2026-12-15 | `reports/reviews/RV-050.md` |
 | T-013 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-016.md` |
 | T-013A | VERIFIED | Independent QA | PASS (final re-review RV-020; Manager accepted) | 2026-12-14 | `reports/reviews/RV-020.md` (prior: `RV-017.md`, `RV-018.md`) |
 | T-013A1 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-018.md` |
@@ -346,9 +346,9 @@ proposal until a reproducible baseline exists and the owner approves the gate.
 | T-013D1 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-033.md` |
 | T-014 | VERIFIED | Independent QA | PASS (Manager accepted; extended additively by T-014A) | 2026-12-14 | `reports/reviews/RV-019.md` |
 | T-014A | VERIFIED | Independent QA | PASS (RV-046; Manager accepted; 1 suggestion carried) | 2026-12-14 | `reports/reviews/RV-046.md` |
-| T-018 | BLOCKED | Independent QA | PASS (final re-review RV-049) | 2026-12-14 | `reports/reviews/RV-049.md` (prior: `RV-047.md`) |
-| T-018A | BLOCKED | Independent QA | PASS (resolved by T-018B; RV-049) | 2026-12-14 | `reports/reviews/RV-049.md` (prior: `RV-048.md`) |
-| T-018B | READY | Independent QA | PASS | 2026-12-14 | `reports/reviews/RV-049.md` |
+| T-018 | VERIFIED | Independent QA | PASS (final re-review RV-049; Manager accepted) | 2026-12-14 | `reports/reviews/RV-049.md` (prior: `RV-047.md`) |
+| T-018A | VERIFIED | Independent QA | PASS via T-018B; final re-review RV-049 | 2026-12-14 | `reports/reviews/RV-049.md` (prior: `RV-048.md`) |
+| T-018B | VERIFIED | Independent QA | PASS (RV-049; Manager accepted) | 2026-12-14 | `reports/reviews/RV-049.md` |
 | T-013B | VERIFIED | Independent QA | PASS (final re-review RV-035; Manager accepted) | 2026-12-14 | `reports/reviews/RV-035.md` (prior: `RV-021.md`) |
 | T-015 | VERIFIED | Independent QA | PASS (final re-review RV-034; Manager accepted) | 2026-12-14 | `reports/reviews/RV-034.md` (prior: `RV-022.md`, `RV-023.md`) |
 | T-015A | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-023.md` |
@@ -845,6 +845,31 @@ assembly uses 1.1.0. Prompt test modules 28 passed with corpus rates 1.000 (n=4)
 344 passed + 1 skipped; Ruff/mypy clean (59 files); structure verifier exit 0. All RV-047 and RV-048
 findings are resolved. Full findings: `reports/reviews/RV-049.md`.
 
+**T-012 review note (RV-050, 2026-12-15):** PASS with 4 non-blocking suggestions
+(RV50-SUG-001-004; 0 blockers, 0 should-fix). Independently verified: web 107 tests, lint, typecheck,
+build (no secrets); AI mounted suite 353 passed + 1 skipped; Ruff/mypy clean (64 files); structure
+verifier exit 0; Mode A stack healthy (web 200, restart counts 0) with allowlisted single-line JSON
+application logs and no secret/path/traceback/body, uvicorn access logs suppressed. The allowlist is
+structural on both sides (unknown keys dropped and counted, invalid values "invalid"), DEBUG cannot
+widen it, metrics use fixed names/label enums in-process only, error payloads are code+requestId, and
+request IDs are validated/replaced. Suggestions: no `http.request` event on an unhandled 500
+(control-verified), the AI route metric label is always "other", incomplete AI errorCode mapping, and
+the correlation test rebuilds the web event with the AI logger. PS7/Node22 debt remains. Full
+findings: `reports/reviews/RV-050.md`.
+
+**Manager acceptance (2026-12-14, after RV-049):** T-018, T-018A, and T-018B are `VERIFIED`. Manager
+final gate rerun independently on the clean tree at HEAD `00fb8ed`: prompt modules 28 passed; full AI
+suite 344 passed + 1 skipped; Ruff/mypy exit 0 (59 files); `STRUCTURE OK`. My own probe confirmed
+`V1_HASH=5b700e02…a96`, `LOCK_OK=True` with `1.0.0/5b700e02` and `1.1.0/ee176090`, `LATEST=1.1.0`,
+`UNKNOWN_VERSION_TYPED`, the guard raising with id+version only and no content/template leakage, and
+default assembly `1.1.0` with `system/developer/user` roles, schema before data, untrusted content only
+in the user message, and three rule lines. No model was called and no model-injection claim is made.
+
+**Manager decision (2026-12-14, after RV-049):** T-012 is activated `READY` with
+`prompts/task-012.md`. It is the NFR-PRIV-008 gate (allowlisted logging, content-free metrics, request-ID
+correlation) that must land before AI workflows handle user data, and its dependencies (T-009, T-011)
+are `VERIFIED`. T-013C remains `TODO`; T-010 stays `BLOCKED` on OQ-021.
+
 **Manager verification (2026-12-14, after RV-048):** Confirmed independently: `git show
 b62651a:services/ai/src/prompts/base.py` has the developer text `"Use the JSON schema below … Omit
 unsupported claims rather than guessing.\n{{SCHEMA_BLOCK}}"` and a user template without
@@ -1102,12 +1127,15 @@ and T-004 is re-reviewed.
 | T-009 | Manager, after RV-042 PASS | 2026-12-14 | Independent review + Manager final gate (image rebuilt with `redis==6.4.0`, AI 232+1 from image and mounted source, Ruff/mypy exit 0, web 97 tests/lint/typecheck/build, `STRUCTURE OK`, vector recomputed); 2 suggestions carried into T-024 |
 | T-011A | Manager, after RV-044 PASS | 2026-12-14 | Independent review + Manager final gate (AI 285+1 mounted, storage suite 53 passed, Ruff/mypy exit 0, web 97 tests/lint/typecheck/build, `STRUCTURE OK`); probes re-run: exhaustion false, drain true, key-budget false, grace preserve/delete, TTL typing correct |
 | T-011 | Manager, after RV-045 PASS | 2026-12-14 | Independent review + Manager final gate (AI 285+1 mounted, Ruff/mypy exit 0, validator `VALIDATION OK`, web 97 tests/lint/typecheck/build, `STRUCTURE OK`) |
+| T-018 | Manager, after RV-049 PASS | 2026-12-14 | Independent review + Manager final gate (prompt modules 28 passed, AI 344+1, Ruff/mypy exit 0, `STRUCTURE OK`); probe: released v1.0.0 hash, lock OK, guard typed, default 1.1.0 assembly |
+| T-018A | Manager, after RV-049 PASS | 2026-12-14 | Completed via T-018B; RV-047 findings re-verified in RV-048 and closed by the final re-review |
+| T-018B | Manager, after RV-049 PASS | 2026-12-14 | Independent review + Manager final gate (released v1.0.0 restored and pinned; renderability guard verified; AI 344+1; `STRUCTURE OK`) |
 | T-014A | Manager, after RV-046 PASS | 2026-12-14 | Independent review + Manager final gate (Mode A/B/C config assertions, ai-only bridge + extra_hosts, live `/api/version` 200 with 3 models and no pull, allowlist/limits probes, AI 316+1, Ruff/mypy exit 0, web 97 tests/lint/typecheck/build, `STRUCTURE OK`); 1 suggestion carried into T-024 |
 
-Remaining blocked tasks: T-010 (OQ-021 unresolved: hashed IP buckets), T-018 and T-018A (awaiting
-T-018B and re-review), T-017 (hardware and benchmark execution), T-013E, T-013F, and the deferred Phase 6
-tasks T-053–T-057. T-018B is `READY` with `prompts/fix-T-018-02.md`; T-006, T-012, and T-013C are
-unblocked structurally but remain `TODO` until the Manager marks them `READY`.
+Remaining blocked tasks: T-010 (OQ-021 unresolved: hashed IP buckets), T-017 (hardware and benchmark
+execution), T-013E, T-013F, and the deferred Phase 6 tasks T-053–T-057. T-012 is `READY` with
+`prompts/task-012.md`; T-006 and T-013C are unblocked structurally but remain `TODO` until the Manager
+marks them `READY`.
 
 ### 8.6 Review debt
 
@@ -1147,7 +1175,7 @@ unblocked structurally but remain `TODO` until the Manager marks them `READY`.
 | Registry collapses prompt versions (RV47-SF-001) | Versioned lookup and "latest" are wrong once a second version exists; T-026/T-030 record versions | AI Coder | **Resolved by T-018A** (RV-048 confirmed) |
 | Developer message not byte-identical (RV47-SUG-001) | The hash guarantee does not cover the rendered instruction text | AI Coder | **Resolved by T-018A** (RV-048 confirmed; schema moved to the user message, 1.1.0 + lock) |
 | Confinement not asserted (RV47-SUG-002) | The control does not prove per-field content placement | AI Coder | **Resolved by T-018A** (RV-048 confirmed; invariant + tamper test) |
-| Released prompt version rewritten (RV48-SF-001) | Prompt history is untrustworthy: v1.0.0 content and hash changed after release | AI Coder | T-018B (restore bytes, pin historical hash, renderability guard) |
+| Released prompt version rewritten (RV48-SF-001) | Prompt history is untrustworthy: v1.0.0 content and hash changed after release | AI Coder | **Resolved by T-018B** (RV-049 PASS; bytes restored and pinned, guard added) |
 | Owner acceptance of local Mode A deployment | Running stack is unverified by the owner; UI/UX feedback is outstanding | Owner | Before any UI task is marked accepted |
 | Compose default profile + Redis root (RV38-SF-001/002) | `docker compose up` does not start `web`; Redis runs as root contrary to documented hardening | Platform Coder | **Resolved by T-005A** (RV-039 PASS; Manager gate) |
 | Ollama stub image unpinned (RV38-SUG-001) | `image: ollama/ollama` is a floating reference for a declared stub | Platform Coder | When registry access is authorized (T-017 / D-009) |

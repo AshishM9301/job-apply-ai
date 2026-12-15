@@ -3,6 +3,7 @@
 import logging
 import time
 from collections.abc import Callable
+from typing import Any
 
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
@@ -18,10 +19,34 @@ from api.middleware import RequestIdMiddleware
 from api.readiness import ReadinessRegistry
 from api.routes.health import router as health_router
 from config.settings import ConfigurationError, Settings, get_settings
+from observability.logger import configure_logging, log_event
 from security.auth import InternalAuthMiddleware
 from security.nonce import InMemoryNonceStore, NonceStore, RedisNonceStore
 
-logger = logging.getLogger("applysmart.ai.config")
+
+def _safe_counts(settings: Settings) -> dict[str, int]:
+    """Preserve the safe config summary as numeric counts; no values or URLs."""
+    summary: dict[str, Any] = settings.to_safe_dict()
+
+    def number(key: str) -> int:
+        value = summary.get(key)
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            return 0
+        return value
+
+    return {
+        "missingProductionRequired": len(settings.missing_production_required()),
+        "resultRetention": number("result_retention"),
+        "inferenceTimeoutSeconds": number("inference_timeout_seconds"),
+        "jobDeadlineSeconds": number("job_deadline_seconds"),
+        "inferenceMaxRetries": number("inference_max_retries"),
+        "inferenceRetryBackoffMs": number("inference_retry_backoff_ms"),
+        "inferenceContextTokens": number("inference_context_tokens"),
+        "inferenceMaxOutputTokens": number("inference_max_output_tokens"),
+        "inferenceHealthTimeoutSeconds": number("inference_health_timeout_seconds"),
+        "redisConfigured": int(settings.redis_url is not None),
+        "hmacConfigured": int(settings.internal_hmac_secret is not None),
+    }
 
 
 def _load_settings() -> Settings:
@@ -30,13 +55,16 @@ def _load_settings() -> Settings:
     except ConfigurationError as exc:
         # Names the field(s) only; the supplied value never reaches stderr.
         raise SystemExit(str(exc)) from None
-    summary = " ".join(f"{name}={value}" for name, value in settings.to_safe_dict().items())
-    logger.info(
-        "config loaded %s missing_production_required=[%s]",
-        summary,
-        ", ".join(settings.missing_production_required()),
-    )
     return settings
+
+
+def _suppress_server_text_logs() -> None:
+    """Uvicorn text logs contain paths; only structured events may be emitted."""
+    for name in ("uvicorn", "uvicorn.access", "uvicorn.error"):
+        server_logger = logging.getLogger(name)
+        server_logger.handlers.clear()
+        server_logger.propagate = False
+        server_logger.setLevel(logging.CRITICAL)
 
 
 def _build_nonce_store(settings: Settings) -> NonceStore:
@@ -59,6 +87,13 @@ def create_app(
     by HMAC middleware; request IDs are resolved before authentication.
     """
     app_settings = settings if settings is not None else _load_settings()
+    _suppress_server_text_logs()
+    configure_logging(app_settings.log_level)
+    log_event(
+        "INFO",
+        "config.loaded",
+        {"status": app_settings.app_env, "counts": _safe_counts(app_settings)},
+    )
     app = FastAPI(
         title="ApplySmart AI",
         version=app_settings.service_version,

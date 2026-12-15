@@ -183,28 +183,47 @@ def test_safe_dict_redacts_secrets(monkeypatch: pytest.MonkeyPatch) -> None:
     assert SENTINEL not in str(safe)
 
 
-def test_startup_summary_is_redacted(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-) -> None:
+def test_startup_summary_is_redacted(monkeypatch: pytest.MonkeyPatch) -> None:
+    events: list[dict[str, object]] = []
+
+    def capture(level: str, event: str, fields: dict[str, object] | None = None) -> None:
+        events.append({"level": level, "event": event, "fields": fields or {}})
+
+    monkeypatch.setattr("api.main.log_event", capture)
     monkeypatch.setenv("APPLYSMART_REDIS_URL", f"redis://:{SENTINEL}@127.0.0.1:6379/0")
     monkeypatch.setenv("APPLYSMART_INTERNAL_HMAC_SECRET", SENTINEL + "-" + "a" * 32)
 
-    with caplog.at_level(logging.INFO, logger="applysmart.ai.config"):
-        create_app()
+    create_app()
 
-    assert "[REDACTED]" in caplog.text
-    assert "missing_production_required" in caplog.text
-    assert SENTINEL not in caplog.text
+    startup = [event for event in events if event["event"] == "config.loaded"]
+    assert len(startup) == 1
+    serialized = str(startup[0])
+    assert SENTINEL not in serialized
+    assert "redis://" not in serialized
+    counts = startup[0]["fields"]["counts"]
+    assert isinstance(counts, dict)
+    assert counts["redisConfigured"] == 1
+    assert counts["hmacConfigured"] == 1
 
 
 def test_startup_summary_lists_missing_production_names(
-    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    with caplog.at_level(logging.INFO, logger="applysmart.ai.config"):
-        create_app()
+    events: list[dict[str, object]] = []
 
-    for name in _SHARED_REQUIRED:
-        assert name in caplog.text
+    def capture(level: str, event: str, fields: dict[str, object] | None = None) -> None:
+        events.append({"level": level, "event": event, "fields": fields or {}})
+
+    monkeypatch.setattr("api.main.log_event", capture)
+    create_app()
+
+    startup = [event for event in events if event["event"] == "config.loaded"]
+    assert len(startup) == 1
+    counts = startup[0]["fields"]["counts"]
+    assert isinstance(counts, dict)
+    assert counts["missingProductionRequired"] == len(_SHARED_REQUIRED)
+    assert counts["redisConfigured"] == 0
+    assert counts["hmacConfigured"] == 0
 
 
 def test_inference_url_userinfo_is_rejected_without_echo(

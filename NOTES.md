@@ -28,12 +28,12 @@ board remains unchanged until the Manager records it.
 | Status | Count |
 |---|---:|
 | `READY` | 1 |
-| `TODO` | 32 |
-| `BLOCKED` | 11 |
+| `TODO` | 31 |
+| `BLOCKED` | 9 |
 | `IN_PROGRESS` | 0 |
 | `IMPLEMENTED` | 0 |
 | `IN_REVIEW` | 0 |
-| `VERIFIED` | 35 |
+| `VERIFIED` | 38 |
 | **Total** | **79** |
 
 ### Phase summary
@@ -76,14 +76,14 @@ gates model-dependent quality work. Tool tasks depend on the relevant evaluation
 the harness. T-014A (native Windows Ollama, D-040) precedes T-017 so real-model runs use the owner's
 existing engine and models.
 
-**Current bottleneck:** T-018B (`prompts/fix-T-018-02.md`) is `READY` and must restore the released
-v1.0.0 prompt byte-for-byte (`RV48-SF-001`); the three RV-047 findings are already fixed and independently
-re-verified, so only version-history integrity remains before T-018A/T-018 can be re-reviewed. T-014A is
+**Current bottleneck:** T-012 (observability, redaction, and request IDs) is `READY` with
+`prompts/task-012.md`; it is the NFR-PRIV-008 gate that must land before AI workflows handle user data.
+T-018 is `VERIFIED` (RV-049), so T-026 has its prompt-assembly dependency satisfied. T-014A is
 `VERIFIED` (RV-046), so real-model work can run in Mode B. T-010 remains `BLOCKED` on `OQ-021` (hashed IP
 bucket approval), which still gates the job-runtime chain `T-024 → T-026 → T-030`. T-004, T-004A, T-005,
-T-005A, T-008, T-009, T-011, T-011A, T-014, T-014A, T-013B, T-013D, and T-013D1 are `VERIFIED`; T-006,
-T-012, and T-013C are structurally unblocked but remain `TODO` until selected. The first complete mock
-slice is gated by T-010 → T-024 → T-026 → T-030, with T-012 and T-013C able to run in parallel, then
+T-005A, T-008, T-009, T-011, T-011A, T-014, T-014A, T-018, T-018A, T-018B, T-013B, T-013D, and T-013D1
+are `VERIFIED`; T-006 and T-013C are structurally unblocked but remain `TODO` until selected. The first
+complete mock slice is gated by T-010 → T-024 → T-026 → T-030, with T-013C able to run in parallel, then
 T-025/T-028/T-029 → T-039.
 
 ### Local deployment status (2026-12-14)
@@ -769,7 +769,11 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-012 - Observability, redaction, and request IDs
 
-- **Status:** `TODO`
+- **Status:** `READY`
+- **Prompt:** `prompts/task-012.md`
+- **Dependencies:** T-009, T-011 (both `VERIFIED`)
+- **Implementation:** `reports/implementation/T-012.md` (to be written)
+- **Review:** Pending
 - **Objective:** Add structured, allowlisted logging and content-free metrics across web and AI.
 - **Requirements:** NFR-OBS-001–004, NFR-PRIV-008, NFR-SEC-015
 - **Dependencies:** T-009, T-011
@@ -1207,12 +1211,18 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-018 - Prompt registry, versioning, and injection-safe assembly
 
-- **Status:** `BLOCKED` (RV47-SF-001/SUG-001/SUG-002; awaiting T-018A and re-review)
-- **Prompt:** `prompts/task-018.md`
+- **Status:** `VERIFIED`
+- **Prompt:** `prompts/task-018.md`; corrections `prompts/fix-T-018-01.md`, `prompts/fix-T-018-02.md`
 - **Dependencies:** T-013D, T-014, T-016 (all `VERIFIED`)
-- **Implementation:** `reports/implementation/T-018.md` (IMPLEMENTED)
-- **Review:** `reports/reviews/RV-047.md` (FAIL; registry collapses versions; developer message not
-  byte-identical; confinement not proven)
+- **Implementation:** `reports/implementation/T-018.md`, `T-018A.md`, `T-018B.md`
+- **Reviews:** `reports/reviews/RV-047.md` (FAIL), `RV-048.md` (T-018A FAIL), `RV-049.md` (final
+  re-review PASS)
+- **Verification:** RV-049 PASS and Manager final gate on 2026-12-14: prompt modules 28 passed; full AI
+  suite 344 passed + 1 skipped; Ruff/mypy exit 0 (59 files); `STRUCTURE OK`. Independent probe:
+  `get(id)` → 1.1.0; `get(id,"1.0.0")` → released entry with hash
+  `5b700e02…a96`; lock OK with both hashes; `assemble(version="1.0.0")` raises the typed guard error
+  containing only id and version; default assembly uses 1.1.0 with schema before data and untrusted
+  content only in the user message.
 - **Objective:** Centralize versioned prompts and assemble untrusted content safely.
 - **Requirements:** NFR-SEC-009, NFR-DEV-005, D-024
 - **Scope:** Prompt registry with IDs/versions/hashes; system/developer/user roles; delimiters; data-
@@ -1231,11 +1241,11 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-018A — Multi-version registry, byte-identical instructions, and block confinement
 
-- **Status:** `BLOCKED` (RV48-SF-001; awaiting T-018B and re-review)
+- **Status:** `VERIFIED` (completed via T-018B; T-018 final re-review RV-049 PASS)
 - **Prompt:** `prompts/fix-T-018-01.md`
 - **Implementation:** `reports/implementation/T-018A.md`
-- **Review:** `reports/reviews/RV-048.md` (FAIL; RV47 findings fixed, archived v1.0.0 rewritten under the
-  same version)
+- **Reviews:** `reports/reviews/RV-048.md` (FAIL; RV47 findings fixed, archived v1.0.0 rewritten under
+  the same version), `RV-049.md` (final re-review PASS)
 - **Dependencies:** T-013D, T-014, T-016 (`VERIFIED`); T-018 implementation present
 - **Objective:** Make versioned lookup real, keep system/developer messages byte-identical to the
   registry by moving the schema block to the user message, and prove per-field content confinement.
@@ -1259,10 +1269,10 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-018B — Immutable released prompt version and renderability guard
 
-- **Status:** `READY`
+- **Status:** `VERIFIED`
 - **Prompt:** `prompts/fix-T-018-02.md`
-- **Implementation:** `reports/implementation/T-018B.md` (to be written)
-- **Review:** Pending; source finding `reports/reviews/RV-048.md` (`RV48-SF-001`)
+- **Implementation:** `reports/implementation/T-018B.md`
+- **Review:** `reports/reviews/RV-049.md` (final re-review PASS; covered T-018/T-018A/T-018B)
 - **Dependencies:** T-018A implementation present; T-013D, T-014, T-016 (`VERIFIED`)
 - **Objective:** Restore the released v1.0.0 prompt byte-for-byte, pin its historical hash, and reject
   non-renderable versions explicitly so prompt history cannot be rewritten.
