@@ -366,9 +366,9 @@ proposal until a reproducible baseline exists and the owner approves the gate.
 | T-022 | VERIFIED | Independent QA | PASS (re-review RV-030; Manager accepted) | 2026-12-14 | `reports/reviews/RV-030.md` (prior: `RV-029.md`) |
 | T-022A | VERIFIED | Independent QA | Completed T-022 deliverable; RV-030 PASS | 2026-12-14 | `reports/reviews/RV-030.md` |
 | T-023 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-031.md` |
-| T-040 | BLOCKED | Independent QA | PASS (RV-056; 1 suggestion) but Manager gate FAIL (`MG-056-001`) | 2026-12-15 | `reports/reviews/RV-056.md`; correction `prompts/fix-T-040-01.md` |
-| T-0401 | BLOCKED | Independent QA | FAIL (RV57-BLK-001 resolved by Manager; `MG-057-001` report wording) | 2026-12-15 | `reports/reviews/RV-057.md`; correction `prompts/fix-T-0401-01.md` |
-| T-0401A | READY | — | — | — | `prompts/fix-T-0401-01.md` |
+| T-040 | BLOCKED | Independent QA | PASS (final re-review RV-058) | 2026-12-15 | `reports/reviews/RV-058.md` (prior: `RV-056.md`, `RV-057.md`) |
+| T-0401 | BLOCKED | Independent QA | PASS (re-review RV-058) | 2026-12-15 | `reports/reviews/RV-058.md` (prior: `RV-057.md`) |
+| T-0401A | READY | Independent QA | PASS | 2026-12-15 | `reports/reviews/RV-058.md` |
 | T-024-T-057 | TODO/BLOCKED | - | - | - | - |
 
 **T-001 review note (RV-001, 2026-12-13):** PASS with 5 non-blocking suggestions
@@ -1351,6 +1351,16 @@ no package findings. **RV57-BLK-001** (task-level, Manager action): `NOTES.md:20
 `secrets=E_SECRETS_FOUND`. The scanner must not be weakened and the coder may not edit planning
 documents. A suggestion remains: `createVault` injects `algorithm: "argon2id"` before validation, so
 a caller-supplied extra `algorithm` is normalized rather than rejected.
+
+**T-0401A review note (RV-058, 2026-12-15):** PASS (0 blockers, 0 should-fix, 0 suggestions).
+RV57-BLK-001 and MG-057-001 are resolved: the Manager reworded the planning-document lines, and the
+T-0401 report no longer reproduces a scanner-shaped assignment. Independently verified:
+tracked-tree secret scan `OK` exit 0; explicit scan of the report plus every package `.ts` file `OK`
+exit 0 with no findings; `tests.ps1` 54/54; offline subset exit 0 with all five steps pass
+(`secrets=pass`); encryption typecheck exit 0 and 53 tests; web 107 tests; contracts up to date;
+`STRUCTURE OK`. Only `reports/implementation/T-0401.md` changed in this correction; no allowlist or
+pattern change. RV57-SUG-001 is carried into T-041 by decision. Browser Worker/timing remain NOT RUN.
+Full findings: `reports/reviews/RV-058.md`.
 
 ### 8.5 Verified tasks
 
