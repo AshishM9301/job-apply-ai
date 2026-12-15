@@ -28,12 +28,12 @@ board remains unchanged until the Manager records it.
 | Status | Count |
 |---|---:|
 | `READY` | 1 |
-| `TODO` | 29 |
-| `BLOCKED` | 12 |
+| `TODO` | 28 |
+| `BLOCKED` | 10 |
 | `IN_PROGRESS` | 0 |
 | `IMPLEMENTED` | 0 |
 | `IN_REVIEW` | 0 |
-| `VERIFIED` | 41 |
+| `VERIFIED` | 44 |
 | **Total** | **83** |
 
 ### Phase summary
@@ -76,21 +76,19 @@ gates model-dependent quality work. Tool tasks depend on the relevant evaluation
 the harness. T-014A (native Windows Ollama, D-040) precedes T-017 so real-model runs use the owner's
 existing engine and models.
 
-**Current bottleneck:** T-0061A (standalone secret-scan root correction) is `READY` with
-`prompts/fix-T-0061-01.md`, and it is the only executable task in the current board: every Phase 2/3 task
-is gated by T-010, which is blocked on `OQ-021`. RV-054 returned `FAIL` on T-0061 because the standalone
-`secret-scan.ps1` still derived `scripts` as the repository root, so the repo-relative allowlist never
-matched and the clean tree reported three false positives (reproduced from `$env:TEMP`: exit 1 with
-`ci/tests.ps1:47:aws_access_key` and two more). The permissions-lint fix (`RV53-SF-001`) is confirmed
-resolved and offline tests are 49/49; T-006 and T-0061 stay `BLOCKED` until T-0061A passes an independent
-review and the Manager gate. T-013C and T-013C1 are `VERIFIED` (RV-052), so the last evaluation-layer
-prerequisite for T-030 is satisfied (harness-only, real-model `NOT RUN`). T-012 is `VERIFIED` (RV-050);
-T-018 is `VERIFIED` (RV-049); T-014A is `VERIFIED` (RV-046). Hosted CI activation (`T-006A`) stays
-`BLOCKED` on the owner configuring the D-023 remote and confirming OQ-013. T-010 remains `BLOCKED` on
-`OQ-021` (hashed IP bucket approval), which still gates the job-runtime chain `T-024 → T-026 → T-030`.
-T-004, T-004A, T-005, T-005A, T-008, T-009, T-011, T-011A, T-012, T-013C, T-013C1, T-014, T-014A, T-018,
-T-018A, T-018B, T-013B, T-013D, and T-013D1 are `VERIFIED`. The first complete mock slice is gated by
-T-010 → T-024 → T-026 → T-030, then T-025/T-028/T-029 → T-039.
+**Current bottleneck:** T-040 (Vault crypto core and test vectors) is `READY` with
+`prompts/task-040.md`. Its dependencies T-002 and T-006 are `VERIFIED` (T-006 closed via T-0061 → T-0061A,
+RV-055 PASS and Manager gate), and D-010's owner decision already approves the architecture with KDF
+parameters and library validated at implementation and no passphrase recovery in the MVP, so no open
+owner question blocks it. T-040 is the only executable task in the current board: every Phase 2/3 task is
+gated by T-010, which is blocked on `OQ-021`. T-013C and T-013C1 are `VERIFIED` (RV-052); T-012 is
+`VERIFIED` (RV-050); T-018 is `VERIFIED` (RV-049); T-014A is `VERIFIED` (RV-046). Hosted CI activation
+(`T-006A`) stays `BLOCKED` on the owner configuring the D-023 remote and confirming OQ-013. T-010 remains
+`BLOCKED` on `OQ-021` (hashed IP bucket approval), which still gates the job-runtime chain
+`T-024 → T-026 → T-030`. T-004, T-004A, T-005, T-005A, T-006, T-0061, T-0061A, T-008, T-009, T-011,
+T-011A, T-012, T-013C, T-013C1, T-014, T-014A, T-018, T-018A, T-018B, T-013B, T-013D, and T-013D1 are
+`VERIFIED`. The first complete mock slice is gated by T-010 → T-024 → T-026 → T-030, then
+T-025/T-028/T-029 → T-039.
 
 ### Local deployment status (2026-12-15)
 
@@ -533,17 +531,22 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-006 — CI baseline and dependency/security scanning
 
-- **Status:** `BLOCKED` (RV-053 FAIL; correction `prompts/fix-T-006-01.md` → T-0061)
-- **Prompt:** `prompts/task-006.md`; correction `prompts/fix-T-006-01.md`
+- **Status:** `VERIFIED` (via T-0061 → T-0061A; final re-review RV-055 PASS)
+- **Prompt:** `prompts/task-006.md`; corrections `prompts/fix-T-006-01.md`, `prompts/fix-T-0061-01.md`
 - **Dependencies:** T-002, T-003, T-004 (all `VERIFIED`)
-- **Implementation:** `reports/implementation/T-006.md`
-- **Review:** `reports/reviews/RV-053.md` (FAIL: `RV53-SF-001` permissions lint accepts any non-matching
-  scope such as `id-token: write`; `RV53-SUG-001` standalone helper root/path resolution, carried into
-  T-0061 as required)
-- **Manager note (2026-12-15):** reproduced `RV53-SF-001` on HEAD `8b6efff`: the current workflow passes,
-  and a copy with `id-token: write` also passes. Reproduced `RV53-SUG-001`: both standalone helpers exit 1
-  (`E_WORKFLOW_MISSING`, `E_LOCK_MISSING_FILE`). All other gates were green (tests 34/34, offline
-  pipeline exit 0, contract check clean, `STRUCTURE OK`); no `VERIFIED` gate until T-0061 passes review.
+- **Implementation:** `reports/implementation/T-006.md`, `T-0061.md`, `T-0061A.md`
+- **Reviews:** `reports/reviews/RV-053.md` (FAIL: `RV53-SF-001`, `RV53-SUG-001`), `RV-054.md` (FAIL:
+  `RV54-SF-001`), `RV-055.md` (T-0061A PASS; covers T-0061 and T-006)
+- **Verification:** RV-055 PASS and Manager final gate on 2026-12-15 (committed tree at HEAD `e34052c`):
+  offline CI tests `54 passed, 0 failed`; standalone `secret-scan.ps1`, `workflow-lint.ps1`, and
+  `lockfile-check.ps1` `OK` with exit 0 from the repository root and from a temp directory; seeded
+  synthetic AWS key in an absolute path and a relative explicit path → exit 1 with
+  `path:line:patternName` only and no value echoed; current workflow passes the lint while a copy with
+  `id-token: write` fails `E_WORKFLOW_PERMISSIONS` and inline `{contents: read}` passes; full
+  `scripts/ci.ps1 -Offline -Json` exit 0 with `structure/contracts/web/ai/evals/secrets/lockfile=pass`,
+  `audit/image=not_run (offline)`, `ok=true`; `-Only nope` exits 2; subset run exits 0; contract check
+  `Contracts are up to date.`; `STRUCTURE OK`. Hosted run, live scanners, and real YAML parse remain
+  `NOT RUN` (T-006A).
 - **Objective:** Add CI that runs structure, lint, typecheck, unit/contract tests, and dependency/
   secret/image scans without a GPU or network model.
 - **Requirements:** NFR-DEV-004, NFR-SEC-012, NFR-EVAL-005, D-023
@@ -587,48 +590,21 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-0061 — CI lint permissions enforcement and standalone helper usability
 
-- **Status:** `BLOCKED` (RV-054 FAIL; correction `prompts/fix-T-0061-01.md` → T-0061A)
+- **Status:** `VERIFIED` (via T-0061A; RV-055 PASS)
 - **Prompt:** `prompts/fix-T-006-01.md`; correction `prompts/fix-T-0061-01.md`
-- **Parent:** T-006 (`BLOCKED` by RV-053)
-- **Dependencies:** T-006 implementation present (HEAD `8b6efff`); T-002, T-003, T-004 (`VERIFIED`)
-- **Implementation:** `reports/implementation/T-0061.md`
-- **Review:** `reports/reviews/RV-054.md` (FAIL: `RV54-SF-001` standalone `secret-scan.ps1` still derives
-  root `scripts`, so repo-relative allowlist keys miss and the clean tree reports three false positives;
-  `RV53-SF-001` is confirmed resolved, `RV53-SUG-001` resolved for workflow-lint/lockfile-check)
-- **Manager note (2026-12-15):** reproduced `RV54-SF-001` from `$env:TEMP` against the absolute script
-  path: exit 1 with `ci/tests.ps1:47:aws_access_key`, `:48:github_token`, `:50:private_key`. Permissions
-  lint, `lockfile-check.ps1`, `workflow-lint.ps1`, tests 49/49, and the offline pipeline are green.
+- **Parent:** T-006 (`VERIFIED` via T-0061/T-0061A)
+- **Dependencies:** T-006 implementation present; T-002, T-003, T-004 (`VERIFIED`)
+- **Implementation:** `reports/implementation/T-0061.md`, `T-0061A.md`
+- **Reviews:** `reports/reviews/RV-054.md` (FAIL: `RV54-SF-001` standalone `secret-scan.ps1` still derives
+  root `scripts`; `RV53-SF-001` confirmed resolved, `RV53-SUG-001` resolved for
+  workflow-lint/lockfile-check), `RV-055.md` (T-0061A PASS; covers T-0061)
+- **Verification:** RV-055 PASS and Manager final gate on 2026-12-15 (same gate as T-006): tests 54/54;
+  all three helpers standalone `OK` from repo root and temp dir; permission mutations fail with
+  `E_WORKFLOW_PERMISSIONS`; offline pipeline exit 0; contract check and `STRUCTURE OK` clean;
+  `RV53-SF-001`, `RV53-SUG-001`, and `RV54-SF-001` all closed.
 - **Objective:** Make the workflow lint reject any permission beyond exactly `contents: read` at every
   level and in inline form, and make the standalone CI helpers resolve the repository root and explicit
   paths correctly.
-
-#### T-0061A — Standalone secret-scan root correction
-
-- **Status:** `READY`
-- **Prompt:** `prompts/fix-T-0061-01.md`
-- **Parent:** T-0061 (`BLOCKED` by RV-054); T-006 also `BLOCKED`
-- **Dependencies:** T-0061 implementation present (HEAD `7414b68`); T-006 implementation present; T-002, T-003, T-004 (`VERIFIED`)
-- **Implementation:** `reports/implementation/T-0061A.md` (to be written)
-- **Review:** Pending (new independent review; RV-054 is the FAIL being corrected)
-- **Objective:** Derive the repository root as the grandparent of the script directory so the standalone
-  secret scan uses repository-relative tracked paths, applies the exact-path allowlist correctly, and
-  exits 0 with `OK` on the clean tree from any working directory.
-- **Requirements:** NFR-SEC-012, NFR-DEV-004, NFR-EVAL-005
-- **Scope:** `scripts/ci/secret-scan.ps1` root derivation and standalone entry; regression cases in
-  `scripts/ci/tests.ps1`.
-- **Allowed paths:** `scripts/ci/secret-scan.ps1`, `scripts/ci/tests.ps1`, `reports/implementation/T-0061A.md`
-- **Out of scope:** Allowlist widening, pattern changes, `ci.ps1` semantics, workflow changes, dependency
-  or lockfile changes, hosted execution, real YAML parsing.
-- **Acceptance criteria:** Standalone scan exits 0 with `OK` from a temp directory and from the repo root;
-  repo-relative allowlist still suppresses only documented placeholders; absolute and relative explicit
-  paths behave as documented; no value ever printed; tests grow from 49 and pass; offline pipeline
-  unchanged; contract check and `STRUCTURE OK` unchanged; no Git write.
-- **Required tests:** `scripts/ci/tests.ps1`; `ci.ps1 -Offline -Json`; standalone secret-scan from temp and
-  repo root; seeded absolute fake key (finding, value absent); relative explicit path; contract check;
-  structure verifier.
-- **Privacy/security:** Value-free findings only; synthetic fixtures only; no network or dependency.
-- **Performance:** Suite runtime in seconds; informational only.
-- **Deliverables:** Corrected scan root, regression tests, `reports/implementation/T-0061A.md`.
 - **Requirements:** NFR-SEC-012, NFR-DEV-004, NFR-EVAL-005, D-023
 - **Scope:** Parse every `permissions:` block (top-level, job-level, inline) and accept only
   `contents: read`; reject write scopes, `read-all`/`write-all`, empty blocks, and extra scopes with the
@@ -651,6 +627,39 @@ implement the evaluation infrastructure itself and are verified by their own met
   only; no network or dependency.
 - **Performance:** Informational runtime only; no caching.
 - **Deliverables:** Corrected lint/helpers and tests, `reports/implementation/T-0061.md`.
+
+#### T-0061A — Standalone secret-scan root correction
+
+- **Status:** `VERIFIED`
+- **Prompt:** `prompts/fix-T-0061-01.md`
+- **Parent:** T-0061 (`VERIFIED` via this task); T-006 also `VERIFIED`
+- **Dependencies:** T-0061 implementation present (HEAD `7414b68`); T-006 implementation present; T-002, T-003, T-004 (`VERIFIED`)
+- **Implementation:** `reports/implementation/T-0061A.md` (commit `e34052c`)
+- **Review:** `reports/reviews/RV-055.md` (PASS; 0 blockers, 0 should-fix, 0 suggestions)
+- **Verification:** RV-055 PASS and Manager final gate on 2026-12-15: offline tests 54/54; standalone
+  `secret-scan.ps1` `OK`/exit 0 from repo root and from `$env:TEMP`; allowlist diff is root derivation and
+  `OK` output only; seeded synthetic key absolute and relative → exit 1, value-free finding; offline
+  pipeline exit 0 with seven deterministic steps pass and audit/image `not_run (offline)`; contract check
+  and `STRUCTURE OK` clean.
+- **Objective:** Derive the repository root as the grandparent of the script directory so the standalone
+  secret scan uses repository-relative tracked paths, applies the exact-path allowlist correctly, and
+  exits 0 with `OK` on the clean tree from any working directory.
+- **Requirements:** NFR-SEC-012, NFR-DEV-004, NFR-EVAL-005
+- **Scope:** `scripts/ci/secret-scan.ps1` root derivation and standalone entry; regression cases in
+  `scripts/ci/tests.ps1`.
+- **Allowed paths:** `scripts/ci/secret-scan.ps1`, `scripts/ci/tests.ps1`, `reports/implementation/T-0061A.md`
+- **Out of scope:** Allowlist widening, pattern changes, `ci.ps1` semantics, workflow changes, dependency
+  or lockfile changes, hosted execution, real YAML parsing.
+- **Acceptance criteria:** Standalone scan exits 0 with `OK` from a temp directory and from the repo root;
+  repo-relative allowlist still suppresses only documented placeholders; absolute and relative explicit
+  paths behave as documented; no value ever printed; tests grow from 49 and pass; offline pipeline
+  unchanged; contract check and `STRUCTURE OK` unchanged; no Git write.
+- **Required tests:** `scripts/ci/tests.ps1`; `ci.ps1 -Offline -Json`; standalone secret-scan from temp and
+  repo root; seeded absolute fake key (finding, value absent); relative explicit path; contract check;
+  structure verifier.
+- **Privacy/security:** Value-free findings only; synthetic fixtures only; no network or dependency.
+- **Performance:** Suite runtime in seconds; informational only.
+- **Deliverables:** Corrected scan root, regression tests, `reports/implementation/T-0061A.md`.
 
 #### T-007 — Contract pipeline (Pydantic → JSON Schema → Zod/TypeScript)
 
@@ -2002,22 +2011,40 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-040 — Vault crypto core and test vectors
 
-- **Status:** `TODO` (D-010 architecture approved; parameters/library validated at implementation; depends on T-002, T-006)
+- **Status:** `READY`
+- **Prompt:** `prompts/task-040.md`
+- **Dependencies:** T-002, T-006 (both `VERIFIED`)
+- **Implementation:** `reports/implementation/T-040.md` (to be written)
+- **Review:** Pending (independent review must include a security review of the crypto composition and
+  the selected library/parameters)
+- **Manager note (2026-12-15):** T-006 closed via T-0061/T-0061A (RV-055 PASS; Manager gate), so both
+  dependencies are `VERIFIED`. OQ-005/OQ-019 are answered in writing by the owner's D-010 decision
+  (2026-12-13): architecture approved, KDF parameters and library validated at implementation, no
+  passphrase recovery in the MVP. The prompt therefore requires the coder to select an audited Argon2
+  WASM library, record exact parameters/library/license/rationale, and validate with published vectors
+  and a measured KDF benchmark; the independent reviewer validates that choice. No owner decision is
+  pending for T-040.
 - **Objective:** Implement the client-only vault cryptography: Argon2id KEK, wrapped vault key,
   per-record HKDF, AES-256-GCM.
-- **Requirements:** FR-VAULT-002/003/007/009, NFR-SEC-013, D-010
-- **Dependencies:** T-002, T-006
+- **Requirements:** FR-VAULT-002/003/007/009, NFR-SEC-013, D-010, PRIVACY.md §5
 - **Scope:** Argon2 WASM in Web Worker; key wrapping; HKDF; encrypt/decrypt; header; AAD; versioning;
   known-answer tests; boundary test that server code cannot import the package.
-- **Allowed paths:** `packages/encryption/**`, `apps/web/**` tests, `package.json`, lockfile
-- **Out of scope:** IndexedDB storage (T-041), UI (T-042), import/export bundle (T-043).
+- **Allowed paths:** `packages/encryption/**`, `apps/web/**` tests, `pnpm-lock.yaml`,
+  `reports/implementation/T-040.md`; root `package.json` only if a workspace script is strictly required
+- **Out of scope:** IndexedDB storage (T-041), UI (T-042), import/export bundle (T-043), CI pipeline
+  changes (`scripts/**`, `.github/**`), server/AI service code, deployment.
 - **Acceptance criteria:** Round-trip works; wrong passphrase fails; tampering fails; nonce unique;
-  passphrase change re-wraps; no key transmission; no custom crypto; package is client-only.
-- **Required tests:** Known-answer vectors; round-trip; wrong pass; tamper (header/record/AAD);
-  nonce uniqueness; rewrap; import boundary; KDF timing benchmark.
-- **Privacy/security:** Keys/passphrase never logged or sent; memory-only; audited library only.
-- **Performance:** Target 500–1000ms KDF on reference device; measure, don't assume.
-- **Deliverables:** Crypto package, tests, KDF benchmark,
+  passphrase change re-wraps; weak KDF parameters rejected on import; no key transmission; no custom crypto;
+  package is client-only; all tests and the KDF benchmark pass and are reported honestly.
+- **Required tests:** Known-answer vectors (published sources cited); round-trip; wrong pass; tamper
+  (header/record/AAD/tag/nonce/ciphertext); weak-parameter rejection; nonce uniqueness; rewrap; worker
+  protocol; import boundary (positive + negative fixture); no-network/no-secret-logging static checks;
+  KDF timing benchmark.
+- **Privacy/security:** Keys/passphrase never logged or sent; memory-only; audited library only; synthetic
+  test passphrases only; no telemetry or CDN fetch.
+- **Performance:** Target 500–1000ms KDF on reference device; measure and report, don't assume. Browser
+  timing is measured separately (T-042/T-017) and recorded `NOT RUN` here if not executed.
+- **Deliverables:** Crypto package, tests, KDF benchmark report section,
   `reports/implementation/T-040.md`.
 
 #### T-041 — Vault storage adapter and record schema

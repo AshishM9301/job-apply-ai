@@ -329,9 +329,9 @@ proposal until a reproducible baseline exists and the owner approves the gate.
 | T-004B | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-13 | `reports/reviews/RV-010.md` |
 | T-005 | VERIFIED | Independent QA | PASS (final re-review RV-040; Manager accepted) | 2026-12-14 | `reports/reviews/RV-040.md` (prior: `RV-038.md`, `RV-039.md`) |
 | T-005A | VERIFIED | Independent QA | PASS (RV-039; Manager accepted) | 2026-12-14 | `reports/reviews/RV-039.md` |
-| T-006 | BLOCKED | Independent QA | PASS (final re-review RV-055) | 2026-12-15 | `reports/reviews/RV-055.md` (prior: `RV-053.md`) |
-| T-0061 | BLOCKED | Independent QA | PASS (resolved by T-0061A; RV-055) | 2026-12-15 | `reports/reviews/RV-055.md` (prior: `RV-054.md`) |
-| T-0061A | READY | Independent QA | PASS | 2026-12-15 | `reports/reviews/RV-055.md` |
+| T-006 | VERIFIED | Independent QA | PASS (final re-review RV-055; Manager accepted) | 2026-12-15 | `reports/reviews/RV-055.md` (prior: `RV-053.md`) |
+| T-0061 | VERIFIED | Independent QA | PASS (resolved by T-0061A; RV-055; Manager accepted) | 2026-12-15 | `reports/reviews/RV-055.md` (prior: `RV-054.md`) |
+| T-0061A | VERIFIED | Independent QA | PASS (RV-055; Manager accepted) | 2026-12-15 | `reports/reviews/RV-055.md` |
 | T-006A | BLOCKED | — | — | — | Hosted CI activation; owner must configure the D-023 remote |
 | T-007 | VERIFIED | Independent QA | PASS (final re-review RV-015; Manager accepted) | 2026-12-14 | `reports/reviews/RV-015.md` (prior: `RV-012.md`, `RV-013.md`) |
 | T-007A | VERIFIED | Independent QA | PASS via T-007B + final re-review RV-015 | 2026-12-14 | `reports/reviews/RV-013.md`, `RV-014.md`, `RV-015.md` |
@@ -366,6 +366,7 @@ proposal until a reproducible baseline exists and the owner approves the gate.
 | T-022 | VERIFIED | Independent QA | PASS (re-review RV-030; Manager accepted) | 2026-12-14 | `reports/reviews/RV-030.md` (prior: `RV-029.md`) |
 | T-022A | VERIFIED | Independent QA | Completed T-022 deliverable; RV-030 PASS | 2026-12-14 | `reports/reviews/RV-030.md` |
 | T-023 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-031.md` |
+| T-040 | READY | Independent QA | PASS | 2026-12-15 | `reports/reviews/RV-056.md` |
 | T-024-T-057 | TODO/BLOCKED | - | - | - | - |
 
 **T-001 review note (RV-001, 2026-12-13):** PASS with 5 non-blocking suggestions
@@ -931,6 +932,51 @@ the full offline pipeline exits 0 with all seven deterministic steps pass and au
 `OK`; `Contracts are up to date.` and `STRUCTURE OK`. All RV-053/RV-054 findings are resolved.
 Hosted run and YAML parse remain NOT RUN (T-006A). Full findings: `reports/reviews/RV-055.md`.
 
+**T-040 review note (RV-056, 2026-12-15):** PASS with 1 non-blocking suggestion
+(RV56-SUG-001; 0 blockers, 0 should-fix). Independently verified: encryption typecheck exit 0 and
+36 tests pass; web 107 tests, lint, typecheck, build exit 0; contracts up to date; structure verifier
+exit 0; CI tests 54/54; CI offline subset exit 0. The vault format v1 (Argon2id KEK, AES-256-GCM
+wrapped vault key with canonical NUL-joined header AAD, per-record HKDF, record AAD, random 12-byte
+nonces) is implemented with strict import validation (19 MiB min memory, 1 GiB/100 max, p=1,
+hash 32), value-free error codes, KEK zeroization, and best-effort lock. `hash-wasm@4.13.0` (MIT,
+exact, locally bundled WASM, no install scripts, no transitive deps) is the only runtime dependency;
+the lockfile adds only it plus peer-suffix key normalization. I independently reproduced the
+Argon2id constant with Node `crypto.argon2Sync`, showed hash-wasm equals Node's native Argon2id, and
+confirmed the RFC 5869 HKDF and NIST AES-GCM constants. The boundary scanner (with a seeded negative
+fixture) and the static no-network/no-storage/no-logging scan pass. Browser Worker execution and
+browser timing are NOT RUN; the measured KDF median (~196 ms) is below the 500-1000 ms target and is
+flagged for calibration rather than silently changed. Suggestion: `createVault` does not validate
+caller-supplied KDF parameters before deriving (a weak-parameter header becomes unusable on unlock);
+validate unless an explicit test-only path is documented. Node 22/PS7 debt remains. Full findings:
+`reports/reviews/RV-056.md`.
+
+**Manager acceptance (2026-12-15, after RV-055 PASS):** T-006, T-0061, and T-0061A are `VERIFIED`.
+Manager final gate rerun independently on the committed tree at HEAD `e34052c`: `scripts/ci/tests.ps1`
+**TOTAL=54 PASSED=54 FAILED=0**, exit 0; standalone `secret-scan.ps1`, `workflow-lint.ps1`, and
+`lockfile-check.ps1` each print `OK` and exit 0, including `secret-scan.ps1` run from `$env:TEMP` against
+its absolute path; my own seeded synthetic AWS key in an absolute path and in a relative explicit path
+returns exit 1 with `path:line:patternName` only and the value absent; `Test-WorkflowLint` passes the
+current workflow, fails a copy with `id-token: write` added (`E_WORKFLOW_PERMISSIONS`), and passes inline
+`{contents: read}`; full `scripts/ci.ps1 -Offline -Json` exits 0 in one run with
+`structure/contracts/web/ai/evals/secrets/lockfile=pass`, `audit/image=not_run (offline)`, `ok=true`;
+`-Only nope` exits 2; the `-Only` offline subset exits 0; `scripts/generate-contracts.ps1 -Check` reports
+`Contracts are up to date.`; `pnpm run verify:structure` reports `STRUCTURE OK`; `git status --short` is
+clean. The `e34052c` diff is root derivation plus `OK` output in `secret-scan.ps1`, five regression cases in
+`tests.ps1`, and reports; the allowlist is unchanged and patterns were not widened. `RV53-SF-001`,
+`RV53-SUG-001`, and `RV54-SF-001` are all closed. Hosted CI, live pnpm/pip/Trivy scans, and a real YAML
+parse remain `NOT RUN` and are owned by `T-006A`; Node 22 / PowerShell 7 remain unverified debt.
+
+**Manager decision (2026-12-15, after T-006 gate):** T-040 (Vault crypto core) is activated `READY` with
+`prompts/task-040.md`. Both its dependencies (T-002, T-006) are `VERIFIED`, and the owner's D-010 decision
+(2026-12-13) already approves the vault architecture with the KDF parameters and library validated at
+implementation and no passphrase recovery in the MVP, so OQ-005/OQ-019 do not block it. The prompt requires
+the coder to select an audited Argon2id WASM library (exact-pinned; registry access authorized only to
+`https://registry.npmjs.org` for that install; no PBKDF2 fallback or custom crypto), implement the
+`PRIVACY.md` §5.3 v1 header/record formats and AAD rules, add published known-answer vectors, tamper and
+weak-parameter tests, the client-only boundary test, value-free/no-network static checks, and a measured
+KDF benchmark; the independent review must include a security review of the crypto composition and library
+choice. No auth, session, IP-bucket, or Phase 2/3 decision is bypassed: T-010 remains `BLOCKED` on OQ-021.
+
 **Manager decision (2026-12-15, after RV-054 FAIL):** T-0061 is `BLOCKED` and correction task T-0061A is
 `READY` with `prompts/fix-T-0061-01.md`. I reproduced `RV54-SF-001` myself on the reviewed tree: running
 the absolute `scripts/ci/secret-scan.ps1` from `$env:TEMP` exits 1 and reports `ci/tests.ps1:47:aws_access_key`,
@@ -1291,12 +1337,15 @@ and T-004 is re-reviewed.
 | T-012 | Manager, after RV-050 PASS | 2026-12-15 | Independent review + Manager final gate (web 107 tests/lint/typecheck/build, AI 353+1, Ruff/mypy exit 0, `STRUCTURE OK`, live Mode A healthy with allowlisted JSON events and 0 restarts); 4 suggestions carried into T-024 |
 | T-013C | Manager, after RV-052 PASS | 2026-12-15 | Independent review + Manager final gate (evals 132, full 366, Ruff/mypy exit 0, validator OK, CLI 5/5, `STRUCTURE OK`, contract check clean, corpus hash unchanged, 23/23 independent probes including value-free invalid-corpus exit 2); hosted CI N/A |
 | T-013C1 | Manager, after RV-052 PASS | 2026-12-15 | Independent review + Manager final gate (same gate; `RV51-SF-001/002` and `RV51-SUG-001/002` independently confirmed resolved) |
+| T-006 | Manager, after RV-055 PASS | 2026-12-15 | Independent review + Manager final gate (tests 54/54; standalone helpers `OK` from repo root and temp dir; seeded synthetic key absolute/relative → value-free exit 1; `id-token: write` mutation → `E_WORKFLOW_PERMISSIONS`, inline `{contents: read}` passes; full offline pipeline exit 0 with 7 pass + audit/image `not_run (offline)`; `-Only nope` exit 2; contracts up to date; `STRUCTURE OK`); hosted run/scans/YAML parse NOT RUN (T-006A) |
+| T-0061 | Manager, after RV-055 PASS | 2026-12-15 | Independent review + Manager final gate (same gate; `RV53-SF-001` and `RV53-SUG-001` confirmed closed by T-0061/T-0061A) |
+| T-0061A | Manager, after RV-055 PASS | 2026-12-15 | Independent review + Manager final gate (same gate; `RV54-SF-001` confirmed closed; diff is root derivation + `OK` output only; allowlist unchanged) |
 | T-014A | Manager, after RV-046 PASS | 2026-12-14 | Independent review + Manager final gate (Mode A/B/C config assertions, ai-only bridge + extra_hosts, live `/api/version` 200 with 3 models and no pull, allowlist/limits probes, AI 316+1, Ruff/mypy exit 0, web 97 tests/lint/typecheck/build, `STRUCTURE OK`); 1 suggestion carried into T-024 |
 
 Remaining blocked tasks: T-010 (OQ-021 unresolved: hashed IP buckets), T-017 (hardware and benchmark
-execution), T-013E, T-013F, T-006/T-0061 (RV-053/RV-054 FAIL; correction T-0061A `READY`), T-006A (hosted
-CI; owner must configure the D-023 remote), and the deferred Phase 6 tasks T-053–T-057. T-013C/T-013C1 are
-`VERIFIED` (RV-052).
+execution), T-013E, T-013F, T-006A (hosted CI; owner must configure the D-023 remote), and the deferred
+Phase 6 tasks T-053–T-057. T-006/T-0061/T-0061A are `VERIFIED` (RV-055); T-013C/T-013C1 are `VERIFIED`
+(RV-052); T-040 is `READY` with `prompts/task-040.md`.
 
 ### 8.6 Review debt
 
@@ -1345,9 +1394,9 @@ CI; owner must configure the D-023 remote), and the deferred Phase 6 tasks T-053
 | Required E2E test cases missing (RV51-SF-002) | Duplicate-ID, containment, negative unsupported-claims, and unknown-tool behaviour has no regression protection | AI Coder | **Resolved by T-013C1** (RV-052 PASS; 17 e2e tests) |
 | Report schema accepts malformed blocks (RV51-SUG-001) | A report without dataset identity or prompt entries still validates | AI Coder | **Resolved by T-013C1** (RV-052 PASS) |
 | Un-typed adapter mode + unguarded registry lookup (RV51-SUG-002) | A registry change could abort a whole corpus run; mode is free-form | AI Coder | **Resolved by T-013C1** (RV-052 PASS) |
-| Workflow lint accepts non-read permissions (RV53-SF-001) | A workflow could silently gain `id-token`/`issues` write scopes and the CI security gate would not notice | Platform Coder | **T-0061** (`prompts/fix-T-006-01.md`; parser + fixtures) |
-| Standalone CI helpers resolve the wrong root (RV53-SUG-001) | Operators cannot run the lint/lockfile checks directly, so the gates are harder to use and audit | Platform Coder | **Partially resolved by T-0061** (lint + lockfile fixed; secret scan → T-0061A) |
-| Standalone secret scan derives `scripts` as root (RV54-SF-001) | The clean tree reports three false positives and the gate cannot be run directly on the repo | Platform Coder | **T-0061A** (`prompts/fix-T-0061-01.md`; root derivation + regression tests) |
+| Workflow lint accepts non-read permissions (RV53-SF-001) | A workflow could silently gain `id-token`/`issues` write scopes and the CI security gate would not notice | Platform Coder | **Resolved by T-0061** (RV-055 PASS; Manager gate; `E_WORKFLOW_PERMISSIONS` probes) |
+| Standalone CI helpers resolve the wrong root (RV53-SUG-001) | Operators cannot run the lint/lockfile checks directly, so the gates are harder to use and audit | Platform Coder | **Resolved by T-0061/T-0061A** (RV-055 PASS; all three helpers `OK` standalone) |
+| Standalone secret scan derives `scripts` as root (RV54-SF-001) | The clean tree reports three false positives and the gate cannot be run directly on the repo | Platform Coder | **Resolved by T-0061A** (RV-055 PASS; Manager gate; root derivation + 5 regression tests; allowlist unchanged) |
 | Owner acceptance of local Mode A deployment | Running stack is unverified by the owner; UI/UX feedback is outstanding | Owner | Before any UI task is marked accepted |
 | Compose default profile + Redis root (RV38-SF-001/002) | `docker compose up` does not start `web`; Redis runs as root contrary to documented hardening | Platform Coder | **Resolved by T-005A** (RV-039 PASS; Manager gate) |
 | Ollama stub image unpinned (RV38-SUG-001) | `image: ollama/ollama` is a floating reference for a declared stub | Platform Coder | When registry access is authorized (T-017 / D-009) |
