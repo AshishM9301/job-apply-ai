@@ -29,12 +29,12 @@ board remains unchanged until the Manager records it.
 |---|---:|
 | `READY` | 1 |
 | `TODO` | 29 |
-| `BLOCKED` | 10 |
+| `BLOCKED` | 11 |
 | `IN_PROGRESS` | 0 |
 | `IMPLEMENTED` | 0 |
 | `IN_REVIEW` | 0 |
 | `VERIFIED` | 41 |
-| **Total** | **81** |
+| **Total** | **82** |
 
 ### Phase summary
 
@@ -76,18 +76,19 @@ gates model-dependent quality work. Tool tasks depend on the relevant evaluation
 the harness. T-014A (native Windows Ollama, D-040) precedes T-017 so real-model runs use the owner's
 existing engine and models.
 
-**Current bottleneck:** T-006 (CI baseline and dependency/security scanning) is `READY` with
-`prompts/task-006.md`, and it is the only executable task left in the current board: every Phase 2/3
-task is gated by T-010, which is blocked on `OQ-021`. T-013C and T-013C1 are `VERIFIED` (RV-052), so the
-last evaluation-layer prerequisite for T-030 is satisfied (harness-only, real-model `NOT RUN`). T-012 is
-`VERIFIED` (RV-050), so the logging/metrics gate before AI data handling is satisfied. T-018 is
-`VERIFIED` (RV-049) and T-014A is `VERIFIED` (RV-046). T-006 is split so that hosted-runner activation
-(`T-006A`) stays `BLOCKED` on the owner configuring the D-023 remote and confirming OQ-013; T-006 itself
-delivers and verifies the pipeline, scans, gate logic, and workflow definition locally/offline. T-010
-remains `BLOCKED` on `OQ-021` (hashed IP bucket approval), which still gates the job-runtime chain
-`T-024 → T-026 → T-030`. T-004, T-004A, T-005, T-005A, T-008, T-009, T-011, T-011A, T-012, T-013C,
-T-013C1, T-014, T-014A, T-018, T-018A, T-018B, T-013B, T-013D, and T-013D1 are `VERIFIED`. The first
-complete mock slice is gated by T-010 → T-024 → T-026 → T-030, then T-025/T-028/T-029 → T-039.
+**Current bottleneck:** T-0061 (CI lint correction) is `READY` with `prompts/fix-T-006-01.md`, and it is
+the only executable task in the current board: every Phase 2/3 task is gated by T-010, which is blocked
+on `OQ-021`. RV-053 returned `FAIL` on T-006 because the workflow lint accepts permissions beyond
+`contents: read` (reproduced: a copy with `id-token: write` passes) and the standalone helpers resolve the
+wrong root (reproduced). T-006 stays `BLOCKED` until T-0061 passes an independent review and the Manager
+gate. T-013C and T-013C1 are `VERIFIED` (RV-052), so the last evaluation-layer prerequisite for T-030 is
+satisfied (harness-only, real-model `NOT RUN`). T-012 is `VERIFIED` (RV-050); T-018 is `VERIFIED`
+(RV-049); T-014A is `VERIFIED` (RV-046). Hosted CI activation (`T-006A`) stays `BLOCKED` on the owner
+configuring the D-023 remote and confirming OQ-013. T-010 remains `BLOCKED` on `OQ-021` (hashed IP
+bucket approval), which still gates the job-runtime chain `T-024 → T-026 → T-030`. T-004, T-004A, T-005,
+T-005A, T-008, T-009, T-011, T-011A, T-012, T-013C, T-013C1, T-014, T-014A, T-018, T-018A, T-018B,
+T-013B, T-013D, and T-013D1 are `VERIFIED`. The first complete mock slice is gated by T-010 → T-024 →
+T-026 → T-030, then T-025/T-028/T-029 → T-039.
 
 ### Local deployment status (2026-12-15)
 
@@ -530,11 +531,17 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-006 — CI baseline and dependency/security scanning
 
-- **Status:** `READY`
-- **Prompt:** `prompts/task-006.md`
+- **Status:** `BLOCKED` (RV-053 FAIL; correction `prompts/fix-T-006-01.md` → T-0061)
+- **Prompt:** `prompts/task-006.md`; correction `prompts/fix-T-006-01.md`
 - **Dependencies:** T-002, T-003, T-004 (all `VERIFIED`)
-- **Implementation:** `reports/implementation/T-006.md` (to be written)
-- **Review:** Pending
+- **Implementation:** `reports/implementation/T-006.md`
+- **Review:** `reports/reviews/RV-053.md` (FAIL: `RV53-SF-001` permissions lint accepts any non-matching
+  scope such as `id-token: write`; `RV53-SUG-001` standalone helper root/path resolution, carried into
+  T-0061 as required)
+- **Manager note (2026-12-15):** reproduced `RV53-SF-001` on HEAD `8b6efff`: the current workflow passes,
+  and a copy with `id-token: write` also passes. Reproduced `RV53-SUG-001`: both standalone helpers exit 1
+  (`E_WORKFLOW_MISSING`, `E_LOCK_MISSING_FILE`). All other gates were green (tests 34/34, offline
+  pipeline exit 0, contract check clean, `STRUCTURE OK`); no `VERIFIED` gate until T-0061 passes review.
 - **Objective:** Add CI that runs structure, lint, typecheck, unit/contract tests, and dependency/
   secret/image scans without a GPU or network model.
 - **Requirements:** NFR-DEV-004, NFR-SEC-012, NFR-EVAL-005, D-023
@@ -575,6 +582,40 @@ implement the evaluation infrastructure itself and are verified by their own met
   are enforced, and the run log contains no secrets or payloads.
 - **Privacy/security:** Owner-owned remote; least-privilege token; no secrets in logs.
 - **Deliverables:** Hosted run evidence, `reports/implementation/T-006A.md`.
+
+#### T-0061 — CI lint permissions enforcement and standalone helper usability
+
+- **Status:** `READY`
+- **Prompt:** `prompts/fix-T-006-01.md`
+- **Parent:** T-006 (`BLOCKED` by RV-053)
+- **Dependencies:** T-006 implementation present (HEAD `8b6efff`); T-002, T-003, T-004 (`VERIFIED`)
+- **Implementation:** `reports/implementation/T-0061.md` (to be written)
+- **Review:** Pending (new independent review; RV-053 is the FAIL being corrected)
+- **Objective:** Make the workflow lint reject any permission beyond exactly `contents: read` at every
+  level and in inline form, and make the standalone CI helpers resolve the repository root and explicit
+  paths correctly.
+- **Requirements:** NFR-SEC-012, NFR-DEV-004, NFR-EVAL-005, D-023
+- **Scope:** Parse every `permissions:` block (top-level, job-level, inline) and accept only
+  `contents: read`; reject write scopes, `read-all`/`write-all`, empty blocks, and extra scopes with the
+  stable code `E_WORKFLOW_PERMISSIONS`; fix root derivation and absolute-path handling in
+  `workflow-lint.ps1`, `lockfile-check.ps1`, and `secret-scan.ps1`; extend the offline fixture suite.
+- **Allowed paths:** `scripts/ci/**`, `.github/workflows/**` (only if the tightened lint exposes a real
+  violation), `reports/implementation/T-0061.md`
+- **Out of scope:** `ci.ps1` step semantics, dependency/lockfile changes, application code, datasets,
+  hosted execution, real YAML parsing.
+- **Acceptance criteria:** Every listed permission mutation fails; the current workflow passes; new
+  fixtures cover each mutation; all helpers run standalone from any directory and exit 0 on the clean
+  tree; secret scan accepts absolute explicit paths without printing values; the offline pipeline stays
+  green with unchanged statuses/exit codes; tests grow from 34; contract check and `STRUCTURE OK`
+  unchanged; no Git write.
+- **Required tests:** `scripts/ci/tests.ps1`; `ci.ps1 -Offline -Json`; standalone workflow-lint and
+  lockfile-check; contract check; structure verifier; seeded-secret and malformed-audit regressions;
+  permission mutations (id-token/issues/deployments write, read-all, write-all, empty, extra read scope,
+  job-level write, inline forms).
+- **Privacy/security:** Findings remain `path:line:patternName`; no secret values; synthetic fixtures
+  only; no network or dependency.
+- **Performance:** Informational runtime only; no caching.
+- **Deliverables:** Corrected lint/helpers and tests, `reports/implementation/T-0061.md`.
 
 #### T-007 — Contract pipeline (Pydantic → JSON Schema → Zod/TypeScript)
 

@@ -49,10 +49,12 @@ try {
     Write-Fake -Path (Join-Path $root 'seed.txt') -Content (
         "# SYNTHETIC_AWS_CANARY`n$aws`n# SYNTHETIC_GITHUB_CANARY`n$github`n# SYNTHETIC_PRIVATE_KEY_CANARY`n-----BEGIN PRIVATE KEY-----`n"
     )
-    $scan = Test-SecretScan -Root $root -Paths @('seed.txt')
+    $seedPath = Join-Path $root 'seed.txt'
+    $scan = Test-SecretScan -Root $root -Paths @($seedPath)
     Assert-True (-not $scan.Pass) 'secret scan rejects seeded credentials'
     $joined = ($scan.Findings -join "`n")
-    Assert-True ($joined -match 'seed.txt:2:aws_access_key') 'secret scan reports path and line'
+    Assert-True ($joined -match 'seed.txt:2:aws_access_key') 'absolute explicit path is scanned'
+    Assert-True ($joined -match ':2:aws_access_key') 'secret scan reports line and pattern'
     Assert-True ($joined -notmatch [regex]::Escape($aws)) 'secret scan never prints AWS value'
     Assert-True ($joined -notmatch [regex]::Escape($github)) 'secret scan never prints token value'
     Assert-True ($joined -notmatch 'BEGIN PRIVATE KEY') 'secret scan never prints key body'
@@ -122,7 +124,15 @@ try {
     $originalWorkflow = [System.IO.File]::ReadAllText($workflowPath)
     $variants = @(
         @{ Name = 'unlisted action'; Text = $originalWorkflow -replace 'actions/checkout@v4.2.2', 'actions/checkout@v9' },
-        @{ Name = 'write permissions'; Text = $originalWorkflow -replace 'contents: read', 'write-all' },
+        @{ Name = 'id-token write'; Text = $originalWorkflow -replace '  contents: read', "  contents: read`n  id-token: write" },
+        @{ Name = 'issues write'; Text = $originalWorkflow -replace '  contents: read', "  contents: read`n  issues: write" },
+        @{ Name = 'deployments write'; Text = $originalWorkflow -replace '  contents: read', "  contents: read`n  deployments: write" },
+        @{ Name = 'read-all'; Text = $originalWorkflow -replace '  contents: read', '  read-all' },
+        @{ Name = 'write-all'; Text = $originalWorkflow -replace '  contents: read', '  write-all' },
+        @{ Name = 'empty permissions'; Text = $originalWorkflow -replace '(?s)permissions:\s*\n\s*contents: read', 'permissions: {}' },
+        @{ Name = 'extra read scope'; Text = $originalWorkflow -replace '  contents: read', "  contents: read`n  actions: read" },
+        @{ Name = 'job-level write'; Text = $originalWorkflow -replace '  verify:', "  verify:`n    permissions:`n      id-token: write" },
+        @{ Name = 'inline write'; Text = $originalWorkflow -replace '(?s)permissions:\s*\n\s*contents: read', 'permissions: {contents: read, id-token: write}' },
         @{ Name = 'pull_request_target'; Text = $originalWorkflow -replace 'pull_request:', 'pull_request_target:' },
         @{ Name = 'secret interpolation'; Text = $originalWorkflow -replace 'name: Checkout', 'name: ${{ secrets.TOKEN }}' }
     )
@@ -130,6 +140,10 @@ try {
         Write-Fake -Path $workflowPath -Content $variant.Text
         Assert-True (-not (Test-WorkflowLint -WorkflowPath $workflowPath -LockPath $lockPath).Pass) ('workflow lint fails ' + $variant.Name)
     }
+    $inlineValid = $originalWorkflow -replace '(?s)permissions:\s*\n\s*contents: read', 'permissions: {contents: read}'
+    Write-Fake -Path $workflowPath -Content $inlineValid
+    Assert-True ((Test-WorkflowLint -WorkflowPath $workflowPath -LockPath $lockPath).Pass) 'inline contents-read permissions pass'
+    Write-Fake -Path $workflowPath -Content $originalWorkflow
 
     # --- ci.ps1 argument and offline status --------------------------------
     $invalid = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repoRoot 'scripts/ci.ps1') -Only nope 2> $null
@@ -145,6 +159,25 @@ try {
     Assert-True ($LASTEXITCODE -eq 1) 'missing audit input fails without -Offline'
     $missingImage = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repoRoot 'scripts/ci.ps1') -Only image 2> $null
     Assert-True ($LASTEXITCODE -eq 1) 'missing image input fails without -Offline'
+
+    # --- Standalone helpers from another working directory -----------------
+    $otherCwd = New-TempRoot
+    Push-Location -LiteralPath $otherCwd
+    try {
+        foreach ($helper in @('workflow-lint.ps1', 'lockfile-check.ps1')) {
+            $out = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repoRoot ('scripts/ci/' + $helper)) 2> $null
+            Assert-True ($LASTEXITCODE -eq 0 -and (@($out) -join '').Trim() -eq 'OK') ($helper + ' runs standalone from another directory')
+        }
+        $scanOut = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repoRoot 'scripts/ci/secret-scan.ps1') $seedPath 2> $null
+        $scanJoined = (@($scanOut) -join "`n")
+        Assert-True ($LASTEXITCODE -eq 1) 'standalone secret scan rejects absolute seeded path'
+        Assert-True ($scanJoined -match ':2:aws_access_key') 'standalone secret scan reports path and pattern'
+        Assert-True ($scanJoined -notmatch [regex]::Escape($aws)) 'standalone secret scan never prints value'
+    }
+    finally {
+        Pop-Location
+        Remove-Item -LiteralPath $otherCwd -Recurse -Force -ErrorAction SilentlyContinue
+    }
 
     # --- Network inspection ------------------------------------------------
     $ciSource = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'scripts/ci.ps1'))

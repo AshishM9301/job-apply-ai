@@ -1,5 +1,21 @@
 # Deterministic structural lint for the CI workflow. Text-only, not a YAML parse.
 
+function Test-PermissionEntries {
+    param([string[]]$Entries)
+    if ($null -eq $Entries -or @($Entries).Count -eq 0) { return $false }
+    $normalized = @()
+    foreach ($entry in $Entries) {
+        if ($entry -match '^\s*([\w-]+)\s*:\s*([\w-]+)\s*$') {
+            $normalized += ('{0}: {1}' -f $Matches[1], $Matches[2])
+        }
+        else {
+            return $false
+        }
+    }
+    if (@($normalized).Count -ne 1) { return $false }
+    return ($normalized[0] -eq 'contents: read')
+}
+
 function Test-WorkflowLint {
     param(
         [string]$WorkflowPath,
@@ -26,23 +42,41 @@ function Test-WorkflowLint {
     if ($text -match 'continue-on-error:\s*true' -or $text -match '\|\|\s*true') {
         $failures.Add('E_WORKFLOW_GATE_MASK')
     }
-    if ($text -match 'write-all|contents:\s*write|actions:\s*write|packages:\s*write') {
-        $failures.Add('E_WORKFLOW_PERMISSIONS')
-    }
     if ($text -match '\$\{\{\s*secrets\.' -or $text -match '\$\{\{\s*github\.event\.') {
         $failures.Add('E_WORKFLOW_INTERPOLATION')
     }
 
-    $permissions = $false
-    foreach ($line in $lines) {
-        if ($line -match '^\s*permissions:') {
-            $permissions = $true
-            if ($line -match 'write-all|contents:\s*write|actions:\s*write|packages:\s*write') {
-                $failures.Add('E_WORKFLOW_PERMISSIONS')
+    # Every permissions block (top-level, job-level, or inline) must be exactly
+    # one entry: contents: read. Any other scope or value is a violation.
+    $permissionBlocks = 0
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        if ($lines[$i] -notmatch '^(\s*)permissions:\s*(.*)$') { continue }
+        $permissionBlocks++
+        $indent = $Matches[1].Length
+        $rest = $Matches[2].Trim()
+        $entries = @()
+        if ([string]::IsNullOrWhiteSpace($rest)) {
+            for ($j = $i + 1; $j -lt $lines.Count; $j++) {
+                if ([string]::IsNullOrWhiteSpace($lines[$j])) { continue }
+                $lineIndent = $lines[$j].Length - $lines[$j].TrimStart().Length
+                if ($lineIndent -le $indent) { break }
+                if ($lines[$j] -match '^\s*([\w-]+)\s*:\s*([\w-]+)\s*$') {
+                    $entries += $lines[$j].Trim()
+                }
             }
         }
+        elseif ($rest -match '^\{.*\}$') {
+            $inner = $rest.Trim()
+            $inner = $inner.Substring(1, $inner.Length - 2)
+            foreach ($part in $inner.Split(',')) {
+                if (-not [string]::IsNullOrWhiteSpace($part)) { $entries += $part.Trim() }
+            }
+        }
+        if (-not (Test-PermissionEntries -Entries $entries)) {
+            $failures.Add('E_WORKFLOW_PERMISSIONS')
+        }
     }
-    if (-not $permissions) { $failures.Add('E_WORKFLOW_PERMISSIONS') }
+    if ($permissionBlocks -eq 0) { $failures.Add('E_WORKFLOW_PERMISSIONS') }
 
     $lock = Get-Content -LiteralPath $LockPath -Raw | ConvertFrom-Json
     $used = New-Object System.Collections.Generic.List[string]
@@ -91,9 +125,9 @@ function Test-WorkflowLint {
 }
 
 if ($MyInvocation.InvocationName -ne '.') {
-    $root = Split-Path -Parent $PSScriptRoot
-    $workflow = Join-Path (Split-Path -Parent $root) '.github/workflows/ci.yml'
-    $lock = Join-Path $root 'actions.lock.json'
+    $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+    $workflow = Join-Path $root '.github/workflows/ci.yml'
+    $lock = Join-Path $root 'scripts/ci/actions.lock.json'
     $result = Test-WorkflowLint -WorkflowPath $workflow -LockPath $lock
     if ($result.Pass) { Write-Host 'OK'; exit 0 }
     foreach ($code in $result.Failures) { Write-Host $code }

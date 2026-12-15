@@ -329,7 +329,8 @@ proposal until a reproducible baseline exists and the owner approves the gate.
 | T-004B | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-13 | `reports/reviews/RV-010.md` |
 | T-005 | VERIFIED | Independent QA | PASS (final re-review RV-040; Manager accepted) | 2026-12-14 | `reports/reviews/RV-040.md` (prior: `RV-038.md`, `RV-039.md`) |
 | T-005A | VERIFIED | Independent QA | PASS (RV-039; Manager accepted) | 2026-12-14 | `reports/reviews/RV-039.md` |
-| T-006 | READY | Independent QA | FAIL (RV53-SF-001) | 2026-12-15 | `reports/reviews/RV-053.md` |
+| T-006 | BLOCKED | Independent QA | FAIL (RV53-SF-001; correction `prompts/fix-T-006-01.md`) | 2026-12-15 | `reports/reviews/RV-053.md` |
+| T-0061 | READY | Independent QA | FAIL (RV54-SF-001) | 2026-12-15 | `reports/reviews/RV-054.md` |
 | T-006A | BLOCKED | — | — | — | Hosted CI activation; owner must configure the D-023 remote |
 | T-007 | VERIFIED | Independent QA | PASS (final re-review RV-015; Manager accepted) | 2026-12-14 | `reports/reviews/RV-015.md` (prior: `RV-012.md`, `RV-013.md`) |
 | T-007A | VERIFIED | Independent QA | PASS via T-007B + final re-review RV-015 | 2026-12-14 | `reports/reviews/RV-013.md`, `RV-014.md`, `RV-015.md` |
@@ -903,6 +904,35 @@ derive paths incorrectly (`lockfile-check` -> `E_LOCK_MISSING_FILE`, `workflow-l
 `E_WORKFLOW_MISSING`), though their functions work from `ci.ps1`/`tests.ps1`. Hosted run, YAML parse,
 and live scanners remain NOT RUN (T-006A). Full findings: `reports/reviews/RV-053.md`.
 
+**T-0061 review note (RV-054, 2026-12-15):** FAIL with 1 should-fix. RV53-SF-001 is independently
+confirmed fixed: the permissions parser now requires exactly `contents: read` at top level, job
+level, and inline - my probes show `id-token/issues/deployments: write`, `read-all`, `write-all`,
+`{}`, an extra read scope, a job-level write, and an inline write all fail with
+`E_WORKFLOW_PERMISSIONS`, while the current workflow and an inline `{contents: read}` pass.
+`tests.ps1` is 49/49; the full offline pipeline exits 0 with all seven deterministic steps pass and
+audit/image `not_run(offline)`; the `-Only` subset exits 0; `workflow-lint.ps1` and
+`lockfile-check.ps1` run standalone from another directory with `OK`; absolute explicit secret paths
+are scanned value-free. **RV54-SF-001**: standalone `secret-scan.ps1` still exits 1 on the clean tree
+with false positives (`ci/tests.ps1:47:aws_access_key`, ...) because its standalone root remains
+`scripts`, so repo-relative allowlist keys do not match - the fix prompt requires each helper to exit
+0 standalone. Hosted run and YAML parse remain NOT RUN (T-006A). Full findings:
+`reports/reviews/RV-054.md`.
+
+**Manager decision (2026-12-15, after RV-053 FAIL):** T-006 is `BLOCKED` and correction task T-0061 is
+`READY` with `prompts/fix-T-006-01.md`. I reproduced both findings on the committed tree at HEAD
+`8b6efff`: the current workflow passes the lint, and a copy with `id-token: write` added under
+`permissions` also passes (`Pass=True`), so the least-privilege rule is not enforced; both standalone
+helpers exit 1 with `E_WORKFLOW_MISSING` / `E_LOCK_MISSING_FILE`. No `VERIFIED` gate is run for T-006.
+`RV53-SUG-001` is in the same files and is carried as **required** T-0061 scope. The reviewer's other
+evidence stays green (offline tests 34/34, pipeline exit 0, contract check clean, `STRUCTURE OK`), so the
+fix is narrow: a real permissions parser, correct standalone roots, and the matching fixtures. The
+workflow itself is already least-privilege and must not be weakened. Hosted execution and the real YAML
+parse remain `NOT RUN` (T-006A); no scan is reported as executed.
+
+**Manager note (2026-12-15):** the two T-006 commits (`8aec559`, `8b6efff`) are authored by the repository
+owner, not by an AI session; the reviewed files are exactly the CI scripts, workflow, the one-line
+`package.json` script, and the reports. No application or lockfile change was committed.
+
 **Manager acceptance (2026-12-15, after RV-050):** T-012 is `VERIFIED`. Manager final gate rerun
 independently on the clean tree at HEAD `39bfaf2`: web 16 files / 107 tests, lint/typecheck/build exit 0
 with no `APPLYSMART*` variables; AI suite 353 passed + 1 skipped; Ruff/mypy exit 0 (64 files);
@@ -1233,8 +1263,8 @@ and T-004 is re-reviewed.
 | T-014A | Manager, after RV-046 PASS | 2026-12-14 | Independent review + Manager final gate (Mode A/B/C config assertions, ai-only bridge + extra_hosts, live `/api/version` 200 with 3 models and no pull, allowlist/limits probes, AI 316+1, Ruff/mypy exit 0, web 97 tests/lint/typecheck/build, `STRUCTURE OK`); 1 suggestion carried into T-024 |
 
 Remaining blocked tasks: T-010 (OQ-021 unresolved: hashed IP buckets), T-017 (hardware and benchmark
-execution), T-013E, T-013F, T-006A (hosted CI; owner must configure the D-023 remote), and the deferred
-Phase 6 tasks T-053–T-057. T-006 is `READY` with `prompts/task-006.md`; T-013C/T-013C1 are `VERIFIED`
+execution), T-013E, T-013F, T-006 (RV-053 FAIL; correction T-0061 `READY`), T-006A (hosted CI; owner must
+configure the D-023 remote), and the deferred Phase 6 tasks T-053–T-057. T-013C/T-013C1 are `VERIFIED`
 (RV-052).
 
 ### 8.6 Review debt
@@ -1284,6 +1314,8 @@ Phase 6 tasks T-053–T-057. T-006 is `READY` with `prompts/task-006.md`; T-013C
 | Required E2E test cases missing (RV51-SF-002) | Duplicate-ID, containment, negative unsupported-claims, and unknown-tool behaviour has no regression protection | AI Coder | **Resolved by T-013C1** (RV-052 PASS; 17 e2e tests) |
 | Report schema accepts malformed blocks (RV51-SUG-001) | A report without dataset identity or prompt entries still validates | AI Coder | **Resolved by T-013C1** (RV-052 PASS) |
 | Un-typed adapter mode + unguarded registry lookup (RV51-SUG-002) | A registry change could abort a whole corpus run; mode is free-form | AI Coder | **Resolved by T-013C1** (RV-052 PASS) |
+| Workflow lint accepts non-read permissions (RV53-SF-001) | A workflow could silently gain `id-token`/`issues` write scopes and the CI security gate would not notice | Platform Coder | **T-0061** (`prompts/fix-T-006-01.md`; parser + fixtures) |
+| Standalone CI helpers resolve the wrong root (RV53-SUG-001) | Operators cannot run the lint/lockfile checks directly, so the gates are harder to use and audit | Platform Coder | **T-0061** (required scope) |
 | Owner acceptance of local Mode A deployment | Running stack is unverified by the owner; UI/UX feedback is outstanding | Owner | Before any UI task is marked accepted |
 | Compose default profile + Redis root (RV38-SF-001/002) | `docker compose up` does not start `web`; Redis runs as root contrary to documented hardening | Platform Coder | **Resolved by T-005A** (RV-039 PASS; Manager gate) |
 | Ollama stub image unpinned (RV38-SUG-001) | `image: ollama/ollama` is a floating reference for a declared stub | Platform Coder | When registry access is authorized (T-017 / D-009) |

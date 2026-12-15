@@ -92,7 +92,8 @@ function Test-Lockfiles {
 }
 
 if ($MyInvocation.InvocationName -ne '.') {
-    $result = Test-Lockfiles
+    $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+    $result = Test-Lockfiles -Root $root
     if ($result.Pass) { Write-Host 'OK'; exit 0 }
     foreach ($code in $result.Mismatches) { Write-Host $code }
     exit 1

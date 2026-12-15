@@ -55,7 +55,13 @@ function Get-ScannedFiles {
         }
     }
     foreach ($path in $ExplicitPaths) {
-        if (-not [string]::IsNullOrWhiteSpace($path)) { $files.Add($path) }
+        if ([string]::IsNullOrWhiteSpace($path)) { continue }
+        if ([System.IO.Path]::IsPathRooted($path)) {
+            $files.Add($path)
+        }
+        else {
+            $files.Add((Join-Path (Get-Location).Path $path))
+        }
     }
     return @($files | Sort-Object -Unique)
 }
@@ -68,7 +74,7 @@ function Test-SecretScan {
     $findings = New-Object System.Collections.Generic.List[string]
     foreach ($relative in (Get-ScannedFiles -Root $Root -ExplicitPaths $Paths)) {
         if ($relative -match '(^|/)(node_modules|\.venv|\.git|dist|\.next|\.pytest_cache)/') { continue }
-        $full = Join-Path $Root $relative
+        $full = if ([System.IO.Path]::IsPathRooted($relative)) { $relative } else { Join-Path $Root $relative }
         if (-not (Test-Path -LiteralPath $full -PathType Leaf)) {
             $findings.Add(('E_SCAN_PATH:{0}' -f $relative))
             continue
