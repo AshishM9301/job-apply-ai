@@ -3,7 +3,7 @@ import { APP_VERSION } from "@/lib/version";
 import { readCookieHeader, SESSION_COOKIE_NAME, writeCookie } from "@/server/session/cookie";
 import { assertSameOrigin } from "@/server/session/origin";
 import { deleteSession, ensureSession } from "@/server/session/service";
-import { publicProcedure, router } from "./init";
+import { publicProcedure, rateLimitedProcedure, router } from "./init";
 
 export const appRouter = router({
   system: router({
@@ -21,7 +21,7 @@ export const appRouter = router({
      * Deliberately a mutation: it creates/refreshes server state and sets the
      * signed cookie. GET/query procedures never write state.
      */
-    ensure: publicProcedure.mutation(async ({ ctx }) => {
+    ensure: rateLimitedProcedure.mutation(async ({ ctx }) => {
       const { deps } = ctx.getSessionRuntime();
       assertSameOrigin(ctx.headers, deps.publicOrigin);
       const result = await ensureSession(
@@ -32,7 +32,7 @@ export const appRouter = router({
       return { expiresAt: new Date(result.identity.expiresAt * 1000).toISOString() };
     }),
 
-    delete: publicProcedure
+    delete: rateLimitedProcedure
       .input(z.strictObject({ confirm: z.literal(true) }))
       .mutation(async ({ ctx }) => {
         const { deps } = ctx.getSessionRuntime();

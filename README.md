@@ -515,4 +515,5 @@ infrastructure is an early milestone and must exist before AI feature implementa
 
 ## License
 
-To be decided before public release.
+Apache-2.0 (approved in principle by the owner on 2026-12-16, subject to dependency and reused-code
+license compatibility checks before public release; see `DECISIONS.md` D-029).

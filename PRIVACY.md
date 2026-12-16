@@ -1,8 +1,8 @@
 # PRIVACY.md — ApplySmart Privacy and Data Lifecycle
 
-**Status:** DRAFT — awaiting owner and legal review
-**Version:** 0.1.0
-**Date:** 2026-12-13
+**Status:** DRAFT — awaiting legal review (owner approved OQ-021 privacy-preserving HMAC IP rate limiting, D-042, 2026-12-16)
+**Version:** 0.2.0
+**Date:** 2026-12-16
 **Owner:** Manager
 **Related:** `SPEC.md` (NFR-PRIV-*), `ARCHITECTURE.md`, `THREAT_MODEL.md`, `DECISIONS.md`
 
@@ -52,7 +52,7 @@ What the product can claim, if the implementation and tests hold:
 | Vault passphrase | User secret | Browser only | Never stored | Memory only |
 | Vault keys | KEK, vault key, record keys | Browser only | Memory only | Until lock/close |
 | Vault records | Profile, resumes, answers, JDs, history | Browser only | Encrypted IndexedDB; encrypted export file | User-controlled |
-| Rate-limit metadata | Coarse counters, hashed IP bucket | Web Redis | Redis | Window, ≤1h |
+| Rate-limit metadata | Coarse windowed counters; ephemeral HMAC-SHA-256 bucket identifier (never raw IP) | Web Redis | Redis (fixed per-window TTL; no persistence) | Short window ≤1h; daily quota counter ≤24h aligned to UTC day; key rotates daily (D-042) |
 | Replay nonce | Random value | AI Redis | Redis | 60s |
 | Operational logs | Request/job IDs, tool, timing, error code | Web, AI, worker | Local stdout/files | 7 days proposed |
 | Metrics | Counts, latency, tokens, errors | Web, AI, worker | Local metrics store | 30 days proposed, aggregated |
@@ -67,6 +67,8 @@ What the product can claim, if the implementation and tests hold:
 - Precise geolocation
 - Advertising identifiers
 - Cross-site tracking identifiers
+- Raw IP addresses in persistent storage, logs, metrics, errors, or reports (rate limiting uses only
+  ephemeral HMAC-derived buckets that rotate daily; see §6.6)
 - Special-category data (health, ethnicity, religion, sexual orientation, etc.)
 - Biometrics
 - Contacts or address book
@@ -82,13 +84,15 @@ Users are warned not to upload special-category or unnecessary sensitive data.
 |---|---|---|
 | Provide the requested analysis/generation | Resume/JD text, answers | User-initiated processing; legitimate service delivery |
 | Maintain an anonymous session | Random session ID | Necessary for tool operation and ownership |
-| Protect the service | Rate counters, hashed IP bucket, job metadata | Security/abuse prevention |
+| Protect the service | Windowed rate counters and ephemeral HMAC IP bucket identifiers (never raw IP), session-binding quotas, job metadata | Security/abuse prevention (D-042) |
 | Evaluate quality offline | Synthetic/anonymized fixtures | No real user data |
 | Operate the service | Redacted logs/metrics | Reliability and security |
 
 **OPEN:** Legal review is required for the target jurisdiction(s), lawful basis, privacy notice,
-cookie rules, international transfers, and whether anonymous session identifiers or hashed IPs are
-personal data under applicable law. No legal compliance claim is made by this document.
+cookie rules, international transfers, and whether anonymous session identifiers or ephemeral
+HMAC-derived IP buckets are personal data under applicable law. Owner decision OQ-021 (D-042, 2026-12-16)
+approves the privacy-preserving technique; it is not a legal compliance determination. No legal
+compliance claim is made by this document.
 
 ---
 
@@ -284,7 +288,9 @@ Does not protect against:
 | Job metadata | 30 min after terminal | Yes | 30 min |
 | Idempotency key | 10 min | Yes | 10 min |
 | Replay nonce | 60 s | Yes | 5 min |
-| Rate counter | Window-based | Yes | 1 h |
+| Rate-limit request counter | Window-based (default 60 s) | Yes | 1 h |
+| Daily quota counter (session/IP/global) | UTC day (default; job quotas) | Yes | 24 h aligned to UTC day, TTL at window end |
+| Rate-limit IP HMAC subkey | Derived per UTC day from master secret in memory | No | Never persisted; new UTC-day subkey each day; old window key derived on demand only while its counter TTL survives |
 | LangGraph checkpoint | Job lifetime (memory) | No | Job lifetime |
 | Retrieval index | Job lifetime (memory) | No | Job lifetime |
 | Metadata logs | 7 days proposed | Yes | 30 days |
@@ -313,6 +319,7 @@ Forbidden in logs:
 
 - Resume/JD text, generated text, prompts, model messages, evidence text, answers, names, emails,
   phone numbers, cookies, session IDs, session bindings, tokens, passphrases, vault data, raw IPs,
+  forwarding headers (`X-Forwarded-For`, `Forwarded`, `X-Real-IP`, etc.), HMAC IP bucket identifiers,
   user agents, full URLs with query strings.
 
 Controls:
@@ -342,8 +349,56 @@ Evaluation is a separate data domain with its own handling rules:
   version and a recorded reason.
 - Evaluation datasets and expected results are test assets: they are not edited to match an
   implementation, and held-out data is not used for tuning.
+- Initial real-model evaluations use the owner's existing local GPU/native Ollama environment
+  (D-043/D-044); no evaluation data leaves the host, and no external judge/evaluator API is used.
+- Calibration datasets are synthetic/sanitized, versioned, and human-reviewed; start with a
+  manageable set and expand based on observed errors/statistical uncertainty (D-044). Real data
+  requires separate authorization.
+- Real-model baselines are recorded before final numerical thresholds are requested; evaluation
+  reports include hardware, engine, model/quantization digests, settings, dataset/prompt/schema
+  versions, date, sample size, and uncertainty (D-044, EVALS.md).
 
-Threats: TM-043–TM-047. Requirements: NFR-EVAL-003/004/012, D-031/D-033/D-037.
+Threats: TM-043–TM-047. Requirements: NFR-EVAL-003/004/012, D-031/D-033/D-037, D-044.
+
+### 6.6 Privacy-preserving rate-limit identifiers and retention (D-042)
+
+Rate limiting uses keyed HMAC-SHA-256 pseudonymous buckets and short-lived Redis counters; it does
+not create a persistent user record or cross-day tracking identifier:
+
+- **Inputs:** the client IP address is used transiently in server memory to compute a bucket
+  identifier. Raw IP addresses and forwarding-header values are never persisted, logged, returned in
+  errors, or used as metric labels.
+- **Keying and rotation:** a master HMAC secret (`APPLYSMART_RATE_LIMIT_IP_HMAC_SECRET`, generated
+  from at least 32 CSPRNG bytes, required in production and to process real addresses, never logged)
+  derives a per-UTC-day subkey via HMAC-SHA-256;
+  the bucket is HMAC-SHA-256 of the canonical client IP under that subkey (64-char hex). The daily
+  subkey is derived in memory, not stored. A window that crosses UTC midnight keeps the subkey of
+  the UTC day of its window start until the counter expires, so rotation cannot reset an in-flight
+  window and create an easy bypass. Daily quotas align to UTC day boundaries (reset is the intended
+  daily quota). Changing the master secret is an operator event that resets counters; it is not
+  client-triggerable.
+- **Canonicalization and grouping:** IPv4 is bucketed per address; IPv4-mapped IPv6 addresses
+  normalize to IPv4; IPv6 is canonicalized and bucketed by its /64 prefix (limits trivial rotation
+  within a subscriber prefix); unknown/untrusted traffic shares one explicit unknown bucket.
+  Shared IPv4/NAT/CGNAT addresses share one bucket, so the per-IP limit is a generous abuse ceiling
+  and per-session limits provide per-user fairness.
+- **Trusted proxy boundary:** forwarding headers are ignored unless trusted-proxy mode is explicitly
+  enabled and the request arrived through verified ingress. Only bounded, strictly validated
+  `X-Forwarded-For` chains are accepted; select the configured hop from the right. Unverified,
+  malformed, or missing input uses the shared unknown bucket. No header values are logged or echoed.
+  Modes A/B use the shared unknown bucket; if no master is configured, their process-local CSPRNG
+  key resets development counters on web restart. T-050 must verify edge-only ingress and header
+  overwrite before production can enable trust.
+- **Retention:** Redis keys expire at window end: short-window counters ≤1 h; daily quota counters
+  ≤24 h aligned to the UTC day. Session scope uses the existing one-way session binding HMAC, never
+  raw session IDs. No raw IP or bucket identifier is written to logs, metrics labels, or reports.
+  Redis has no persistence/volume, so counters disappear on restart.
+- **No permanent tracking:** no cookies or identifiers are added for rate limiting; daily key
+  rotation prevents cross-day linkage; there is no advertising/analytics use.
+
+Threats: TM-021, TM-049–TM-052. Requirements: NFR-SEC-004, FR-JOB-008, D-042. Tests must verify raw
+IP absence, rotation/boundary behavior, expiry, spoofed-header handling, and that bucket IDs are not
+logged.
 
 ---
 
@@ -516,6 +571,11 @@ The UI must include, at minimum:
 - Results expire within the configured window (default 30 minutes).
 - Redis has no persistence and no volume.
 - Logs contain no payload content.
+- Raw IP addresses and forwarding-header values are never persisted, logged, or returned; rate-limit
+  identifiers are ephemeral HMAC buckets that rotate daily and expire with their windows (no
+  permanent tracking) (D-042).
+- Rate-limit counters expire at their window (short windows ≤1 h; daily quotas ≤24 h aligned to the
+  UTC day) and no rate-limit key survives its window.
 - The vault passphrase/keys are never transmitted to the server.
 - Session deletion removes server-side job data or reports partial failure.
 - No external telemetry or commercial LLM calls are made.
@@ -531,6 +591,11 @@ The UI must include, at minimum:
 - A forgotten passphrase can be recovered.
 - Deletion is instantaneous across all hardware, caches, and backups.
 - Logs and metrics are content-free under every bug; tests must enforce this.
+- Rate limiting stops a determined distributed attacker or a client rotating across many distinct
+  networks/IPs; it is an abuse mitigation, not an anonymity system or a guarantee against
+  denial-of-service.
+- A compromised or misconfigured edge proxy can supply incorrect client-address headers; trusted
+  proxy mode relies on the deployment boundary and must be configured carefully.
 
 ---
 
@@ -539,6 +604,12 @@ The UI must include, at minimum:
 | Test | Requirement | Method |
 |---|---|---|
 | No payload in logs | NFR-PRIV-008 | Inject sentinel text; assert it never appears in logs/errors/metrics. |
+| Raw IP not stored/logged | D-042, NFR-PRIV-008 | Run limiter with synthetic raw-IP sentinel; inspect Redis keys/values, logs, errors, metrics; assert raw IP never appears. |
+| Rate-limit bucket rotation | D-042 | Same IP either side of a UTC day boundary yields different bucket IDs; a window spanning midnight keeps one bucket and does not reset; master-key change is documented operator event. |
+| Rate-limit expiry | D-042, NFR-PRIV-005 | Fake clock and Redis TTL inspection; counters gone at window end; max TTLs enforced. |
+| Spoofed forwarding headers | D-042, NFR-SEC-004 | Untrusted/direct mode ignores X-Forwarded-For/Forwarded/X-Real-IP; trusted mode uses right-most hop only and falls back to shared unknown bucket on malformed/missing input. |
+| Proxy/trusted boundary | D-042 | Malformed, multi-header, port/zone, oversized values never bypass; no header value reflected in errors/logs. |
+| Shared IP / IPv6 grouping | D-042 | NAT clients share one IP bucket while per-session quotas remain separate; IPv4-mapped and IPv6 /64 canonicalization tests. |
 | Redis TTLs | NFR-PRIV-005/006 | Inspect TTLs; fast-forward/expire; assert keys gone. |
 | Raw input deleted at terminal | FR-JOB-007 | Inspect keys after success/fail/cancel/expire. |
 | Session deletion | FR-SES-004, NFR-PRIV-007 | Delete; assert all binding keys gone or partial reported. |
@@ -585,8 +656,14 @@ Tests must use synthetic data only. Sentinel strings must not contain real perso
 | OQ-012 | Hosting jurisdiction and residency | Owner/legal | Privacy notice |
 | OQ-014 | Project license | Owner | Distribution |
 | OQ-019 | Recovery key for vault | Owner/security | Data-loss trade-off |
-| OQ-021 | Whether hashed IP buckets are acceptable for abuse control | Owner/legal | Rate limiting |
+| OQ-021 | Whether hashed IP buckets are acceptable for abuse control | **Resolved (owner 2026-12-16, D-042):** privacy-preserving HMAC-SHA-256 IP buckets approved with daily key derivation, no raw IP persistence/logging, trusted-proxy validation, and short-lived counters | Rate limiting |
 | OQ-022 | Log/metric retention periods | Owner/operator | Operations and privacy |
+
+Owner decisions 2026-12-16 relevant to privacy: D-042 (OQ-021 approved), D-043 (existing local
+hardware/native Ollama; no auto-download), D-044 (baselines/calibration; synthetic/sanitized/versioned
+artifacts), D-027 (production jurisdiction/hosting deferred until local benchmarks), D-029 (Apache-2.0
+in principle subject to license compatibility checks). D-027/OQ-006/OQ-012 legal review remains open;
+no legal compliance claim is made.
 
 No privacy requirement may be weakened to ship faster. Any change requires an updated decision and
 an independent privacy review.

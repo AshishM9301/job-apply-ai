@@ -13,6 +13,13 @@ import { parseDuration, parsePositiveInt } from "./parsers";
 
 export const REDACTED = "[REDACTED]";
 export const RATE_LIMIT_SESSION_DAILY_MAX = 10_000;
+export const RATE_LIMIT_IP_DAILY_MAX = 100_000;
+export const RATE_LIMIT_SESSION_ACTIVE_MAX = 100;
+export const RATE_LIMIT_GLOBAL_DAILY_MAX = 1_000_000;
+export const RATE_LIMIT_IP_REQUESTS_MAX = 100_000;
+export const RATE_LIMIT_IP_WINDOW_MAX = 3600;
+export const RATE_LIMIT_TRUSTED_HOPS_MAX = 8;
+export const RATE_LIMIT_IP_HMAC_SECRET_MIN = 32;
 
 /** Wrapper whose string forms are always redacted. Call reveal() to use it. */
 export class Redacted {
@@ -58,7 +65,15 @@ export interface ServerEnv {
   sessionIdleTtl: number;
   sessionAbsoluteTtl: number;
   resultRetention: number;
+  rateLimitIpHmacSecret: Redacted | null;
+  rateLimitTrustProxy: boolean;
+  rateLimitTrustedHops: number;
+  rateLimitIpRequests: number;
+  rateLimitIpWindow: number;
+  rateLimitIpDaily: number;
+  rateLimitSessionActive: number;
   rateLimitSessionDaily: number;
+  rateLimitGlobalDaily: number;
 }
 
 export const WEB_ENV_NAMES = [
@@ -71,7 +86,15 @@ export const WEB_ENV_NAMES = [
   "APPLYSMART_SESSION_COOKIE_SECRET",
   "APPLYSMART_SESSION_IDLE_TTL",
   "APPLYSMART_SESSION_ABSOLUTE_TTL",
+  "APPLYSMART_RATE_LIMIT_IP_HMAC_SECRET",
+  "APPLYSMART_RATE_LIMIT_TRUST_PROXY",
+  "APPLYSMART_RATE_LIMIT_TRUSTED_PROXY_HOPS",
+  "APPLYSMART_RATE_LIMIT_IP_REQUESTS",
+  "APPLYSMART_RATE_LIMIT_IP_WINDOW",
+  "APPLYSMART_RATE_LIMIT_IP_DAILY",
+  "APPLYSMART_RATE_LIMIT_SESSION_ACTIVE",
   "APPLYSMART_RATE_LIMIT_SESSION_DAILY",
+  "APPLYSMART_RATE_LIMIT_GLOBAL_DAILY",
 ] as const;
 
 const PRODUCTION_REQUIRED = [
@@ -79,6 +102,7 @@ const PRODUCTION_REQUIRED = [
   "APPLYSMART_REDIS_URL",
   "APPLYSMART_SESSION_COOKIE_SECRET",
   "APPLYSMART_INTERNAL_HMAC_SECRET",
+  "APPLYSMART_RATE_LIMIT_IP_HMAC_SECRET",
 ] as const;
 
 function isEmpty(value: unknown): boolean {
@@ -93,6 +117,16 @@ const optionalString = z.preprocess(
 const optionalSecret = optionalString.refine(
   (value) => value === undefined || value.length >= 32,
   { message: "must be at least 32 characters" },
+);
+
+const optionalStrictBool = optionalString.refine(
+  (value) => value === undefined || value === "true" || value === "false",
+  { message: "must be true or false" },
+);
+
+const ipSecret = optionalString.refine(
+  (value) => value === undefined || value.length >= RATE_LIMIT_IP_HMAC_SECRET_MIN,
+  { message: `must be at least ${RATE_LIMIT_IP_HMAC_SECRET_MIN} characters` },
 );
 
 function isRedisUrl(value: string): boolean {
@@ -146,7 +180,15 @@ const rawSchema = z
     APPLYSMART_SESSION_COOKIE_SECRET: optionalSecret,
     APPLYSMART_SESSION_IDLE_TTL: optionalString,
     APPLYSMART_SESSION_ABSOLUTE_TTL: optionalString,
+    APPLYSMART_RATE_LIMIT_IP_HMAC_SECRET: ipSecret,
+    APPLYSMART_RATE_LIMIT_TRUST_PROXY: optionalStrictBool,
+    APPLYSMART_RATE_LIMIT_TRUSTED_PROXY_HOPS: optionalString,
+    APPLYSMART_RATE_LIMIT_IP_REQUESTS: optionalString,
+    APPLYSMART_RATE_LIMIT_IP_WINDOW: optionalString,
+    APPLYSMART_RATE_LIMIT_IP_DAILY: optionalString,
+    APPLYSMART_RATE_LIMIT_SESSION_ACTIVE: optionalString,
     APPLYSMART_RATE_LIMIT_SESSION_DAILY: optionalString,
+    APPLYSMART_RATE_LIMIT_GLOBAL_DAILY: optionalString,
   })
   .superRefine((raw, ctx) => {
     if (raw.APPLYSMART_APP_ENV === "production") {
@@ -165,14 +207,39 @@ const rawSchema = z
         ctx.addIssue({ code: "custom", path: [key], message: (error as Error).message });
       }
     }
-    const daily = raw.APPLYSMART_RATE_LIMIT_SESSION_DAILY;
-    if (daily !== undefined) {
+    const intRules: Array<[string, number]> = [
+      ["APPLYSMART_RATE_LIMIT_TRUSTED_PROXY_HOPS", RATE_LIMIT_TRUSTED_HOPS_MAX],
+      ["APPLYSMART_RATE_LIMIT_IP_REQUESTS", RATE_LIMIT_IP_REQUESTS_MAX],
+      ["APPLYSMART_RATE_LIMIT_IP_DAILY", RATE_LIMIT_IP_DAILY_MAX],
+      ["APPLYSMART_RATE_LIMIT_SESSION_ACTIVE", RATE_LIMIT_SESSION_ACTIVE_MAX],
+      ["APPLYSMART_RATE_LIMIT_SESSION_DAILY", RATE_LIMIT_SESSION_DAILY_MAX],
+      ["APPLYSMART_RATE_LIMIT_GLOBAL_DAILY", RATE_LIMIT_GLOBAL_DAILY_MAX],
+    ];
+    const values = raw as Record<string, string | undefined>;
+    for (const [name, max] of intRules) {
+      const value = values[name];
+      if (value === undefined) continue;
       try {
-        parsePositiveInt(daily, RATE_LIMIT_SESSION_DAILY_MAX);
+        parsePositiveInt(value, max);
       } catch (error) {
         ctx.addIssue({
           code: "custom",
-          path: ["APPLYSMART_RATE_LIMIT_SESSION_DAILY"],
+          path: [name],
+          message: (error as Error).message,
+        });
+      }
+    }
+    const window = values.APPLYSMART_RATE_LIMIT_IP_WINDOW;
+    if (window !== undefined) {
+      try {
+        const seconds = parseDuration(window);
+        if (seconds > RATE_LIMIT_IP_WINDOW_MAX) {
+          throw new Error(`must not exceed ${RATE_LIMIT_IP_WINDOW_MAX} seconds`);
+        }
+      } catch (error) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["APPLYSMART_RATE_LIMIT_IP_WINDOW"],
           message: (error as Error).message,
         });
       }
@@ -183,6 +250,9 @@ const rawSchema = z
       value === undefined ? null : new Redacted(value);
     const duration = (value: string | undefined, fallback: number) =>
       value === undefined ? fallback : parseDuration(value);
+    const int = (value: string | undefined, fallback: number, max: number) =>
+      value === undefined ? fallback : parsePositiveInt(value, max);
+    const values = raw as Record<string, string | undefined>;
     return {
       appEnv: raw.APPLYSMART_APP_ENV,
       logLevel: raw.APPLYSMART_LOG_LEVEL,
@@ -193,12 +263,39 @@ const rawSchema = z
       sessionIdleTtl: duration(raw.APPLYSMART_SESSION_IDLE_TTL, 12 * 3600),
       sessionAbsoluteTtl: duration(raw.APPLYSMART_SESSION_ABSOLUTE_TTL, 24 * 3600),
       resultRetention: duration(raw.APPLYSMART_RESULT_RETENTION, 30 * 60),
-      rateLimitSessionDaily: raw.APPLYSMART_RATE_LIMIT_SESSION_DAILY
-        ? parsePositiveInt(
-            raw.APPLYSMART_RATE_LIMIT_SESSION_DAILY,
-            RATE_LIMIT_SESSION_DAILY_MAX,
-          )
-        : 20,
+      rateLimitIpHmacSecret: secret(values.APPLYSMART_RATE_LIMIT_IP_HMAC_SECRET),
+      rateLimitTrustProxy: values.APPLYSMART_RATE_LIMIT_TRUST_PROXY === "true",
+      rateLimitTrustedHops: int(
+        values.APPLYSMART_RATE_LIMIT_TRUSTED_PROXY_HOPS,
+        1,
+        RATE_LIMIT_TRUSTED_HOPS_MAX,
+      ),
+      rateLimitIpRequests: int(
+        values.APPLYSMART_RATE_LIMIT_IP_REQUESTS,
+        120,
+        RATE_LIMIT_IP_REQUESTS_MAX,
+      ),
+      rateLimitIpWindow: duration(values.APPLYSMART_RATE_LIMIT_IP_WINDOW, 60),
+      rateLimitIpDaily: int(
+        values.APPLYSMART_RATE_LIMIT_IP_DAILY,
+        100,
+        RATE_LIMIT_IP_DAILY_MAX,
+      ),
+      rateLimitSessionActive: int(
+        values.APPLYSMART_RATE_LIMIT_SESSION_ACTIVE,
+        2,
+        RATE_LIMIT_SESSION_ACTIVE_MAX,
+      ),
+      rateLimitSessionDaily: int(
+        values.APPLYSMART_RATE_LIMIT_SESSION_DAILY,
+        20,
+        RATE_LIMIT_SESSION_DAILY_MAX,
+      ),
+      rateLimitGlobalDaily: int(
+        values.APPLYSMART_RATE_LIMIT_GLOBAL_DAILY,
+        1000,
+        RATE_LIMIT_GLOBAL_DAILY_MAX,
+      ),
     };
   });
 
@@ -246,6 +343,9 @@ export function missingProductionRequired(env: ServerEnv): string[] {
   if (env.redisUrl === null) missing.push("APPLYSMART_REDIS_URL");
   if (env.sessionCookieSecret === null) missing.push("APPLYSMART_SESSION_COOKIE_SECRET");
   if (env.internalHmacSecret === null) missing.push("APPLYSMART_INTERNAL_HMAC_SECRET");
+  if (env.rateLimitIpHmacSecret === null) {
+    missing.push("APPLYSMART_RATE_LIMIT_IP_HMAC_SECRET");
+  }
   return missing;
 }
 
@@ -261,7 +361,16 @@ export function toSafeSummary(env: ServerEnv): Record<string, string | number | 
     session_idle_ttl: env.sessionIdleTtl,
     session_absolute_ttl: env.sessionAbsoluteTtl,
     result_retention: env.resultRetention,
+    rate_limit_ip_hmac_secret:
+      env.rateLimitIpHmacSecret === null ? null : REDACTED,
+    rate_limit_trust_proxy: env.rateLimitTrustProxy ? "true" : "false",
+    rate_limit_trusted_proxy_hops: env.rateLimitTrustedHops,
+    rate_limit_ip_requests: env.rateLimitIpRequests,
+    rate_limit_ip_window: env.rateLimitIpWindow,
+    rate_limit_ip_daily: env.rateLimitIpDaily,
+    rate_limit_session_active: env.rateLimitSessionActive,
     rate_limit_session_daily: env.rateLimitSessionDaily,
+    rate_limit_global_daily: env.rateLimitGlobalDaily,
     missing_production_required: missingProductionRequired(env).join(","),
   };
 }

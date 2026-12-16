@@ -1,8 +1,8 @@
 # REVIEW.md — Independent Review Protocol and Initial State
 
-**Status:** DRAFT — no implementation has been reviewed
-**Version:** 0.1.0
-**Date:** 2026-12-13
+**Status:** ACTIVE — reviews and status history recorded through RV-065 (2026-12-16); Manager-owned
+**Version:** 0.2.0
+**Date:** 2026-12-16
 **Owner:** Manager
 **Related:** `AGENTS.md`, `NOTES.md`, `SPEC.md`, `EVALS.md`, `PRIVACY.md`, `THREAT_MODEL.md`
 
@@ -338,7 +338,7 @@ proposal until a reproducible baseline exists and the owner approves the gate.
 | T-007B | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-014.md` |
 | T-008 | VERIFIED | Independent QA | PASS (RV-041; Manager accepted; 3 suggestions carried) | 2026-12-14 | `reports/reviews/RV-041.md` |
 | T-009 | VERIFIED | Independent QA | PASS (RV-042; Manager accepted; 2 suggestions carried) | 2026-12-14 | `reports/reviews/RV-042.md` |
-| T-010 | BLOCKED | Independent QA | — (OQ-021 unresolved: hashed IP buckets) | 2026-12-14 | — |
+| T-010 | READY | - | - (OQ-021 approved D-042; activated 2026-12-16) | 2026-12-16 | `prompts/task-010.md` |
 | T-011 | VERIFIED | Independent QA | PASS (final re-review RV-045; Manager accepted) | 2026-12-14 | `reports/reviews/RV-045.md` (prior: `RV-043.md`, `RV-044.md`) |
 | T-011A | VERIFIED | Independent QA | PASS (RV-044; Manager accepted) | 2026-12-14 | `reports/reviews/RV-044.md` |
 | T-012 | VERIFIED | Independent QA | PASS (RV-050; Manager accepted; 4 suggestions carried) | 2026-12-15 | `reports/reviews/RV-050.md` |
@@ -360,7 +360,9 @@ proposal until a reproducible baseline exists and the owner approves the gate.
 | T-016 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-024.md` |
 | T-019 | VERIFIED | Independent QA | PASS (final re-review RV-027; Manager accepted) | 2026-12-14 | `reports/reviews/RV-027.md` (prior: `RV-025.md`, `RV-026.md`) |
 | T-019A | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-026.md` |
-| T-017, T-013E, T-013F | BLOCKED | — | — | — | — |
+| T-017 | READY | - | - (initial local benchmark/baselines; D-043/D-044; activated 2026-12-16) | 2026-12-16 | `prompts/task-017.md` |
+| T-013E | BLOCKED | - | - (OQ-023 specific judge model not approved/installed; calibration direction D-044) | 2026-12-16 | - |
+| T-013F | BLOCKED | - | - (OQ-028 final thresholds deferred until real-model baselines; D-044) | 2026-12-16 | - |
 | T-020 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-13 | `reports/reviews/RV-011.md` |
 | T-021 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-028.md` |
 | T-022 | VERIFIED | Independent QA | PASS (re-review RV-030; Manager accepted) | 2026-12-14 | `reports/reviews/RV-030.md` (prior: `RV-029.md`) |
@@ -374,8 +376,9 @@ proposal until a reproducible baseline exists and the owner approves the gate.
 | T-042 | VERIFIED | Independent QA + Manager gate | PASS (RV-061 code ACs PASS; RV-062 corrections PASS; RV-063 deployment PASS; gate on working tree) | 2026-12-16 | `reports/reviews/RV-061.md`, `RV-062.md`, `RV-063.md` |
 | T-005B | VERIFIED | Independent QA + Manager gate | PASS (RV-063; `RV63-SUG-001` accepted in-scope; gate on working tree) | 2026-12-16 | `reports/reviews/RV-063.md` |
 | T-0421 | VERIFIED | Independent QA + Manager gate | PASS (RV-062; gate on `59de1e8`) | 2026-12-16 | `reports/reviews/RV-062.md` |
-| T-043 | BLOCKED | Independent QA | PASS (final re-review RV-065) | 2026-12-16 | `reports/reviews/RV-065.md` (prior: `RV-064.md`) |
-| T-0431 | READY | Independent QA | PASS | 2026-12-16 | `reports/reviews/RV-065.md` |
+| T-043 | VERIFIED | Independent QA + Manager gate | PASS (RV-064 ACs PASS except ten-run E2E; RV-065 closed `RV64-SF-001`; gate on `bd3ea7b`) | 2026-12-16 | `reports/reviews/RV-064.md`, `RV-065.md` |
+| T-0431 | VERIFIED | Independent QA + Manager gate | PASS (RV-065; gate on `bd3ea7b`) | 2026-12-16 | `reports/reviews/RV-065.md` |
+| T-039A | TODO | - | - (created 2026-12-16 by D-045; deps T-028/T-029/T-030 not yet verified) | 2026-12-16 | - |
 | T-024-T-057 | TODO/BLOCKED | - | - | - | - |
 
 **T-001 review note (RV-001, 2026-12-13):** PASS with 5 non-blocking suggestions
@@ -1682,6 +1685,127 @@ date, `STRUCTURE OK`, tree and 11 untracked-file scans `OK`, CI fixtures 54/54, 
 T-043 now has no remaining blockers. Browser KDF/bundle timing remain NOT RUN; PS7/Node22 debt
 remains. Full findings: `reports/reviews/RV-065.md`.
 
+**Manager decision (2026-12-16, after RV-065 PASS, HEAD `bd3ea7b`): T-0431 and T-043 are `VERIFIED`;
+no `READY` task remains.** My own gate on the committed tree reproduced the review evidence: web unit
+5/5 consecutive runs at 27 files / **182 tests**; typecheck/lint exit 0; with `apps/web/.next/dev`
+cleared before run 1, real-Chromium full-suite E2E **10/10** consecutive runs at **28 tests** each
+(32.9, 33.1, 33.6, 33.2, 31.3, 32.7, 33.0, 31.7, 32.2, 32.9 s) using per-run `APPLYSMART_E2E_OUTPUT`
+dirs under `%TEMP%\opencode\t0431-manager`, zero failure artifacts; final `next build` exit 0 with
+`○ /vault` and `next-env.d.ts` clean; encryption typecheck 0 and **54 tests**; `Contracts are up to
+date.`; `STRUCTURE OK`; tree secret scan `OK` (no untracked files); CI fixtures **54/54**; offline
+subset exit 0 (`secrets=pass`). The `intake.spec.ts` fix waits for React's props/fiber hydration marker
+on `#pdf-file` and for the concrete successful `pdf.worker` response (60 s bound justified by measured
+cold starts) before the existing "Extracted" live-region assertion; no sleep, retry, skip, deleted
+case, app, config, dependency, or Docker change. **`RV64-SF-001` is resolved by T-0431; T-0431 and
+T-043 are `VERIFIED`.** Deployment: T-0431 is test-only, so no rebuild/redeploy was required; the
+running Mode A stack (image `931159502e4c…`, the T-043 build) was re-verified: `docker compose config
+--quiet` exit 0, `web`/`ai`/`redis` healthy, restart counts 0, only `127.0.0.1:3000` published,
+`/health` 200 `{"status":"ok","service":"web","version":"0.1.0"}`, `/vault` 200 (`Your vault`). With
+T-042 and T-043 verified the whole client-only vault slice is accepted. **Next action:** recalculating
+dependencies leaves **no `READY` task** — every remaining TODO is gated by T-010/`OQ-021` (or
+transitively by T-010 through T-024/T-026/T-030/T-039; T-044 also depends on T-039) or by an owner
+decision (T-006A remote/OQ-013, T-017 hardware, T-013E/T-013F annotation/judge/thresholds); blocked
+T-053–T-057 remain deferred. No new prompt was generated this cycle because no unblocked task exists;
+the critical path is owner decision **`OQ-021`**. No gate was waived and no acceptance criterion was
+weakened.
+
+**Process deviation — seventh recurrence (2026-12-16):** commit `bd3ea7b` (owner commit) includes a
+non-Manager edit to this Manager-owned file: the `T-043` row was set to a self-contradictory `BLOCKED
+| Independent QA | PASS (final re-review RV-065)` row, the `T-0431` row was set to `READY |
+Independent QA | PASS`, and a pre-gate `T-0431 review note (RV-065)` was inserted before any Manager
+decision. This repeats `MG-058-001` for the seventh time (after `f79afe4`, `e4e9f39`, the T-042 cycle,
+`59de1e8`, the T-005B/RV-063 cycle, and the T-043/RV-064 cycle). I re-verified every row against my
+own gate, corrected the table, and appended this decision. Reviewers must write only
+`reports/reviews/**`; a status row here is evidence of a Manager decision, not of a review.
+
+**Manager decision (2026-12-16, owner decisions D-042–D-045 recorded; process correction applied):**
+Processed no pending review this cycle; the last review chain (RV-061/RV-062/RV-063/RV-064/RV-065)
+is closed and its verified statuses are unchanged. Recorded the owner decision packet:
+- **D-042 (OQ-021 approved):** privacy-preserving HMAC-SHA-256 IP rate limiting; key from
+  `APPLYSMART_RATE_LIMIT_IP_HMAC_SECRET` (≥32 chars, required production, never logged), per-UTC-day
+  derived subkey via HMAC-SHA-256, bucket epoch = UTC day of window start (no rotation reset of an
+  in-flight window), no raw IP persisted/logged/returned, short-lived Redis `rl:{scope}:{bucket}:
+  {windowStart}` counters (≤1h short window; ≤24h daily aligned UTC day, TTL at window end, no
+  persistence), trusted-proxy mode off by default/right-most validated `X-Forwarded-For` only when
+  enabled/other headers ignored/malformed→shared unknown bucket, IPv4 / IPv4-mapped / IPv6-/64 /
+  shared-NAT handling, combined atomic all-or-none session+IP+global quotas, fail-closed outage,
+  429/`retryAfterSeconds`/`Retry-After`, no permanent tracking. Updated `DECISIONS.md` D-042,
+  `PRIVACY.md` §2/§3/§6.2/§6.4/§6.6/§12/§13/§15, `THREAT_MODEL.md` (TM-021, TM-049–TM-052, assets,
+  traceability, tests), `SPEC.md` (NFR-SEC-004 note, OQ-021 resolved), `ARCHITECTURE.md` §7.6/§15.1/
+  §16.3/§17/§22.
+- **D-043 (hardware/inference):** read-only inventory (no downloads/changes): Windows 11 Pro,
+  Ryzen 5 5600X 6C/12T, 15.93 GB RAM, RTX 3060 12,288 MiB VRAM, native Ollama 0.40.21 at
+  `127.0.0.1:11434`; installed models `qwen2.5:7b` (4.7 GB), `qwen3-coder-32k:latest` (18 GB),
+  `qwen3-coder:30b` (18 GB); **Qwen3 8B not installed**. Existing PC + native Ollama for initial
+  development/evaluation; no Ollama in Docker; no model auto-download; Qwen3 8B initial benchmark
+  candidate only if available/compatible; qwen2.5:7b available local candidate; 30B models exceed
+  VRAM; initial candidate is not final production model; production hosting/GPU/jurisdiction
+  deferred (D-027).
+- **D-044 (evaluation):** local hardware for initial evaluations; establish real-model baselines
+  before requesting final numeric threshold approval (OQ-028 remains unapproved); strict
+  security/privacy; synthetic/sanitized/versioned artifacts; start manageable human-reviewed
+  calibration dataset + expansion plan based on errors/statistical uncertainty; select independent
+  judge through calibration/benchmarking preferring a different family (OQ-023 still open); no
+  weakening. Updated `EVALS.md`, `SPEC.md`, `DECISIONS.md` §6/§7, `PRIVACY.md` §6.5.
+- **D-029/D-023/D-027:** Apache-2.0 accepted in principle subject to dependency/reused-code license
+  compatibility checks; private GitHub repository confirmed with owner configuring the remote (no
+  auto push/credentials); production hosting/GPU rental/jurisdiction deferred until local
+  benchmarks. Updated `DECISIONS.md`, `README.md` license line, `SPEC.md`, `NOTES.md`.
+- **Process correction (MG-058-001):** updated `AGENTS.md` §2/§3.9/§4 (exclusive Manager ownership of
+  `NOTES.md`, `REVIEW.md`, task statuses, and planning decisions; Coder writes implementation
+  files/reports only; Reviewer writes only `reports/reviews/**` and never edits `REVIEW.md`/statuses;
+  Manager consolidates review findings; no self-verification; review history preserved),
+  `prompts/manager-cycle.md`, `prompts/coder-cycle.md`, and `prompts/reviewer-cycle.md` to remove
+  conflicting instructions (Coder no longer updates `NOTES.md` statuses; Reviewer no longer updates
+  `REVIEW.md`). Earlier review/decision history is preserved.
+- **D-045 (priority/path):** owner priority is the first complete real-model vertical slice; shortest
+  approved path is T-010 (READY) → T-024 → T-025 ∥ T-026 → T-028 → T-029 → T-030 → new T-039A
+  (Resume Analyzer result view) → baselines/threshold request; T-017 runs in parallel as the initial
+  local baseline/benchmark track. `T-039` now covers remaining tool UIs (deps T-028, T-031, T-033,
+  T-034, T-035, T-037, T-038, T-039A). Deferred safely: unrelated tool workflows/UI, vLLM,
+  production hosting/GPU rental/jurisdiction, Phase 2/3. Mandatory security/privacy/evaluation
+  gates are not bypassed.
+- **Task readiness:** T-010 and T-017 activated `READY` (prompts `prompts/task-010.md` and
+  `prompts/task-017.md`); T-013E stays `BLOCKED` (no approved/installed judge candidate, OQ-023),
+  T-013F stays `BLOCKED` (OQ-028 thresholds after baselines), T-006A stays `BLOCKED` (owner remote
+  configuration), T-024–T-052/T-053–T-057 remain `TODO`/`BLOCKED` per dependencies/deferral. Board:
+  `READY` 2, `TODO` 26 (including new T-039A), `BLOCKED` 8, `VERIFIED` 54, total **90**. T-010 is the
+  selected next task (security/abuse blocker and unblocks T-024 → …); no production code was
+  implemented by the Manager and no formatting/gate waiver was made. Verification of `VERIFIED`
+  tasks against the committed tree `bd3ea7b` is unchanged; these documentation edits are uncommitted
+  and the owner should commit them.
+- **Process note:** no non-Manager edit occurred in this documentation-only cycle; the earlier
+  seventh recurrence remains recorded in §8.6. The updated ownership rules apply to all future
+  sessions.
+
+#### T-010 — Review consolidation and Manager gate decision
+
+**Manager decision (2026-12-16, T-010 / RV-066; working tree at `bd3ea7b`):** T-010 is `BLOCKED`.
+RV-066 independently returned **PASS** and reported 5×223 unit tests and one 28-test Chromium
+run; its verdict is preserved. The Manager withheld acceptance on AC-1/2 after a source check.
+
+| Finding | Severity | Status | Evidence and disposition |
+|---|---|---|---|
+| MG-066-001 | BLOCKER | Open → T-010A | `route.ts` provides request headers only; `trpc/init.ts` supplies configuration flags without verified ingress. `ip.ts` canonicalizes only the selected entry, despite RV-066's full-chain validation claim. Disable header trust on the current adapter and require verified provenance and chain validation; T-050 owns production ingress verification. |
+| MG-066-002 | BLOCKER | Open → T-010A | `trpc/init.ts` can use the checked-in development fallback on a header-derived address when trust is configured; length checks alone do not establish CSPRNG origin. Require a securely generated master for real-address bucketing and secure keying in local fallback. |
+| RV66-SUG-001 | SUGGESTION | Carried → T-024 | Use a short, bounded, lifecycle-based retry hint when the active-job cap rejects. |
+
+The Manager stopped acceptance at the blocking criteria. Unit, browser, build, and full regression
+verification are **NOT RUN by the Manager** this cycle; AI E2E is N/A for T-010. No attack traffic
+was sent. Compose config exit 0; the already running Mode A web image `8570d928b4fe…` matches the
+Coder report; web/AI/Redis healthy, zero restarts, only loopback 3000 published, and `/health`,
+`/vault`, `/intake` returned 200. The live AI provider check confirmed mock. No new deployment or
+owner acceptance. `git diff --check`, structure, tracked-tree scanner, and explicit scan of the 39
+other changed/new files passed. The all-path invocation reported the existing allowlisted
+`.env.example:31` placeholder because explicit paths are handled differently; the line matched
+HEAD, and the scanner's patterns produced zero matches on the 38 added lines. No new ownership
+deviation identified; MG-058-001 history stands.
+
+| Task | Current status | Evidence / next step |
+|---|---|---|
+| T-010 | BLOCKED | RV-066 PASS; Manager acceptance withheld on MG-066-001/002. |
+| T-010A | READY | `prompts/fix-T-010-01.md` → independent re-review → Manager gate for both tasks. |
+
 ### 8.5 Verified tasks
 
 | Task | Verified by | Date | Basis |
@@ -1738,25 +1862,33 @@ remains. Full findings: `reports/reviews/RV-065.md`.
 | T-0421 | Manager, after RV-062 PASS | 2026-12-16 | Independent review + Manager final gate on `59de1e8` (web unit 5/5 runs at 24 files/166 tests; typecheck/lint/build exit 0 with `/vault`; real-Chromium E2E 10/10 runs at 21 tests each with per-run artifacts outside the repo; encryption 54 tests; tree secret scan `OK`; CI fixtures 54/54; offline subset exit 0; contracts up to date; `STRUCTURE OK`; `RV61-SF-001`, `RV61-SUG-001/002` closed; T-042 remained `BLOCKED` on `RV61-BLK-001`/T-005B at that point) |
 | T-005B | Manager, after RV-063 PASS | 2026-12-16 | Independent review + Manager final gate on working tree (`docker compose build web` exit 0, 16 cached steps, 0 pulls; `web`/`ai`/`redis` healthy, restart counts 0, only `127.0.0.1:3000`; `/health` 200; `/vault` 200 with heading/copy/warning + security headers; KDF/WASM/error-code assets; web→AI internal health 200; build history/web logs clean; contracts/structure/scans/CI 54/54/offline subset; deployed-container real-Chromium smoke passed; `RV63-SUG-001` accepted in-scope; `RV61-BLK-001` closed) |
 | T-042 | Manager, after RV-061/RV-062/RV-063 + final gate | 2026-12-16 | All findings closed (`RV61-SF-001`/`RV61-SUG-001/002` via T-0421; `RV61-BLK-001` via T-005B); code ACs verified in RV-061 + RV-062 (unit 5/5 at 166 tests, typecheck/lint/build, real-Chromium E2E 10/10 at 21 tests); deployment gate verified in RV-063 + Manager gate (`/vault` 200 from rebuilt image, healthy stack, loopback-only port, deployed-browser smoke) |
+| T-0431 | Manager, after RV-065 PASS | 2026-12-16 | Independent review + Manager final gate on `bd3ea7b` (unit 5/5 at 27 files/182 tests; typecheck/lint/build exit 0 with `/vault` and clean `next-env.d.ts`; real-Chromium E2E 10/10 consecutive full-suite runs at 28 tests each after clearing dev cache, per-run artifacts outside repo, zero failure artifacts; encryption 54; contracts/structure; tree secret scan `OK`; CI 54/54; offline subset exit 0; `RV64-SF-001` fixed test-side with hydration + worker-response waits; no retries/sleeps/skips) |
+| T-043 | Manager, after RV-064/RV-065 + final gate | 2026-12-16 | RV-064 verified all ACs except the ten-run E2E gate; RV-065 closed `RV64-SF-001`; Manager gate on `bd3ea7b` reproduced 10/10 E2E; deployed Mode A build `931159502e4c…` verified healthy (`/health` 200, `/vault` 200, loopback port only) with a deployed-browser smoke (create/add/list/export bundle no plaintext/confirmed deletes/replace import; 0 console errors) |
 
-Remaining blocked tasks: T-010 (OQ-021 unresolved: hashed IP buckets), T-017 (hardware and benchmark
-execution), T-013E, T-013F, T-006A (hosted CI; owner must configure the D-023 remote), T-043 (RV-064
-FAIL: only `RV64-SF-001` remains — the mandatory ten-consecutive E2E gate failed once in the
-pre-existing intake keyboard spec; all T-043 flows/ACs verified), and the deferred Phase 6 tasks
-T-053–T-057. T-006/T-0061/T-0061A are `VERIFIED` (RV-055); T-013C/T-013C1 are `VERIFIED` (RV-052);
-T-040/T-0401/T-0401A are `VERIFIED` (RV-058 + Manager gate); T-041/T-0411 are `VERIFIED` (RV-060 +
-Manager gate on the corrected tree); T-0421 is `VERIFIED` (RV-062 + Manager gate on `59de1e8`); T-005B
-is `VERIFIED` (RV-063 + Manager gate; `RV61-BLK-001` closed); T-042 is `VERIFIED` (RV-061 code ACs +
-RV-062 corrections + RV-063 deployment + Manager final gate). **T-0431 is the only `READY` task**
-(`prompts/fix-T-043-01.md`); T-044 and later tasks remain unauthorized (T-044 also waits on T-039).
-Every Phase 2/3 tool task stays gated by T-010/`OQ-021`.
+Remaining blocked tasks: T-006A (owner must configure the private-GitHub remote; OQ-013 policy
+resolved), T-013E (OQ-023 judge candidate not approved/installed; D-044 calibration direction),
+T-013F (OQ-028 final thresholds after real-model baselines; D-044), and deferred Phase 6 tasks
+T-053–T-057. `VERIFIED` (54) includes T-006/T-0061/T-0061A (RV-055), T-011/T-011A, T-012 (RV-050),
+T-013C/T-013C1 (RV-052), T-040/T-0401/T-0401A (RV-058 + gate), T-041/T-0411 (RV-060 + gate),
+T-0421 (RV-062 + gate), T-005B (RV-063 + gate; `RV61-BLK-001` closed), T-042 (RV-061/RV-062/RV-063
++ gate), T-0431 (RV-065 + gate; `RV64-SF-001` closed), T-043 (RV-064/RV-065 + gate), and the
+earlier verified tasks. **Newly `READY`: T-010** (`prompts/task-010.md`; OQ-021 approved as D-042)
+and **T-017** (`prompts/task-017.md`; D-043/D-044 initial local hardware/baselines). **T-010 is
+selected as the next implementation task** (abuse-control blocker, unblocks T-024 and the job-runtime
+chain); **T-017 is a parallel baseline/evaluation track**. **T-039A** (first-slice Resume Analyzer
+result view) was created by D-045 and is `TODO` until T-028/T-029/T-030 are verified; T-039 retains
+the remaining tool UIs. No task is verified this cycle (no new implementation/review); all prior
+`VERIFIED` statuses are unchanged. The shortest approved path to the owner's first real-model
+vertical slice is T-010 → T-024 → T-025 ∥ T-026 → T-028 → T-029 → T-030 → T-039A → real-model
+baselines/threshold request. Mandatory security, privacy, and evaluation gates (T-045–T-050) remain
+in force and are not deferred.
 
 ### 8.6 Review debt
 
 | Item | Risk | Owner | Required before |
 |---|---|---|---|
-| Owner approval of proposed decisions | ADR packet recorded; D-029 license and D-027 hosting remain | Owner | Before release |
-| Git initialization/hosting | Local commits exist, but no remote is configured | Owner | Before publishing/collaboration |
+| Owner approval of proposed decisions | D-029 (Apache-2.0) approved in principle subject to dependency/reused-code license checks; D-027 production hosting/GPU rental/jurisdiction deferred until local benchmarks; D-042/D-043/D-044/D-045 recorded 2026-12-16; remaining: OQ-023 judge candidate, OQ-028 final thresholds after baselines, legal review with D-027 | Owner | Before release / T-013E / T-013F |
+| Git initialization/hosting | Private GitHub confirmed (D-023/OQ-013 resolved 2026-12-16); local remote not yet configured by owner | Owner | Before T-006A hosted run |
 | PowerShell 7 compatibility run | `scripts/verify-structure.ps1`, `scripts/test-verify-structure.ps1`, `scripts/generate-contracts.ps1`, and the new `scripts/dev.ps1` have only been exercised on Windows PowerShell 5.1. A Linux `sh` run is not PS 7 evidence. | Platform Coder | Owner authorizes native `pwsh` or a PowerShell container image |
 | Verifier coverage gaps SUG-001–SUG-004 | Narrow false-negative risk in structure checks | Platform Coder | Optional hardening task |
 | Secret scan covers tracked files only (`git ls-files`) | A task that adds new files can report 54/54 pre-commit, then fail the same gate once the owner commits them (seen in T-040 / `MG-056-001`); the post-commit Manager gate is the compensating control | Platform Coder | Before relying on pre-commit scans for release evidence; candidates: scan untracked non-ignored files in the "current tree" fixture or document the explicit-path procedure |
@@ -1787,9 +1919,12 @@ Every Phase 2/3 tool task stays gated by T-010/`OQ-021`.
 | Purge can over-claim completion (RV43-SF-001) | Deleted-data guarantee is untrustworthy when the scan budget is hit | AI Coder | **Resolved by T-011A** (RV-044 PASS; Manager gate) |
 | Invalid Redis TTL reported as an outage (RV43-SUG-001) | Callers treat a caller error as retryable infrastructure failure | AI Coder | **Resolved by T-011A** (RV-044 PASS) |
 | Sweeper has no grace for fresh inputs (RV43-SUG-002) | A concurrent worker could lose its input | AI Coder | **Resolved by T-011A** (RV-044 PASS; 60 s grace, fail-safe) |
-| OQ-021 hashed IP buckets (T-010) | Rate limiting cannot be completed without deciding a privacy question | Owner/legal | Before T-010 can start |
-| Native Ollama host prerequisites (T-014A) | Container cannot reach the engine unless `OLLAMA_HOST=0.0.0.0:11434`; exposing 11434 beyond the Docker subnet leaks the engine to the LAN | Owner | Before Mode B connectivity can be demonstrated |
-| Mode B live connectivity evidence | Real-model work cannot be validated in CI; the offline suite is the only automated evidence | AI Coder | T-017, before any real-model quality claim |
+| OQ-021 hashed IP buckets / rate limiting (T-010) | Rate limiting could not be completed without deciding the privacy question | **Resolved by owner 2026-12-16 (D-042)**; T-010 activated `READY`; no raw IP persistence/logging, HMAC daily-derived buckets, documented retention/rotation/trusted-proxy constraints; prompt `prompts/task-010.md` generated | — |
+| Initial local evaluation hardware/model candidate | No local model candidate had been inspected; Qwen3 8B is not installed on the owner PC and no automatic download is allowed | **Resolved direction (D-043/D-044, 2026-12-16)**: use existing RTX 3060 12 GB Windows PC + native Ollama 0.40.21; `qwen2.5:7b` available; Qwen3 8B optional owner-installed initial candidate; initial candidate is not final; T-017 `READY` parallel baseline track; production hosting deferred | Owner may install Qwen3 8B manually if desired; no auto-download |
+| Judge model / calibration capacity (OQ-023/OQ-025) | LLM judge cannot gate without a separate model and human calibration | **Direction (D-044, 2026-12-16):** select judge through calibration/benchmarking, prefer different family; start manageable human-reviewed calibration dataset + expansion plan; OQ-023 still open; T-013E remains `BLOCKED` until a judge candidate fits local hardware and is approved/installed | Owner/AI lead |
+| Numeric thresholds (OQ-028) | Final thresholds cannot be approved before real-model baselines exist | **Direction (D-044, 2026-12-16):** establish real-model baselines first, then Manager requests owner approval; proposed §7 thresholds remain unapproved; T-013F stays `BLOCKED` | Manager requests after baselines; Owner approves |
+| External repository reuse / license compatibility (D-029) | Apache-2.0 accepted in principle, but external sources (`pdf-service`, `gap-finder`, `job-apply-t3`) and dependency/model licenses need compatibility checks before copying/distribution | Owner/legal | Before any reuse/release |
+| Mode B live connectivity evidence | Real-model work cannot be validated in CI; the offline suite is the only automated evidence | AI Coder | T-017/real-model tasks; owner host native Ollama must remain running; no auto-start/download |
 | Mode B dev-script cleanup (RV46-SUG-001) | `dev.ps1 down` uses the base file only, so `applysmart-host-inference` can linger | Platform Coder | T-024 (with worker attachment; post-down network check) |
 | AI 5xx emits no request event (RV50-SUG-001) | Failures are invisible in the only operational signal | AI Coder | T-024 (log in `finally`/exception path + test) |
 | `route` label always "other" (RV50-SUG-002) | Latency metrics cannot be attributed to a route | AI Coder | T-024 (prefix classification, no path logged) |
@@ -1820,8 +1955,10 @@ Every Phase 2/3 tool task stays gated by T-010/`OQ-021`.
 | Web production image omits workspace packages (RV61-BLK-001) | The image builder copies only `apps/web`, so any workspace dependency (`@applysmart/encryption` today) breaks `docker compose build web` and blocks deployment of features that already pass every code gate | Platform Coder | **Resolved by T-005B** (RV-063 PASS; Manager gate; Dockerfile deps/builder COPY lines + `Dockerfile.dockerignore` exclusion removal; `docker compose build web` exit 0 cached, `/vault` 200 from rebuilt image, deployed-browser smoke passed) |
 | Dockerfile-specific ignore file scope interpretation (RV63-SUG-001) | The prompt named `.dockerignore`, but the effective file is `apps/web/Dockerfile.dockerignore`; the reviewer flagged the mismatch for Manager confirmation | Manager | **Accepted in-scope** (2026-12-16): the Dockerfile-specific ignore file is the effective file Docker applies, and removing the single `packages/encryption` exclusion was necessary/minimal for the authorized COPY lines; no follow-up required |
 | Non-Manager edits to `REVIEW.md` in the T-005B/RV-063 cycle (MG-058-001 fifth recurrence) | A non-Manager session replaced the `T-042` row with a self-contradictory `BLOCKED | PASS` row, set `T-005B` to `READY | PASS`, and inserted a pre-gate `T-005B review note (RV-063)` before any Manager decision (working tree, uncommitted at review time) | Owner / all sessions | **Process only, no code** — Manager re-verified the rows against its own gate, corrected them to `VERIFIED`, and appended the Manager decision; reviewers must write only `reports/reviews/**` |
-| Intake E2E keyboard test races 5 s live-region assertion (RV64-SF-001) | The mandatory ten-consecutive E2E gate is not reproducible: the pre-existing `intake.spec.ts` keyboard test leaves `[aria-live="polite"]` empty past its 5 s assertion during a cold-compile/hydration race; blocks T-043 acceptance even though all vault flows pass | Web Coder / Tester | **T-0431** (`prompts/fix-T-043-01.md`; test-side deterministic wait for a specific state/event, original assertions preserved, no sleeps/retries/skips; ten consecutive green full-suite E2E runs with per-run artifacts) |
-| Non-Manager edits to `REVIEW.md` in the T-043/RV-064 cycle (MG-058-001 sixth recurrence) | A non-Manager session added a `T-043 | READY | Independent QA | FAIL` row and a pre-gate `T-043 review note (RV-064)` to this Manager-owned file (working tree, uncommitted at review time) | Owner / all sessions | **Process only, no code** — Manager corrected the rows (`BLOCKED` + `T-0431 READY`) and appended the Manager decision; reviewers must write only `reports/reviews/**` |
+| Intake E2E keyboard test races 5 s live-region assertion (RV64-SF-001) | The mandatory ten-consecutive E2E gate is not reproducible: the pre-existing `intake.spec.ts` keyboard test leaves `[aria-live="polite"]` empty past its 5 s assertion during a cold-compile/hydration race; blocks T-043 acceptance even though all vault flows pass | Web Coder / Tester | **Resolved by T-0431** (RV-065 PASS; Manager gate on `bd3ea7b`: hydration-ready + concrete `pdf.worker` response waits, original assertion preserved and strengthened, 10/10 full-suite E2E runs green at 28 tests each with per-run artifacts) |
+| Non-Manager edits to `REVIEW.md` in the T-043/RV-064 cycle (MG-058-001 sixth recurrence) | A non-Manager session added a `T-043 | READY | Independent QA | FAIL` row and a pre-gate `T-043 review note (RV-064)` to this Manager-owned file (working tree, uncommitted at review time) | Owner / all sessions | **Process only, no code** - Manager corrected the rows (`BLOCKED` + `T-0431 READY`) and appended the Manager decision; reviewers must write only `reports/reviews/**` |
+| Non-Manager edits to `REVIEW.md` in the T-0431/RV-065 cycle (MG-058-001 seventh recurrence) | Commit `bd3ea7b` includes a non-Manager edit to this Manager-owned file: the `T-043` row was set to a self-contradictory `BLOCKED | Independent QA | PASS` row, the `T-0431` row to `READY | PASS`, and a pre-gate `T-0431 review note (RV-065)` was inserted before any Manager decision | Owner / all sessions | **Process only, no code** - Manager re-verified every row against its own gate, corrected them to `VERIFIED`, and appended the Manager decision; reviewers must write only `reports/reviews/**` |
+| Repeated non-Manager ownership breaches (`MG-058-001`) | Coding/review sessions repeatedly edited `REVIEW.md`/task statuses or planning text, causing un-gated status rows and pre-gate review notes | Owner / all sessions | **Process correction applied 2026-12-16:** `AGENTS.md` §2/§3.9/§4 and `prompts/manager-cycle.md`, `coder-cycle.md`, `reviewer-cycle.md` updated so the Manager exclusively owns `NOTES.md`, `REVIEW.md`, task statuses, and planning decisions; Coder writes implementation files/reports; Reviewer writes only `reports/reviews/**`; Manager consolidates findings; no self-verification; review history preserved. Owner direction takes precedence over older reusable prompts. |
 | Auto-lock leaves passphrase fields populated (RV61-SF-001) | A phrase typed before idle/pagehide auto-lock reappears in the inputs after re-unlock; UI state leaks into the next session | Web Coder | **Resolved by T-0421** (status-keyed `unlocked -> locked` effect clears all passphrase fields; unit + browser tests; RV-062 PASS, Manager gate `59de1e8`) |
 | Post-persist/post-unlock errors are mislabelled (RV61-SUG-002) | A created-but-unloadable vault reports "Nothing was saved" and zeroizes a valid key; a correct unlock with a broken summary reports "Incorrect passphrase" | Web Coder | **Resolved by T-0421** (persist/summary phase split with honest notices, precise `E_VAULT_BAD_PASSPHRASE`/`E_VAULT_FORMAT` mapping, five tests; RV-062 PASS, Manager gate `59de1e8`) |
 | E2E failures cannot be attributed (RV61-SUG-001) | Playwright clears `test-results` per run, so the reviewer saw 2 failures in 3 runs and 9 consecutive passes afterwards with no failing test name — a determinism claim that cannot be audited | Web Coder | **Resolved by T-0421** (per-run output dir outside the repo; cold-start home-spec race attributed and fixed via health-response wait; 10/10 Manager-gate runs at 21 tests) |

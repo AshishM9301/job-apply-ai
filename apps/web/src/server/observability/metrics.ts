@@ -9,7 +9,8 @@ export type MetricName =
   | "cleanup_keys_deleted_total"
   | "cleanup_lag_ms"
   | "queue_depth"
-  | "log_dropped_fields_total";
+  | "log_dropped_fields_total"
+  | "rate_limit_rejections_total";
 
 export type MetricKind = "counter" | "histogram" | "gauge";
 
@@ -35,6 +36,10 @@ const LABELS: Record<MetricName, Record<string, readonly string[]>> = {
   cleanup_lag_ms: {},
   queue_depth: {},
   log_dropped_fields_total: { service: ["web", "ai"] },
+  rate_limit_rejections_total: {
+    scope: ["ip-request", "ip-daily", "session-daily", "global-daily"],
+    outcome: ["limit", "unavailable"],
+  },
 };
 
 const KINDS: Record<MetricName, MetricKind> = {
@@ -47,6 +52,7 @@ const KINDS: Record<MetricName, MetricKind> = {
   cleanup_lag_ms: "gauge",
   queue_depth: "gauge",
   log_dropped_fields_total: "counter",
+  rate_limit_rejections_total: "counter",
 };
 
 export class UnknownMetricError extends Error {

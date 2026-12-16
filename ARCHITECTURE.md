@@ -1,8 +1,8 @@
 # ARCHITECTURE.md — ApplySmart System Architecture
 
-**Status:** DRAFT — awaiting owner approval
-**Version:** 0.1.0
-**Date:** 2026-12-13
+**Status:** DRAFT — awaiting owner approval (owner decisions D-042–D-045 recorded 2026-12-16)
+**Version:** 0.2.0
+**Date:** 2026-12-16
 **Owner:** Manager
 **Related:** `SPEC.md`, `EVALS.md`, `PRIVACY.md`, `THREAT_MODEL.md`, `DECISIONS.md`, `NOTES.md`
 
@@ -421,7 +421,7 @@ Rules:
 | Job metadata | Redis | 30 min after terminal |
 | Idempotency key | Redis | 10 min |
 | Nonce | Redis | 60 s |
-| Rate counters | Redis | Window-based, ≤1h |
+| Rate counters | Redis | Request windows ≤1 h; daily quotas ≤24 h, UTC-aligned; expire at window end (D-042) |
 | LangGraph checkpoints | Worker memory | Job lifetime only |
 | Retrieval index | Worker memory | Job lifetime only |
 | Browser vault | IndexedDB | User-controlled |
@@ -447,11 +447,27 @@ Cleanup mechanisms:
 ### 7.6 Concurrency and quotas
 
 - Global worker concurrency: 1 for the MVP; one GPU, one model.
-- Per-session active jobs: 2.
-- Per-session daily jobs: configurable (proposed 20).
-- Per-IP-bucket daily jobs: configurable, using a hashed IP with a rotating salt; raw IPs are not
-  stored.
-- Queue depth cap: configurable; above cap, reject with `E_RATE_LIMITED`.
+- Per-session active jobs: 2 (default; `APPLYSMART_RATE_LIMIT_SESSION_ACTIVE`).
+- Per-session daily jobs: 20 (default; `APPLYSMART_RATE_LIMIT_SESSION_DAILY`).
+- Per-IP-bucket daily jobs: 100 (default; `APPLYSMART_RATE_LIMIT_IP_DAILY`); per-IP short-window
+  request limit on public mutation/session paths: 120 requests per 60 s (defaults
+  `APPLYSMART_RATE_LIMIT_IP_REQUESTS` / `APPLYSMART_RATE_LIMIT_IP_WINDOW`, window ≤1 h).
+- Global daily submission cap hook: 1000 (default; `APPLYSMART_RATE_LIMIT_GLOBAL_DAILY`); queue-depth
+  cap (T-024): configurable; above cap reject with `E_RATE_LIMITED`.
+- IP buckets use keyed HMAC-SHA-256 with per-UTC-day derived subkeys, never raw IP persistence or
+  logging (D-042). Session limits use the one-way session binding; IP limits use the daily HMAC
+  bucket. Combined session/IP/global checks are atomic all-or-none; rejection returns HTTP 429 with
+  safe `retryAfterSeconds`/`Retry-After`.
+- Forwarding headers require both explicit trusted-proxy mode and verified ingress; validate the
+  bounded `X-Forwarded-For` chain before selecting the configured hop from the right. Unverified
+  ingress and malformed or missing input use the shared unknown bucket. T-050 must verify the
+  edge-only ingress path and forwarding-header overwrite before enabling trust.
+- IPv4 addresses bucket individually; IPv4-mapped IPv6 normalizes to IPv4; IPv6 buckets by /64
+  prefix; shared NAT/CGNAT shares one bucket while per-session limits keep fairness.
+- Limiter keys are short-lived Redis counters with TTL at window end (short windows ≤1 h; daily
+  quotas ≤24 h aligned to UTC day); Redis has no persistence. Store outage fails closed with a safe
+  retryable error. T-010 implements the limiter and public-path enforcement; T-024/T-025 consume job
+  quotas at submission.
 - Inference request timeout: 90 seconds per call; job deadline: 240 seconds; maximum 8 LLM calls
   per job (tool-specific budgets override downward).
 
@@ -646,14 +662,25 @@ Adapters:
 
 ### Model candidates
 
-Owner-approved benchmark candidates (D-009, 2026-12-13), not selections:
+Owner-approved benchmark candidates (D-009, 2026-12-13; D-043, 2026-12-16), not final selections:
 
-- Chat: Qwen3 8B, Qwen2.5 7B, Qwen2.5 3B.
-- Embeddings: BGE-small, nomic-embed-text.
-- Independent judge: Gemma 3 12B, subject to hardware and calibration (OQ-023).
+- Chat: Qwen3 8B (initial benchmark candidate if available/compatible; not installed on the owner
+  host as of 2026-12-16), Qwen2.5 7B (installed locally as `qwen2.5:7b`), Qwen2.5 3B.
+- Embeddings: BGE-small, nomic-embed-text (deferred by D-008 unless an ablation justifies them).
+- Independent judge: selection through calibration and benchmarking, preferring a different model
+  family (OQ-023; Gemma 3 12B remains an older candidate, subject to hardware/calibration, not
+  approved/installed).
+
+The owner's initial evaluation host is the existing Windows PC with native Ollama 0.40.21 at
+`http://127.0.0.1:11434` (`http://host.docker.internal:11434` from containers): Windows 11 Pro, Ryzen
+5 5600X (6C/12T), 15.93 GB RAM, NVIDIA GeForce RTX 3060 12 GB. Observed installed models on
+2026-12-16: `qwen2.5:7b` (4.7 GB), `qwen3-coder-32k:latest` (18 GB), `qwen3-coder:30b` (18 GB).
+The 18 GB coder models exceed VRAM and are not preferred initial candidates. Do not auto-download
+models; do not treat an initial candidate as the final production model.
 
 Start with one primary runtime model. Multiple runtime models require measurable justification.
-Final choice is benchmark-driven, not assumed.
+Final choice is benchmark-driven, not assumed. Real-model baselines are established before final
+numerical thresholds are requested (D-044).
 
 ---
 
@@ -822,7 +849,7 @@ Detailed cryptography and parameters are in `PRIVACY.md`; the decision is D-010.
 | Key | Type | Contents | TTL |
 |---|---|---|---|
 | `sess:{sid}` | hash | created, lastSeen, absoluteExpiry | 12h idle / 24h absolute |
-| `rl:{scope}:{bucket}` | counter | rate/quota count | window |
+| `rl:{scope}:{bucket}:{windowStart}` | string | integer rate/quota count; `scope` allowlist (`ip-request`, `ip-daily`, `session-daily`, `global-daily`), 64-hex HMAC/session bucket, integer window start | window end (short ≤1 h; daily ≤24 h aligned UTC day); D-042 |
 | `job:{jobId}` | hash | job envelope, status, phase, error | terminal + 30m |
 | `job:input:{jobId}` | string | validated input JSON | deleted at terminal; max 30m |
 | `job:result:{jobId}` | string | validated result JSON | terminal + 30m |
@@ -833,7 +860,8 @@ Detailed cryptography and parameters are in `PRIVACY.md`; the decision is D-010.
 | `stream:jobs:dead` | stream | failed job IDs (no payload) | 24h |
 
 No key contains a raw session ID in the AI namespace. `sessionBinding` is HMAC-SHA256(secret,
-session ID).
+session ID). No rate-limit key contains a raw IP address: IP buckets are HMAC-SHA-256 of the
+canonical IP under a per-UTC-day derived subkey (D-042), and `rl:` keys expire at window end.
 
 ### 15.2 Browser vault (persistent, encrypted)
 
@@ -888,6 +916,11 @@ local-development requirement, and vLLM remains deferred by D-009.
 
 ### 16.3 Production hardening
 
+- The edge proxy must overwrite client-supplied forwarding metadata with a sanitized chain. `web`
+  ignores forwarding headers without verified ingress even if trusted-proxy mode is requested
+  (`APPLYSMART_RATE_LIMIT_TRUST_PROXY`, hop count). The current Fetch adapter cannot establish this
+  provenance; T-050 must prove that only the trusted edge can supply the chain, including on private
+  networks, before enabling trust. `web` is never published directly in production (D-042).
 - TLS 1.2+ (prefer 1.3), HSTS.
 - Only the proxy publishes ports.
 - Non-root containers, read-only root filesystems where possible, `no-new-privileges`.
@@ -954,7 +987,15 @@ the repository.
 | `JOB_MAX_TTL_SECONDS` | Hard job lifetime |
 | `MAX_INPUT_CHARS` | Input limit |
 | `MAX_PDF_PAGES` | Client-side PDF limit |
-| `RATE_LIMIT_*` | Quotas and windows |
+| `APPLYSMART_RATE_LIMIT_SESSION_DAILY` | Per-session daily job quota (default 20) |
+| `APPLYSMART_RATE_LIMIT_SESSION_ACTIVE` | Per-session active-job cap (default 2) |
+| `APPLYSMART_RATE_LIMIT_IP_REQUESTS` | Per-IP short-window request allowance (default 120) |
+| `APPLYSMART_RATE_LIMIT_IP_WINDOW` | IP short-window duration (default 60s, max 1h) |
+| `APPLYSMART_RATE_LIMIT_IP_DAILY` | Per-IP-bucket daily job quota (default 100) |
+| `APPLYSMART_RATE_LIMIT_GLOBAL_DAILY` | Global daily submission-cap hook (default 1000) |
+| `APPLYSMART_RATE_LIMIT_IP_HMAC_SECRET` | HMAC-SHA-256 master generated from ≥32 CSPRNG bytes (required in production and for real-address bucketing; never logged) |
+| `APPLYSMART_RATE_LIMIT_TRUST_PROXY` | Boolean, default false; enable only behind the trusted edge proxy boundary |
+| `APPLYSMART_RATE_LIMIT_TRUSTED_PROXY_HOPS` | Integer 1–8, default 1; right-most `X-Forwarded-For` hop selection when trust mode is on |
 | `APPLYSMART_AI_INFERENCE_PROVIDER` | `mock` (default), `ollama`, `vllm` (deferred) |
 | `APPLYSMART_AI_INFERENCE_BASE_URL` | Inference URL; allowlisted host only (`host.docker.internal`, `127.0.0.1`, `localhost`, `inference`) |
 | `APPLYSMART_AI_INFERENCE_MODEL` | Model identifier present in the local engine; never auto-downloaded |
@@ -1045,21 +1086,24 @@ The following are **not** in the MVP. Each requires a new decision and task if i
 
 ## 22. Open architecture questions
 
-| ID | Question | Blocks |
+| ID | Question | Status / blocks |
 |---|---|---|
-| D-003 | Unified async job model approved? | T-024 |
-| D-004 | Redis Streams + single worker approved? | T-024 |
-| D-005 | In-memory-only checkpoints approved? | T-026 |
-| D-007 | Client-side PDF extraction/rendering approved? | T-020, T-038 |
-| D-008 | No embeddings/vector DB in MVP approved? | T-032 |
-| D-009 | Inference engine/model/hardware | T-017 |
-| D-010 | Vault cryptography parameters and no-recovery policy | T-040 |
-| D-017 | Session/retention periods | T-008, T-011 |
-| D-036 | Evaluation thresholds and regression tolerances | T-013F, AI gates |
-| OQ-023 | Judge model and budget | T-013E |
-| OQ-024 | Evaluation hardware and run frequency | T-017, T-048 |
-| OQ-028 | Approval of EVALS.md thresholds | AI gates |
-| OQ-012 | Deployment jurisdiction | T-050 |
-| OQ-014 | Project license | Release |
+| D-003 | Unified async job model approved? | Accepted; T-024 |
+| D-004 | Redis Streams + single worker approved? | Accepted; T-024 |
+| D-005 | In-memory-only checkpoints approved? | Accepted; T-026 |
+| D-007 | Client-side PDF extraction/rendering approved? | Accepted; T-020, T-038 |
+| D-008 | No embeddings/vector DB in MVP approved? | Accepted; T-032 ablation |
+| D-009 | Inference engine/model/hardware | Provider plan accepted; initial local hardware/native Ollama D-043; final production model benchmark-driven (OQ-003/OQ-020); T-017 |
+| D-010 | Vault cryptography parameters and no-recovery policy | Accepted; T-040/T-041 verified |
+| D-017 | Session/retention periods | Development defaults accepted; legal review deferred (D-027) |
+| D-036 | Evaluation thresholds and regression tolerances | Registry design accepted; numeric thresholds deferred until real-model baselines (D-044, OQ-028); T-013F |
+| OQ-021 | Hashed IP buckets / IP rate limiting | Resolved D-042 (owner 2026-12-16); T-010 |
+| OQ-023 | Judge model and budget | Open: select via calibration/benchmarking, prefer different family (D-044); T-013E |
+| OQ-024 | Evaluation hardware and run frequency | Initial hardware resolved (owner PC + native Ollama, D-043); baselines/run frequency follow D-044 |
+| OQ-025 | Human annotation capacity | Direction resolved: manageable human-reviewed calibration dataset + expansion plan (D-044) |
+| OQ-028 | Approval of EVALS.md thresholds | Deferred until real-model baselines; proposed thresholds unapproved (D-044) |
+| OQ-012 | Deployment jurisdiction | Deferred until local benchmarks (D-027) |
+| OQ-013 | Git hosting | Private GitHub confirmed; owner configures remote (D-023); T-006A blocked until remote |
+| OQ-014 | Project license | Apache-2.0 approved in principle subject to license compatibility checks (D-029) |
 
 See `DECISIONS.md` for alternatives and rationale.

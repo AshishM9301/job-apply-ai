@@ -1,8 +1,8 @@
 # DECISIONS.md — Architecture Decision Records
 
-**Status:** Owner decisions recorded 2026-12-13 (D-029 still pending confirmation; D-027 deferred)
-**Version:** 0.1.0
-**Date:** 2026-12-13
+**Status:** Owner decisions recorded 2026-12-13 and updated 2026-12-16 (OQ-021 approved; local hardware/evaluation direction recorded; D-029 Apache-2.0 approved in principle; D-027 production hosting deferred)
+**Version:** 0.2.0
+**Date:** 2026-12-16
 **Owner:** Manager
 **Format:** Lightweight ADR. Each decision records context, alternatives, rationale, consequences,
 and the conditions under which it must be revisited.
@@ -56,7 +56,7 @@ changed in writing.
 | D-026 | Single worker concurrency (1) for MVP | Accepted | — |
 | D-027 | Production hosting jurisdiction and provider | Deferred (owner 2026-12-13) | T-050, release |
 | D-028 | WCAG 2.2 AA as the accessibility target | Accepted | — |
-| D-029 | Project license | Proposed (Apache-2.0 recommended by owner) | Public release |
+| D-029 | Project license | Accepted in principle (owner 2026-12-16): Apache-2.0, subject to dependency and reused-code license compatibility checks | Public release |
 | D-030 | Evaluation-Driven Development is a mandatory architecture gate | Accepted | All AI tasks |
 | D-031 | Versioned dataset splits with held-out isolation | Accepted | — |
 | D-032 | Custom deterministic evaluators + Pytest + JSONL; defer DeepEval/Ragas | Accepted | — |
@@ -69,6 +69,10 @@ changed in writing.
 | D-039 | Evaluation infrastructure is a Phase 1 foundational milestone | Accepted | T-013–T-019 |
 | D-040 | Native host inference bridge for Windows Ollama (Mode B) | Accepted (owner 2026-12-14) | T-014A, T-017 |
 | D-041 | Vault lifecycle UI sequencing independent of the shared tools shell | Accepted (Manager, 2026-12-16) | T-042, T-044 |
+| D-042 | Privacy-preserving IP-based rate limiting (OQ-021 approved) | Accepted (owner, 2026-12-16) | T-010, T-046 |
+| D-043 | Local development/evaluation hardware and native Ollama | Accepted (owner, 2026-12-16) | T-017, T-048 |
+| D-044 | Real-model baselines before final thresholds; calibration set and judge selection | Accepted (owner, 2026-12-16) | T-013E, T-013F, AI gates |
+| D-045 | First real-model vertical slice priority and T-039 split | Accepted (owner direction, Manager sequencing 2026-12-16) | T-039A, T-039 |
 
 ---
 
@@ -821,6 +825,243 @@ patterns the vault UI must adopt.
 
 ---
 
+### D-042 — Privacy-preserving IP-based rate limiting (OQ-021 approved)
+
+**Status:** Accepted (owner, 2026-12-16)
+**Date:** 2026-12-16
+**Requirements:** NFR-SEC-004, FR-JOB-008, NFR-PRIV-005/008, PRIVACY §6.6
+
+**Context:** T-010 (rate limiting, quotas, and abuse controls) was blocked on OQ-021: whether hashed
+IP buckets are acceptable for abuse control. Per-session limits alone do not protect against an
+attacker creating many anonymous sessions; IP-based buckets are needed without persisting, logging,
+or exposing raw IP addresses or creating permanent tracking.
+
+**Decision (owner-approved constraints, operational defaults set by the Manager):**
+
+1. **Keyed pseudonymous buckets.** Derive client identifiers with HMAC-SHA-256 from a
+   cryptographically secure secret key supplied in `APPLYSMART_RATE_LIMIT_IP_HMAC_SECRET` (minimum 32
+   characters / 256 bits; required in production; never logged; explicit non-production placeholder or
+   injected test key outside production). The raw IP is never persisted, logged, returned in errors,
+   or placed in any Redis key, metric label, or report. Only a 64-hex-character HMAC bucket identifier
+   is held in memory/Redis; it is pseudonymous and temporary.
+2. **Daily key rotation without an easy bypass.** Derive a per-UTC-day subkey
+   `K_day = HMAC-SHA-256(K_master, "applysmart/rl-ip-key/v1|" + utcDayNumber)` and bucket
+   `HMAC-SHA-256(K_day, "applysmart/rl-ip-bucket/v1|" + canonicalClientIp)`; the master and subkeys
+   never leave server memory. A short-window counter's bucket epoch is the UTC day of the **window
+   start**, so a window spanning UTC midnight keeps one bucket until it expires and rotation cannot
+   reset an in-flight window. Daily quotas are aligned to the UTC day (their boundary reset is the
+   intended daily quota). The previous day's subkey is derivable on demand for an overlapping window;
+   every counter TTL is the remaining window, so no old key/bucket is retained. Changing the master
+   secret is an operator event that resets counters (not client-triggerable; document the operational
+   caution). Rotation, boundary, and master-rotation scenarios are required tests.
+3. **Trusted-proxy boundary.** Forwarding headers are ignored by default
+   (`APPLYSMART_RATE_LIMIT_TRUST_PROXY` unset/false), including `X-Forwarded-For`, `Forwarded`,
+   `X-Real-IP`, and proprietary equivalents. Only when trust mode is explicitly enabled may the
+   server parse `X-Forwarded-For`, selecting the right-most entry per
+   `APPLYSMART_RATE_LIMIT_TRUSTED_PROXY_HOPS` (1–8, default 1), strictly validating IP literals,
+   bounds on header length/entry count, rejecting malformed entries or ports/zone IDs, ignoring all
+   other forwarding headers, and falling back to one shared unknown bucket when no valid address is
+   available. Values are never reflected or logged. Production topology must keep `web` unpublished
+   and place only the edge proxy on the public boundary; the proxy must overwrite/supply a sanitized
+   `X-Forwarded-For` (T-050 configures the proxy). Development loopback/direct mode keeps trust off.
+4. **IP canonicalization and shared networks.** IPv4 is bucketed per address; IPv4-mapped IPv6
+   addresses normalize to IPv4; IPv6 is canonicalized (lowercase, compressed) and bucketed by its
+   **/64 prefix**, preventing trivial rotation across a privacy-address /64 while treating one LAN
+   /64 as one bucket. Shared IPv4/NAT/CGNAT clients share one bucket; the per-IP cap is therefore a
+   generous abuse ceiling, while per-session quotas provide per-user fairness. Unknown/untrusted
+   traffic shares one explicit unknown bucket. Malformed/oversized inputs never bypass limits.
+5. **Combined, atomic limits.** Enforce anonymous-session limits and IP limits together, all-or-none
+   per request: per-IP short-window requests on public mutation/session paths (default 120 per 60 s),
+   per-session active jobs (default 2), per-session daily jobs (default 20), per-IP-bucket daily jobs
+   (default 100), and a global daily submission-cap hook (default 1000). All are configurable via the
+   `APPLYSMART_RATE_LIMIT_*` contract documented in `.env.example`; these are operational abuse
+   defaults, not evaluation thresholds. Session-scoped keys use the existing one-way session binding
+   (never raw session IDs); IP-scoped keys use the derived bucket. T-010 exposes the atomic
+   consumption API and enforces the request/session path; T-024/T-025 consume the job quotas at
+   submission.
+6. **Short-lived storage and retention.** Redis key form `rl:{scope}:{bucket}:{windowStart}` with an
+   allowlisted scope, 64-hex bucket, integer window start, integer counter, and an explicit TTL ending
+   with the window (short-window counters ≤1 h; daily/quota counters ≤24 h aligned to UTC day).
+   Redis has no persistence and no volume. No IP bucket or raw IP appears in logs or metrics labels;
+   rate-limit metrics use fixed names/scopes only. No permanent or cross-day tracking identifier is
+   created.
+7. **Atomicity, outage, and error semantics.** Check-and-consume across all applicable counters is a
+   single atomic operation (a Redis Lua script or equivalent all-or-nothing primitive, with a
+   deterministic in-memory equivalent for offline tests) so concurrent requests cannot exceed a cap
+   and a rejected request consumes nothing. Storage failure fails closed with a safe retryable error.
+   Rejections use tRPC `TOO_MANY_REQUESTS` / HTTP 429, a user-safe message, `retryAfterSeconds`, and
+   `Retry-After`; no limits, bucket IDs, headers, keys, or internals are returned.
+
+**Alternatives:** raw IP keys (rejected: persists personal data); plain unsalted hash (rejected:
+reversible/dictionary and cross-window linkable); per-process in-memory only (rejected: lost on
+restart and cannot coordinate web/AI); trusting client forwarding headers (rejected: trivial bypass);
+CAPTCHA/proof-of-work (deferred; privacy/accessibility cost).
+
+**Consequences:** T-010 can proceed and is the first step of the job runtime path. It must add the
+config keys, atomic limiter, wrapper integration, and deterministic component/integration/
+adversarial/concurrency/rotation/expiration/privacy tests (no live external network). Retention and
+privacy implications are documented in `PRIVACY.md` §6.6 and the threat is updated in
+`THREAT_MODEL.md`. No raw-IP persistence, no permanent tracking, and no weakening of NFR-SEC-004/
+NFR-PRIV-*.
+
+**Revisit if:** shared-NAT false positives, IPv6 abuse, proxy topology, or observed abuse require an
+adjusted cap or scheme; any change requires an updated decision and privacy review.
+
+**Manager acceptance clarification (2026-12-16; MG-066-001/002):** A trust flag and hop count are
+configuration, not proof of ingress. In the current Fetch adapter no trusted peer identity is
+available, so deployed Modes A/B and any other adapter without verified ingress must ignore
+forwarding headers and use the shared unknown bucket, even if trust was requested. T-010A enforces
+that fail-safe boundary and tests the verified-ingress resolver contract using injected, server-only
+provenance. T-050 owns connecting and independently verifying production ingress before enabling
+trusted-proxy mode: only the trusted edge may deliver the forwarding chain, including from private
+networks; the edge must overwrite client-supplied forwarding metadata and must not log addresses.
+If that boundary cannot be demonstrated, trust stays off and the production gate remains open.
+Validate every entry of the bounded chain before selecting the configured hop.
+A real address may be bucketed only with a configured HMAC master generated from at least 32
+random bytes by a CSPRNG. Length validation alone does not establish entropy. No static development
+key may process real addresses; Mode A/B may generate a process-local CSPRNG key for the shared
+unknown bucket when no key is configured (restart resets those development counters). Fixed keys
+are for synthetic tests only. Neither the daily rotation schedule nor the counter TTLs change.
+
+---
+
+### D-043 — Local development/evaluation hardware and native Ollama
+
+**Status:** Accepted (owner, 2026-12-16)
+**Date:** 2026-12-16
+**Requirements:** D-009, D-016, D-040, NFR-EVAL-009, NFR-DEV-001/002
+
+**Context:** T-017 and real-model evaluations needed an available evaluation environment and model
+candidate. The owner directed use of the existing Windows PC and native Ollama installation and
+provided read-only inventory authorization.
+
+**Read-only inventory (Manager, 2026-12-16, no downloads/changes):** Windows 11 Pro (10.0.26300),
+AMD Ryzen 5 5600X (6 cores/12 threads), 15.93 GB RAM, NVIDIA GeForce RTX 3060 with 12,288 MiB VRAM
+(driver 621.47). Native Ollama 0.40.21 is running at `http://127.0.0.1:11434`
+(`http://host.docker.internal:11434` from containers). Locally installed models observed:
+`qwen2.5:7b` (4.7 GB, digest `845dbda0ea48…`), `qwen3-coder-32k:latest` (18 GB, digest
+`fcacabbfd843…`), `qwen3-coder:30b` (18 GB, digest `06c1097efce0…`). **Qwen3 8B is not installed.**
+
+**Decision:**
+
+- Initial development and real-model evaluations use the owner's existing Windows PC with native
+  Ollama (Mode B); application services and evaluation runners stay containerized. Do not start a
+  second Ollama instance in Docker and do not download duplicate models.
+- Inspect hardware and installed models only with approved read-only diagnostics; record results.
+- Qwen3 8B is an initial benchmark **candidate only if available and compatible** with the hardware.
+  It is unavailable locally now; do not automatically download it. The owner may install it
+  manually if desired. `qwen2.5:7b` is an available local candidate; `qwen3-coder-32k:latest` and
+  `qwen3-coder:30b` (18 GB) exceed the 12 GB VRAM and are likely to offload on a 16 GB-RAM host;
+  they are not preferred initial candidates.
+- The initial candidate is not the final production model. Final model/quantization selection is
+  benchmark-driven (T-017) and subject to owner decisions OQ-003/OQ-020; production hosting/GPU
+  rental/jurisdiction remains deferred (D-027).
+- Keep the deterministic mock provider as the default for tests/CI. Real-model runs are separate,
+  pinned, and recorded with hardware, engine/model/quantization digests, settings, dataset/prompt/
+  schema versions, date, sample size, and uncertainty.
+
+**Consequences:** T-017 can be activated `READY` for an initial local baseline/benchmark with the
+installed model candidate and honest handling of the unavailable Qwen3 8B candidate. No model or
+engine download is authorized by this decision.
+
+**Revisit if:** hardware changes, a different candidate is approved/installed, or production
+capacity is evaluated.
+
+---
+
+### D-044 — Real-model baselines before final thresholds; calibration set and judge selection
+
+**Status:** Accepted (owner, 2026-12-16)
+**Date:** 2026-12-16
+**Requirements:** NFR-EVAL-003/004/005/008/009/012, D-031, D-035, D-036, D-037
+
+**Decision (owner-approved evaluation direction):**
+
+1. Use the existing local hardware (D-043) for initial evaluations and real-model runs.
+2. **Establish real-model baselines before requesting final numerical accuracy threshold approval.**
+   The thresholds in `EVALS.md` remain proposals until baselines exist and the owner approves them
+   (OQ-028). Do not mark a task `VERIFIED` against an unapproved reserved threshold; do not weaken
+   previously approved evaluation requirements.
+3. Keep security and privacy requirements strict; all evaluation data and artifacts remain synthetic,
+   sanitized, and versioned (D-031/D-037); no real personal data, no external evaluator/SaaS, no
+   telemetry.
+4. Start with a **manageable human-reviewed calibration dataset** and propose an expansion plan based
+   on observed errors and statistical uncertainty. Existing calibration minimums (for example
+   ≥50 human-reviewed examples per rubric for judge gating in `EVALS.md` §6.3) remain in force
+   unless the owner approves a documented change after baselines; if capacity cannot meet them, the
+   judge cannot gate a release.
+5. **Select the independent judge model through calibration and benchmarking**, preferring a
+   different model family from the generator where practical. The judge must never be the sole
+   evaluator of factual/security claims; record correlation risk if a same-family judge is ever used
+   with human spot checks. OQ-023 (specific judge model/budget) remains open until a candidate that
+   fits local hardware is available/installed and calibrated. Do not auto-download a judge model.
+6. OQ-024 is resolved for initial evaluations: existing local hardware (D-043). OQ-025 is resolved in
+   direction: start the manageable human-reviewed calibration set and expansion plan; OQ-028 remains
+   pending real-model baselines and owner approval.
+
+**Consequences:** T-017 is the parallel evaluation track for local baselines/benchmark/model
+candidates; T-013E remains blocked until a separate judge candidate is available/approved for
+calibration; T-013F remains blocked until baselines exist and OQ-028 receives owner approval. No
+silent threshold weakening.
+
+**Manager sequencing clarification (2026-12-16):** T-017's initial measurements are exploratory
+inputs. Missing A–E cells remain `NOT RUN` and cannot satisfy mandatory ablation or release gates.
+Once T-030's prerequisites are verified, its scoped prompt must distinguish evidence collection
+against predetermined datasets/settings and strict security/privacy checks from final numeric
+acceptance. Collect the Resume Analyzer component and raw-input AI E2E baselines within T-030,
+before requesting OQ-028 approval for applicable metrics. Independent review and approved
+applicable thresholds precede T-030 verification, which precedes T-039A. If a mandatory metric
+requires a calibrated judge, T-013E must be resolved before that metric can gate verification.
+
+**Revisit if:** baselines show candidate/hardware limits, calibration kappa fails, or the owner
+approves thresholds or a judge candidate.
+
+---
+
+### D-045 — Priority: first complete real-model vertical slice (and T-039 split)
+
+**Status:** Accepted (owner direction 2026-12-16; Manager sequencing under `AGENTS.md` §2)
+**Date:** 2026-12-16
+
+**Context:** With the vault slice complete, the next milestone is the first complete real-model
+vertical slice: resume upload → local PDF extraction → anonymous session → rate-limited AI job
+submission → native Ollama inference → structured resume analysis → evidence validation → component
+evaluation → AI end-to-end evaluation → result display. The existing T-039 bundles result UIs for
+all tools, which would delay this slice behind unrelated tool workflows.
+
+**Decision:**
+
+- Prioritize the shortest approved path to that milestone; do not bypass mandatory security, privacy,
+  or evaluation requirements. Defer unrelated infrastructure, production hardening/hosting/GPU
+  rental/jurisdiction (D-027), vLLM (D-009), and Phase 2/3 work (T-053–T-057).
+- Shortest approved path after already-verified foundations (T-008/T-009 sessions, T-014/T-014A
+  providers/native Ollama, T-019 verifier, T-020 extraction, T-021/T-023 schemas/redaction,
+  T-013A/C evaluation datasets/harness): **T-010** (READY; rate limiting/quotas) → **T-024** (async
+  job API, Redis Streams queue, worker skeleton) → **T-025** (job tRPC/status/result/cancel/polling)
+  and **T-026** (LangGraph wrapper/bounds) in parallel → **T-028** (shared job shell, after T-025) →
+  **T-029** (shared input/job submission UI, after T-025/T-028) → **T-030** (Resume Analyzer
+  structured extraction + evidence/validators + component and real-model evaluation) → **T-039A**
+  (new first-slice result view in the shared shell, after T-028/T-029/T-030) → milestone. **T-017**
+  (local baseline/benchmark/model-candidate track) runs in parallel because it is not a functional
+  dependency of T-024/T-030 and its baseline data feeds threshold requests (D-044).
+- **Split T-039:** add `T-039A` (first vertical-slice Resume Analyzer result view; deps T-028,
+  T-029, T-030) and keep `T-039` for the remaining tool result integrations (JD, Gap, Questionnaire,
+  Resume Creator, Cover Letter, PDF export; deps T-028, T-031, T-033, T-034, T-035, T-037, T-038,
+  T-039A). T-046 and later release gates keep full scope; no security/privacy/evaluation requirement
+  is deferred or weakened.
+- Real-model baselines for the slice are recorded before requesting final threshold approval; task
+  verification follows D-044 (no unapproved reserved threshold).
+
+**Consequences:** T-010 is the next selected implementation task. T-017 is READY as a parallel
+baseline track. T-039A is TODO until T-028/T-029/T-030 are verified. Board total becomes 90 tasks;
+T-039's former T-030 dependency moves behind T-039A. Mandatory security/privacy/evaluation gates
+(T-045–T-050) remain in force.
+
+**Revisit if:** owner priorities change, the slice exposes a blocking dependency, or a mandatory
+check cannot be met.
+
+---
+
 ## 4. Owner decision record (2026-12-13)
 
 ### D-003 — Unified asynchronous job model for all AI tools
@@ -1115,6 +1356,10 @@ planning package is committed. The owner must decide before implementation.
 creates commits. Do not initialize, commit, push, or modify Git configuration without explicit
 authorization.
 
+**Owner update (2026-12-16):** Private GitHub repository confirmed; the owner configures the remote
+when ready. Do not configure external credentials or push automatically. T-006A remains blocked
+until the owner configures the remote (OQ-013 policy resolved; remote setup is an owner action).
+
 ---
 
 ### D-027 — Production hosting jurisdiction and provider
@@ -1137,27 +1382,41 @@ rental. The choice must be recorded before production.
 will be decided after local benchmarking. Do not block unrelated development tasks. Production
 release remains blocked until these decisions are resolved.
 
+**Owner update (2026-12-16):** Production hosting, GPU rental, and jurisdiction are deferred until
+local inference benchmarks are available (D-043). Initial development and evaluation use the
+owner's existing Windows PC and native Ollama; no GPU rental or production hosting decision is
+authorized now. This does not block unrelated development tasks or T-017 initial local baselines.
+
 ---
 
 ### D-029 — Project license
 
-**Status:** Proposed (owner recommends Apache-2.0, 2026-12-13) — subject to confirmation
+**Status:** Accepted in principle (owner, 2026-12-16) — Apache-2.0, subject to dependency and
+reused-code license compatibility checks
 
 **Context:** The README says "to be decided." External inspiration/reuse and model licenses also
 matter.
 
-**Decision:** Deferred. Do not copy external code until the project license and the source license
-are compatible. Verify model licenses (Qwen3, embedding model) before distribution.
+**Decision:** Apache-2.0 is the project license in principle. Do not copy external code until the
+project license and the source license are compatible. Verify dependencies and model licenses
+(including Qwen/Sentence-Transformer or other candidate weights) before distribution; unresolved
+incompatibilities block release or force replacement.
 
 **Alternatives:** MIT, Apache-2.0, AGPL-3.0, proprietary.
 
-**Consequences:** Public release and contributions are blocked until decided.
+**Consequences:** Public release and contributions proceed under Apache-2.0 once dependency and
+reused-code license compatibility checks pass; any incompatible dependency or reused code must be
+removed/replaced or escalated. Model license verification remains required.
 
-**Approval needed:** Owner/legal.
+**Approval needed:** Owner/legal license-compatibility checks before release.
 
 **Owner proposal (2026-12-13):** Apache-2.0 is recommended as the project license, subject to owner
 confirmation and dependency/model license review. Do not assume external repository code can be
 reused.
+
+**Owner decision (2026-12-16):** Apache-2.0 approved in principle, subject to dependency and
+reused-code license compatibility checks. No external repository code may be copied before the
+individual source license is audited (D-021 remains in force).
 
 ---
 
@@ -1225,19 +1484,30 @@ thresholds or modify expected outputs to pass a failing implementation.
 
 ## 6. Outstanding owner decisions
 
-The owner decided the 2026-12-13 packet. Remaining items:
+The owner decided the 2026-12-13 packet and issued further decisions on 2026-12-16 (D-042–D-045).
+Remaining items:
 
-1. **D-029** — project license: Apache-2.0 recommended; needs owner confirmation and dependency/model
-   license review. (release)
+1. **D-029** — Apache-2.0 approved in principle (2026-12-16); dependency and reused-code license
+   compatibility checks still required before release. (release)
 2. **D-027** — production jurisdiction/provider and GPU budget: deferred until after local
-   benchmarking. (T-050, release)
+   inference benchmarks (2026-12-16). (T-050, release)
 3. **D-020** — Phase 2 OAuth design. (T-053+)
-4. **Numeric thresholds and regression tolerances** under D-036 (OQ-028). (T-013F, all AI gates)
-5. **Judge model, evaluation hardware, annotation capacity** (OQ-023/OQ-024/OQ-025). (T-013E, T-017)
-6. **Target hardware/model artifacts** (OQ-001/OQ-003/OQ-020). (T-017, T-050)
+4. **Numeric thresholds and regression tolerances** under D-036 (OQ-028): deferred until real-model
+   baselines exist; then the Manager requests owner approval (D-044). (T-013F, all AI gates)
+5. **Judge model** (OQ-023): approach approved (select through calibration and benchmarking; prefer
+   a different model family; D-044), but no specific judge model/budget is approved/installed yet;
+   T-013E stays blocked until a candidate is available and approved. Evaluation hardware (OQ-024) is
+   resolved for initial local evaluations (D-043); annotation capacity (OQ-025) direction is a
+   manageable human-reviewed calibration dataset plus expansion plan (D-044).
+6. **Target model artifacts/quantizations** (OQ-003/OQ-020): final production model/artifacts are
+   benchmark-driven; Qwen3 8B is an initial benchmark candidate if available/compatible, not
+   installed locally; qwen2.5:7b is an available local candidate; initial candidates are not final
+   selections (D-043). Production hardware/budget (OQ-001) remains deferred with D-027.
+7. **OQ-021** is resolved: privacy-preserving HMAC IP rate limiting approved (D-042); T-010 may
+   proceed.
 
-The owner may approve, modify, or reject each in writing. Until then, the plan is a draft, not an
-authorization to build.
+The owner may approve, modify, or reject each remaining item in writing. Until then, dependent tasks
+remain blocked; see `NOTES.md`.
 
 ---
 
@@ -1245,36 +1515,36 @@ authorization to build.
 
 | ID | Question | Owner | Needed by |
 |---|---|---|---|
-| OQ-001 | Target GPU/hardware and monthly budget? | Owner | T-017 |
-| OQ-002 | Ollama or vLLM for production? | Owner + AI lead | T-017 |
-| OQ-003 | Which model/quantization passes the benchmark? | AI lead | T-017+ |
-| OQ-004 | Approve unified async job + Redis Streams? | Owner | T-024 |
-| OQ-005 | Approve vault KDF parameters, library, no recovery? | Owner/security | T-040 |
-| OQ-006 | Approve retention/session TTLs and legal basis? | Owner/legal | T-008/T-011 |
+| OQ-001 | Production GPU/hardware and monthly budget? **Deferred (owner 2026-12-16):** initial development/evaluation uses the owner's existing PC and native Ollama; production hosting/GPU rental/jurisdiction deferred until local benchmarks (D-043/D-027). | Owner | T-050 (production) |
+| OQ-002 | Ollama or vLLM for production? **Partially resolved:** native Ollama for initial development/evaluation; vLLM deferred; production engine deferred until local benchmarks. | Owner + AI lead | T-050 (production) |
+| OQ-003 | Which model/quantization passes the benchmark? **Candidates:** Qwen3 8B initial benchmark candidate if available and compatible (not installed locally), qwen2.5:7b installed local candidate; initial candidate is not final production model; final choice benchmark-driven (D-043). | AI lead | T-017+ |
+| OQ-004 | Approve unified async job + Redis Streams? **Resolved:** D-003/D-004 accepted. | Owner | - |
+| OQ-005 | Approve vault KDF parameters, library, no recovery? **Resolved:** D-010 accepted; T-040/T-041 verified. | Owner/security | - |
+| OQ-006 | Approve retention/session TTLs and legal basis? **Partially resolved:** D-017 development defaults accepted; legal basis/jurisdiction review remains deferred (D-027). | Owner/legal | T-050/legal |
 | OQ-007 | Is Gmail `readonly` acceptable for Phase 2? | Owner/legal | T-053 |
-| OQ-008 | Can any external repo be reused, and under what license? | Owner/legal | T-053+ |
+| OQ-008 | Can any external repo be reused, and under what license? **No reuse before audit** (D-021); project license Apache-2.0 in principle (D-029). | Owner/legal | T-053+ |
 | OQ-009 | Is a public third-party API required? | Owner | T-050 |
-| OQ-010 | Is OCR/scanned PDF required for launch? | Owner | T-020 |
+| OQ-010 | Is OCR/scanned PDF required for launch? **Resolved for MVP:** no OCR (D-019). | Owner | - |
 | OQ-011 | Browser/accessibility contract? | Owner | T-039 |
-| OQ-012 | Hosting jurisdiction/residency? | Owner/legal | T-050 |
-| OQ-013 | Git hosting and CI provider? | Owner | T-001/T-006 |
-| OQ-014 | Project license? | Owner | Release |
+| OQ-012 | Hosting jurisdiction/residency? **Deferred (owner 2026-12-16):** until local inference benchmarks (D-027). | Owner/legal | T-050 |
+| OQ-013 | Git hosting and CI provider? **Resolved (owner 2026-12-16):** private GitHub repository; owner configures the remote and no push/credentials are automatic (D-023). T-006A waits on the owner remote. | Owner | T-006A (owner configures remote) |
+| OQ-014 | Project license? **Resolved in principle (owner 2026-12-16):** Apache-2.0, subject to dependency and reused-code license compatibility checks (D-029). | Owner | Release checks |
 | OQ-015 | Self-hosted monitoring requirement? | Owner/operator | T-012/T-050 |
-| OQ-016 | Are embeddings/RAG required? | Owner/AI lead | T-032 |
+| OQ-016 | Are embeddings/RAG required? **Resolved:** D-008 (no permanent vector DB; ablation only). | Owner/AI lead | - |
 | OQ-017 | Non-English support in first release? | Owner | T-030+ |
 | OQ-018 | SLA/support requirement? | Owner | T-050 |
-| OQ-019 | Recovery key for vault? | Owner/security | T-040 |
-| OQ-020 | Approved model artifacts/quantizations? | Owner/AI lead | T-017/T-050 |
-| OQ-021 | Are hashed IP buckets acceptable? | Owner/legal | T-010 |
+| OQ-019 | Recovery key for vault? **Resolved:** no recovery key in MVP (D-010/PRIVACY; T-040 verified). | Owner/security | - |
+| OQ-020 | Approved model artifacts/quantizations? **Open, benchmark-driven:** initial candidate is not final; record model digest/quantization in T-017; owner approves final artifacts before release (D-043). | Owner/AI lead | T-017 (report)/T-050 |
+| OQ-021 | Are hashed IP buckets acceptable? **Resolved (owner 2026-12-16):** privacy-preserving HMAC-SHA-256 IP rate limiting approved (D-042). | Owner/legal | - |
 | OQ-022 | Log/metric retention periods? | Owner/operator | T-012 |
-| OQ-023 | Which separate open-weight judge model and budget? | Owner/AI lead | T-013E |
-| OQ-024 | Evaluation hardware and real-model gate frequency? | Owner | T-017/T-048 |
-| OQ-025 | Human annotation capacity for gold labels and judge calibration? | Owner | T-013/T-013E |
-| OQ-026 | Is DeepEval/Ragas needed, or custom evaluators only? | AI lead | T-015 |
-| OQ-027 | Source/authorization for non-synthetic evaluation data? | Owner/legal | T-013 |
-| OQ-028 | Approve EVALS.md thresholds and regression tolerances? | Owner | All AI gates |
-| OQ-029 | When are Phase 2/3 evaluation suites required? | Owner | T-053+ |
-| OQ-030 | Retention and access rules for evaluation artifacts? | Owner/security | T-015/T-047 |
+| OQ-023 | Which separate open-weight judge model and budget? **Open:** select through calibration and benchmarking, preferring a different model family; no specific candidate approved/installed yet (D-044). | Owner/AI lead | T-013E |
+| OQ-024 | Evaluation hardware and real-model gate frequency? **Resolved for initial evaluations (owner 2026-12-16):** existing local Windows PC + native Ollama (RTX 3060 12 GB; D-043); run frequency and thresholds follow baselines (D-044). | Owner | T-017/T-048 |
+| OQ-025 | Human annotation capacity for gold labels and judge calibration? **Resolved direction (owner 2026-12-16):** start with a manageable human-reviewed calibration dataset and propose an expansion plan based on observed errors and statistical uncertainty (D-044). | Owner | T-013/T-013E |
+| OQ-026 | Is DeepEval/Ragas needed, or custom evaluators only? **Resolved:** D-032 custom-first; defer frameworks. | AI lead | - |
+| OQ-027 | Source/authorization for non-synthetic evaluation data? **Resolved for initial work:** synthetic/sanitized/versioned artifacts only (D-037/D-044); real data requires separate authorization. | Owner/legal | - |
+| OQ-028 | Approve EVALS.md thresholds and regression tolerances? **Open/deferred:** establish real-model baselines first; then Manager requests final numeric threshold approval (D-044). Proposed thresholds remain unapproved. | Owner | All AI gates |
+| OQ-029 | When are Phase 2/3 evaluation suites required? **Deferred:** Phase 2/3 not authorized (T-053–T-057). | Owner | T-053+ |
+| OQ-030 | Retention and access rules for evaluation artifacts? **Initial:** repository-controlled synthetic/sanitized/versioned artifacts; no external evaluator/telemetry (D-037/D-044); formal retention/access approval remains. | Owner/security | T-015/T-047 |
 
 ---
 

@@ -1,8 +1,8 @@
 # THREAT_MODEL.md — ApplySmart Security Threat Model
 
-**Status:** DRAFT — awaiting security review
-**Version:** 0.1.0
-**Date:** 2026-12-13
+**Status:** DRAFT — awaiting security review (OQ-021 rate-limiting threats TM-049–TM-052 added 2026-12-16)
+**Version:** 0.2.0
+**Date:** 2026-12-16
 **Owner:** Manager
 **Method:** Asset-driven, trust-boundary analysis with STRIDE categories. Not a penetration-test report.
 
@@ -47,11 +47,12 @@
 | A-6 | Vault passphrase, KEK, vault key, record keys | Protects all vault data | Browser memory only |
 | A-7 | Vault ciphertext and encrypted export | Confidential career archive | IndexedDB, user's file system |
 | A-8 | OAuth tokens (Phase 2) | Access to email/account | Vault/request memory only in MVP |
-| A-9 | Service secrets (cookie, HMAC, Redis) | Protect sessions and internal APIs | Environment/secret files |
+| A-9 | Service secrets (cookie, internal HMAC, Redis, rate-limit IP HMAC master key) | Protect sessions, internal APIs, and pseudonymous rate-limit keys | Environment/secret files; rate-limit subkeys derived in memory only |
 | A-10 | Model weights and inference image | Integrity of outputs; supply chain | Inference host |
 | A-11 | GPU/inference capacity | Availability and cost | Inference host |
 | A-12 | Redacted logs and metrics | Operational integrity; must not leak content | Local host |
 | A-13 | User trust and product reputation | Adoption; privacy claims | External |
+| A-14 | Ephemeral rate-limit counters and pseudonymous IP buckets (D-042) | Availability/abuse control; privacy if linked or exposed | Web Redis (TTL-bound, no persistence) |
 
 ---
 
@@ -149,7 +150,11 @@ Likelihood/impact are qualitative for prioritization, not measured risk scores.
 | TM-011 | Worker executes a tampered job payload or oversized input. | Tampering/DoS | Low | High | Pydantic validation; per-tool limits; job record signature? At minimum, Redis trust + TTL; revalidate. | Malformed/oversized job tests. |
 | TM-012 | Container escape or excessive privileges. | Elevation | Low | Critical | Non-root; no Docker socket; read-only FS; dropped capabilities; no host mounts; pinned images. | Compose inspection; container scan. |
 | TM-013 | Debug/admin endpoint exposes prompts or job data. | Information disclosure | Medium | High | No debug routes in production; separate auth if ever added; route inventory. | Route scan; prod config test. |
-| TM-014 | Metrics endpoint leaks labels with user data. | Information disclosure | Medium | Medium | Fixed label set; no input/output/session labels; internal only; aggregate. | Metrics inspection. |
+| TM-014 | Metrics endpoint leaks labels with user data. | Information disclosure | Medium | Medium | Fixed label set; no input/output/session/IP/bucket labels; internal only; aggregate. | Metrics inspection. |
+| TM-049 | Client supplies untrusted forwarding metadata to evade limits or misattribute traffic. | Spoofing / DoS | High | High | Ignore forwarding headers without verified edge ingress even when trust is configured. Bound and validate the entire `X-Forwarded-For` chain before selecting a hop; unverified/malformed input uses the unknown bucket. Edge overwrites forwarding metadata; `web` unpublished; no header logs (D-042). | Deterministic resolver and adapter tests (T-010A); production ingress isolation and overwrite checks (T-050). |
+| TM-050 | Rate-limit identifiers or forwarding headers are persisted, logged, or used to track users across days; raw IP leaks through Redis keys, logs, errors, or metrics. | Information disclosure | Medium | High | HMAC-SHA-256 master generated from ≥32 CSPRNG bytes; no static fallback for real addresses; per-UTC-day subkeys in memory; no raw IP persistence/logging/return; TTL-bound keys; fixed metric labels; no tracking cookie or persistence. | Raw-IP sentinel scan across keys/logs/errors/metrics; key inspection; TTL/expiry and key configuration checks. |
+| TM-051 | Attacker bypasses a limit by waiting for daily key rotation, crossing a UTC-day boundary inside a rate window, or rotating IPv6 privacy addresses; master-secret change resets counters unexpectedly. | Tampering / DoS | Medium | Medium | Bucket epoch = UTC day of window start so a window spanning midnight keeps its bucket until expiry; daily quotas align to UTC day; TTLs expire old buckets; IPv4-mapped normalization and IPv6 /64 bucketing; master-secret rotation documented as an operator event (not client-triggerable). | Rotation boundary, midnight-spanning window, IPv4/IPv6 canonicalization, /64 grouping, and master-rotation tests. |
+| TM-052 | Race conditions let concurrent requests exceed a cap or partially consume quotas; a Redis outage opens the limit (fail-open) or breaks legitimate traffic; strict IP limits block shared NAT users. | Tampering / DoS | Medium | Medium | Atomic all-or-none check-and-consume across session/IP/global counters (Redis Lua/transaction; deterministic memory equivalent); per-session quotas combined with generous per-IP abuse ceilings; per-IP short-window request limit on public mutation/session paths; fail closed with safe retryable error on storage outage; bounded caps and Retry-After; shared-NAT documented. | Concurrency tests (Promise.all/Redis script), all-or-none failure tests, store-outage fail-closed tests, shared-IP vs per-session tests. |
 
 ### 5.3 Application input and model behavior
 
@@ -161,7 +166,7 @@ Likelihood/impact are qualitative for prioritization, not measured risk scores.
 | TM-018 | Malicious PDF triggers a parser exploit, zip bomb, or excessive memory. | DoS/Execution | Medium | High | Client-side parsing; size/page/char limits; reject encrypted; keep library patched; no server parser. | Malformed PDF fixtures; limits. |
 | TM-019 | Oversized input causes token blowup, timeout, or cost spike. | DoS | High | Medium | Input caps; token budgets; timeouts; per-session quotas; reject before queue. | Boundary/load tests. |
 | TM-020 | Model/engine logs prompts or responses. | Information disclosure | Medium | High | Disable prompt logging; no external telemetry; private network; config audit. | Engine log inspection. |
-| TM-021 | GPU/CPU exhaustion by many sessions. | DoS | High | Medium | Global concurrency 1; per-session quotas; hashed IP buckets; queue cap; rate limiting; retry-after. | Abuse/load tests. |
+| TM-021 | GPU/CPU exhaustion by many sessions. | DoS | High | Medium | Global concurrency 1; per-session active (2) and daily (20) quotas; per-IP-bucket daily quota (default 100) and short-window request limit (default 120/60 s) using keyed HMAC-SHA-256 daily-rotated buckets with trusted-proxy validation; global daily submission cap hook; queue cap; atomic all-or-none consumption; retry-after; fail-closed store outage; D-042. | Abuse/load tests; concurrency; rotation; spoofed-header tests; shared-NAT tests. |
 | TM-022 | Re-identification from rare attributes despite redaction. | Information disclosure | Medium | Medium | Minimize identifiers; warn; no claim of anonymization; legal review. | Redaction fixtures; manual review. |
 | TM-023 | Cross-job context leakage through model prefix cache or shared retrieval. | Information disclosure | Low if configured | High | Per-job state; no shared vector index; disable/scope prefix cache; no cross-session prompts. | Two-job isolation test. |
 | TM-048 | The native-Ollama bridge (Mode B) gives the AI container a non-internal route to the host; host Ollama listens beyond loopback, so it could be reachable from the LAN, and the container gains broader egress than the internal-only topology. | Information disclosure / Spoofing | Medium | High | Bridge attached only to `ai`/`worker`; no published ports; `redis`/`web` excluded; endpoint allowlist in validated config; Windows Firewall scoped to the Docker subnet for TCP 11434; no prompt-derived URLs; no agent tools; mock mode unchanged. | Compose config assertions; container-to-host connectivity test; host-to-container and LAN exposure checks; endpoint-allowlist test. |
@@ -289,16 +294,25 @@ it, creating duplicate jobs or reading another job.
 
 **Required controls:**
 
-1. Per-session active-job cap (2) and daily cap.
-2. Hashed IP bucket cap with a rotating salt.
-3. Global queue depth cap.
+1. Per-session active-job cap (2) and daily cap (20).
+2. Per-IP-bucket daily job cap (default 100) and short-window request cap (default 120 per 60 s)
+   using HMAC-SHA-256 with a ≥32-char secret, per-UTC-day derived subkeys, never storing/logging raw
+   IPs, with trusted-proxy validation (D-042). IP bucket window identity uses the window-start UTC
+   day; IPv6 buckets use /64; unknown traffic shares one bucket; shared NAT consumes one bucket while
+   per-session quotas remain per-session.
+3. Global daily submission cap hook (default 1000) and global queue depth cap (T-024).
 4. Worker concurrency 1.
 5. Per-job token/time budgets.
-6. Retry-after responses.
-7. Metrics/alerts on queue depth and rejection rate.
+6. Retry-after responses (HTTP 429, tRPC `TOO_MANY_REQUESTS`, safe `retryAfterSeconds`/`Retry-After`).
+7. Metrics/alerts on queue depth and rejection rate using fixed scope labels only.
+8. Atomic all-or-none quota consumption across session/IP/global scopes; fail closed on limiter
+   storage outage with a safe retryable error; no partial consumption on rejection.
 
-**Residual risk:** Distributed attackers can still consume capacity. A CAPTCHA/proof-of-work is a
-possible later control but adds privacy and accessibility costs. This is an accepted MVP risk.
+**Residual risk:** Distributed attackers can still consume capacity using many distinct IPs; a
+misconfigured trusted proxy or leaked master HMAC secret weakens IP limits (the master secret is
+sensitive configuration, never logged; master rotation resets counters by design). CAPTCHA/proof-of-work is a
+possible later control but adds privacy and accessibility costs. These are accepted MVP risks
+(TM-049–TM-052, R-004).
 
 ---
 
@@ -312,7 +326,8 @@ possible later control but adds privacy and accessibility costs. This is an acce
 | TM-048 | NFR-SEC-005/006/007, D-040 | T-014A, T-017, T-046 |
 | TM-024–TM-030 | FR-VAULT-*, NFR-SEC-013 | T-040–T-045 |
 | TM-031–TM-037 | NFR-SEC-012/014/016, NFR-PRIV-008 | T-006, T-012, T-049 |
-| TM-043–TM-047 | NFR-EVAL-003/004/012, NFR-PRIV-008, D-031/D-033/D-037 | T-013, T-013D, T-013E, T-047 |
+| TM-043–TM-047 | NFR-EVAL-003/004/012, NFR-PRIV-008, D-031/D-033/D-037, D-044 | T-013, T-013D, T-013E, T-017, T-047 |
+| TM-049–TM-052 | NFR-SEC-004, FR-JOB-008, D-042 | T-010, T-024, T-025, T-046, T-047 |
 | TM-038–TM-042 | FR-PH2-*, NFR-SEC-010/011 | Deferred (T-053+) |
 
 ---
@@ -340,6 +355,11 @@ possible later control but adds privacy and accessibility costs. This is an acce
 | Judge injection corpus | TM-045 |
 | Evaluation dataset PII/secret scan | TM-046 |
 | Judge/generator identity and calibration check | TM-047 |
+| Metrics inspection for raw-IP/bucket/session labels | TM-014, TM-050 |
+| Rate-limit spoofed forwarding headers and malformed/duplicate header inputs | TM-049 |
+| Rate-limit raw-IP sentinel across Redis keys/logs/errors/metrics | TM-050 |
+| Rate-limit key rotation, midnight-spanning window, IPv4/IPv6 canonicalization, /64 grouping | TM-051 |
+| Rate-limit concurrent quota consumption, all-or-none rejection, store-outage fail-closed, shared-NAT | TM-021, TM-052 |
 | Inference egress allowlist (none) | TM-021/Phase 2 |
 | Vault known-answer, nonce uniqueness, tamper, lock | TM-024/026/027 |
 | Vault no-network and IndexedDB ciphertext | TM-025/030 |

@@ -1,8 +1,9 @@
 # AGENTS.md — Repository Operating Rules
 
-**Status:** DRAFT — awaiting owner approval
+**Status:** DRAFT — owner process correction applied 2026-12-16 (exclusive role ownership of planning
+documents, task statuses, and independent review reports)
 **Applies to:** every AI-assisted session in this repository (Manager, Coder, Tester/Reviewer)
-**Last updated:** 2026-12-13
+**Last updated:** 2026-12-16
 
 This file is the operating contract for all development sessions. It is not advisory. If a task
 prompt conflicts with this file, stop and escalate to the Manager. The Manager resolves the
@@ -35,10 +36,14 @@ Requirements marked **CONFIRMED** in `SPEC.md` are binding. Items marked **ASSUM
 ### Manager
 
 - Owns product scope, architecture, privacy model, threat model, evaluation model, task decomposition, and sequencing.
-- Defines evaluation requirements, datasets, metrics, baselines, and acceptance thresholds.
+- **Exclusively owns `NOTES.md`, `REVIEW.md`, task statuses, and planning decisions** (`SPEC.md`,
+  `ARCHITECTURE.md`, `PRIVACY.md`, `THREAT_MODEL.md`, `DECISIONS.md`, `EVALS.md`, `README.md`,
+  `AGENTS.md`, `prompts/*cycle.md`). No other role may edit these files or change task statuses.
 - Creates and edits planning documents and task prompts.
 - Plans evaluation infrastructure before AI feature implementation.
 - Maintains baseline results and proposes threshold changes with written justification; the owner approves them.
+- Consolidates every independent review report (`reports/reviews/**`) into `REVIEW.md`: task rows,
+  findings/finding statuses, resolved/open items, and the Manager verification decision.
 - Decides whether a task is ready, blocked, or verified.
 - May authorize a dependency, schema change, or architectural deviation **in writing**.
 - Is the only role allowed to mark a task `VERIFIED`.
@@ -49,12 +54,14 @@ Requirements marked **CONFIRMED** in `SPEC.md` are binding. Items marked **ASSUM
 - Reads the task prompt, `EVALS.md`, and all referenced documents before editing.
 - Builds evaluation-compatible components and adds required component, workflow, and end-to-end evaluation cases.
 - Stays inside the task's allowed paths.
+- Writes approved implementation files and `reports/implementation/T-xxx.md` (or the fix-task report)
+  only. The Coder **must not edit** `NOTES.md`, `REVIEW.md`, task statuses, or any planning document.
 - Adds or updates tests required by the task.
 - Runs the required validation and fast deterministic evaluation commands.
 - Runs required real-model evaluations where the task requires them, or reports them as `NOT RUN`.
 - Reports actual accuracy, latency, token consumption, cost, failures, and uncertainty.
-- Writes an implementation report; does not edit the planning documents or task board.
-- Does not approve its own work.
+- Writes an implementation report recommending `IMPLEMENTED`, `BLOCKED`, or `PARTIAL`; the Manager
+  alone records the task status. Does not approve its own work.
 
 ### Tester / Code Reviewer
 
@@ -64,10 +71,29 @@ Requirements marked **CONFIRMED** in `SPEC.md` are binding. Items marked **ASSUM
 - Verifies metric correctness, reproducibility, dataset separation, and baseline comparisons.
 - Detects dataset leakage, overfitting, mock substitution, and misleading benchmark claims.
 - Checks architecture, privacy, security, performance, and cost claims.
-- Produces a PASS or FAIL verdict with findings and evidence.
+- Writes only independent review reports under `reports/reviews/**` (for example
+  `reports/reviews/RV-xxx.md`). The Tester **must not edit** `REVIEW.md`, `NOTES.md`, task statuses,
+  or any planning document, and must not modify production code.
+- Produces a PASS or FAIL verdict with findings and evidence in the review report. The Manager
+  consolidates the findings into `REVIEW.md` and records the finding statuses and task status.
 - Does not silently modify production code. Proposed fixes go in the review report and, if
   authorized, become a separate fix task.
 - Does not mark a task `VERIFIED`.
+
+### Ownership and review consolidation (owner correction, 2026-12-16)
+
+- **Manager exclusively owns** `NOTES.md`, `REVIEW.md`, task statuses, and planning decisions.
+- **Coder** writes implementation reports and approved implementation files only.
+- **Reviewer** writes independent reports under `reports/reviews/**` only.
+- The Reviewer does not directly modify `REVIEW.md` or task statuses.
+- The Manager consolidates independent review findings into `REVIEW.md` (including PASS/FAIL
+  verdicts, finding rows, resolved/open status, and the Manager's gate decision).
+- No agent marks its own implementation `VERIFIED`.
+- If a non-Manager session edits `NOTES.md`, `REVIEW.md`, a planning document, or a task status
+  row/note, the Manager treats those edits as unverified input, corrects the rows/notes against its
+  own gate, and records the event as a process finding (`MG-058-001` for planning-document/REVIEW
+  ownership breaches). Review history is preserved: corrections and decisions are appended, never
+  rewritten or deleted.
 
 ### No self-verification
 
@@ -204,12 +230,19 @@ Manager cannot mark a task `VERIFIED` based only on a Coder's report.
 
 ### 3.9 Documentation and status
 
-1. The Coder writes `reports/implementation/T-xxx.md`.
-2. The Tester writes `reports/reviews/T-xxx-review.md`.
-3. Only the Manager updates `NOTES.md`, `REVIEW.md`, `SPEC.md`, `ARCHITECTURE.md`, `PRIVACY.md`,
-   `THREAT_MODEL.md`, `DECISIONS.md`, `README.md`, and `AGENTS.md`.
+1. The Coder writes `reports/implementation/T-xxx.md` (or the approved fix-task report) and only the
+   approved implementation files. The Coder does not edit `NOTES.md`, `REVIEW.md`, task statuses, or
+   planning documents.
+2. The Reviewer writes independent reports under `reports/reviews/**` (`reports/reviews/RV-xxx.md`).
+   The Reviewer does not edit `REVIEW.md`, `NOTES.md`, task statuses, or planning documents.
+3. Only the Manager edits `NOTES.md`, `REVIEW.md`, `SPEC.md`, `ARCHITECTURE.md`, `PRIVACY.md`,
+   `THREAT_MODEL.md`, `EVALS.md`, `DECISIONS.md`, `README.md`, `AGENTS.md`, and the cycle/task
+   prompts; only the Manager records task statuses and consolidates independent review findings into
+   `REVIEW.md`.
 4. Planning documents are not implementation scratchpads. Do not edit them to match code.
 5. Record deviations, limitations, and follow-ups in the implementation report.
+6. Preserve review history. Corrections to Manager-owned rows/notes are appended with a dated
+   rationale; earlier entries are not rewritten or deleted.
 
 ---
 
@@ -229,9 +262,14 @@ Statuses:
 
 Rules:
 
-- Only the Manager moves a task to `READY`, `IN_PROGRESS`, `BLOCKED`, or `VERIFIED`.
-- A Coder may report `IMPLEMENTED`; it must not mark the board itself.
-- A Tester may recommend PASS or FAIL; only the Manager records `VERIFIED`.
+- Only the Manager moves a task to `READY`, `IN_PROGRESS`, `BLOCKED`, or `VERIFIED` and updates the
+  task board.
+- A Coder may report `IMPLEMENTED` in the implementation report only; it must not mark the board
+  itself or edit `NOTES.md`/`REVIEW.md`.
+- A Tester reports PASS or FAIL and findings only in its review report under `reports/reviews/**`;
+  the Manager consolidates findings into `REVIEW.md` and records the verdict/status.
+- Only the Manager records `VERIFIED`.
+- No agent marks its own implementation `VERIFIED`.
 - A task with an unmet dependency must not start.
 - A task with an open high-impact decision must remain `BLOCKED`.
 - A task is not complete because the Coder says so.

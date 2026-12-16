@@ -1,8 +1,8 @@
 # SPEC.md — ApplySmart Functional and Non-Functional Requirements
 
-**Status:** DRAFT — awaiting owner approval
-**Version:** 0.1.0
-**Date:** 2026-12-13
+**Status:** DRAFT — awaiting owner approval (owner decisions OQ-021, local hardware/evaluation, Apache-2.0 in principle recorded 2026-12-16)
+**Version:** 0.2.0
+**Date:** 2026-12-16
 **Owner:** Manager
 **Implementation target:** MVP = README Phase 1 (core tools, vault, PDF export) plus the privacy,
 security, evaluation, and operational foundations required to run it.
@@ -291,6 +291,18 @@ README are **targets/hypotheses** and require a benchmark report before being pr
 | NFR-SEC-015 | Security headers are set; errors are sanitized; debug endpoints are disabled in production. | MUST | CONFIRMED | Header/error tests. |
 | NFR-SEC-016 | Model weights and inference images are obtained from pinned, verified sources. | SHOULD | RECOMMENDATION | Supply-chain checklist. |
 
+**Approved rate-limiting controls (OQ-021 resolved by D-042, owner 2026-12-16):** per-IP buckets use
+HMAC-SHA-256 with a CSPRNG-generated master of at least 32 random bytes and per-UTC-day derived
+subkeys; raw IPs are never persisted, logged, or returned. Forwarding headers are ignored unless
+trusted-proxy mode is enabled and the request arrived through verified ingress (bound and validate the
+chain before selecting its configured hop; other headers ignored; unverified/malformed/missing →
+shared unknown bucket). IPv4/IPv4-mapped/IPv6-/64 canonicalization handles shared NAT and IPv6 rotation; session and
+IP limits are enforced atomically all-or-none; counters are short-lived Redis keys with TTLs ending at
+the window (short windows ≤1 h; daily quotas ≤24 h aligned to UTC day); rejections return HTTP 429 /
+tRPC `TOO_MANY_REQUESTS` with a safe `retryAfterSeconds`/`Retry-After`; no permanent tracking; the
+limiter fails closed on storage outage. Detailed design: `DECISIONS.md` D-042, `PRIVACY.md` §6.6,
+`THREAT_MODEL.md` TM-021/TM-049–TM-052.
+
 ### 5.3 Performance and cost (targets are unmeasured hypotheses)
 
 | ID | Requirement | Priority | Label | Verification |
@@ -439,9 +451,19 @@ the operator can deploy, monitor, and clean up the system without a persistent u
 | A-009 | Users accept that a lost vault passphrase is unrecoverable. | Recovery-key design required. |
 | A-010 | No external LLM APIs are used in the MVP. | Privacy and cost model change. |
 | A-011 | Synthetic/anonymized evaluation data is sufficient to make initial decisions. | Real-data governance required before benchmarking. |
-| A-012 | Target hardware is available for real-model evaluation runs, separate from CI. | Quality gates cannot be executed; AI tasks remain `BLOCKED`. |
-| A-013 | Human reviewers are available to certify gold labels and judge calibration sets. | Factual ground truth is unavailable; only unverified labels remain. |
-| A-014 | A separate, licensed open-weight judge model can run on the same host for semantic judging. | LLM-judge metrics cannot be calibrated or used. |
+| A-012 | Target hardware is available for real-model evaluation runs, separate from CI. **Resolved for initial evaluations (owner 2026-12-16):** the owner's existing Windows PC (RTX 3060 12 GB, 16 GB RAM) with native Ollama is used; production hardware remains deferred (D-043/D-027). | Production quality gates need production hardware later. |
+| A-013 | Human reviewers are available to certify gold labels and judge calibration sets. **Direction (owner 2026-12-16):** start with a manageable human-reviewed calibration dataset and propose an expansion plan based on observed errors and statistical uncertainty (D-044). | Gold-label/judge calibration remains constrained by actual human capacity. |
+| A-014 | A separate, licensed open-weight judge model can run on the same host for semantic judging. **Open (OQ-023):** judge model is selected through calibration/benchmarking, preferring a different family; no candidate is installed/approved yet (D-044). | LLM-judge metrics cannot be calibrated or used until a candidate is available. |
+
+**Owner decisions 2026-12-16 (D-042–D-045):** OQ-021 approved with privacy-preserving HMAC rate
+limiting; initial development/evaluation uses the owner's Windows PC and native Ollama (Qwen3 8B is an
+initial benchmark candidate only if available/compatible—currently not installed; no auto-download;
+initial candidate is not the final model); real-model baselines are established before final numeric
+thresholds are requested; judge model selection is by calibration/benchmarking (prefer different
+family); Apache-2.0 approved in principle subject to dependency/reused-code license compatibility
+checks; production hosting/GPU rental/jurisdiction deferred until local benchmarks; priority is the
+first complete real-model vertical slice; planning documents/task statuses/review consolidation are
+exclusively Manager-owned (`AGENTS.md`).
 
 ---
 
@@ -449,36 +471,36 @@ the operator can deploy, monitor, and clean up the system without a persistent u
 
 | ID | Question | Owner | Blocks |
 |---|---|---|---|
-| OQ-001 | What production GPU/hardware and hosting environment will be used, and what is the monthly budget? | Owner | T-017, T-050 |
-| OQ-002 | Is Ollama or vLLM the production inference engine? **Partially resolved (D-009):** mock + Ollama are implemented first; vLLM is deferred until benchmarks justify it. | Owner + AI lead | T-017, T-050 |
-| OQ-003 | Which model and quantization pass the benchmark? **Candidates (D-009):** Qwen3 8B, Qwen2.5 7B, Qwen2.5 3B; one primary runtime model. | AI lead | T-017, T-030+ |
-| OQ-004 | Is the unified async job/Redis Streams architecture approved? | Owner | T-024 |
-| OQ-005 | Are the proposed vault KDF parameters and no-recovery policy approved? | Owner + security reviewer | T-040 |
-| OQ-006 | Are the default session/retention periods acceptable for the target jurisdiction? | Owner/legal | T-008, T-011 |
+| OQ-001 | What production GPU/hardware and hosting environment will be used, and what is the monthly budget? **Deferred (owner 2026-12-16):** initial development/evaluation uses the owner's existing PC + native Ollama; production hosting/GPU rental/jurisdiction deferred until local benchmarks (D-043, D-027). | Owner | T-050 (production) |
+| OQ-002 | Is Ollama or vLLM the production inference engine? **Partially resolved (D-009):** native Ollama for initial development/evaluation; vLLM deferred; production engine deferred until local benchmarks. | Owner + AI lead | T-050 (production) |
+| OQ-003 | Which model and quantization pass the benchmark? **Candidates (D-009/D-043):** Qwen3 8B is an initial benchmark candidate only if available/compatible (not installed locally), qwen2.5:7b is an installed local candidate; the initial candidate is not the final production model; final choice is benchmark-driven. | AI lead | T-017+ |
+| OQ-004 | Is the unified async job/Redis Streams architecture approved? **Resolved:** D-003/D-004 accepted. | Owner | – |
+| OQ-005 | Are the proposed vault KDF parameters and no-recovery policy approved? **Resolved:** D-010 accepted; T-040/T-041 verified. | Owner + security reviewer | – |
+| OQ-006 | Are the default session/retention periods acceptable for the target jurisdiction? **Partially resolved:** D-017 development defaults accepted; legal basis/jurisdiction review deferred with D-027. | Owner/legal | T-050/legal |
 | OQ-007 | Is Gmail `readonly` scope acceptable for Phase 2 tracking, or should tracking be manual? | Owner/legal | T-053 |
 | OQ-008 | Can any external repository be reused, and under what license? | Owner/legal | T-053+ |
 | OQ-009 | Is a public third-party API required? | Owner | T-014? (contracts), T-050 |
 | OQ-010 | Is OCR/scanned-PDF support required for launch? | Owner | T-020 |
 | OQ-011 | Which browsers and accessibility level are contractual? | Owner | T-039 |
 | OQ-012 | Which jurisdiction hosts production data, and what residency rules apply? | Owner/legal | T-050 |
-| OQ-013 | Where will the Git repository and CI run? | Owner | T-001, T-006 |
-| OQ-014 | What license will ApplySmart use? | Owner | Release |
+| OQ-013 | Where will the Git repository and CI run? **Resolved (owner 2026-12-16):** private GitHub repository; owner configures the remote; no automatic push or credentials (D-023). T-006A waits for the owner remote. | Owner | T-006A (owner configures remote) |
+| OQ-014 | What license will ApplySmart use? **Resolved in principle (owner 2026-12-16):** Apache-2.0, subject to dependency and reused-code license compatibility checks (D-029). | Owner | Release checks |
 | OQ-015 | Is self-hosted metrics/monitoring required, or are logs sufficient? | Owner/operator | T-012, T-050 |
 | OQ-016 | Does the owner want embeddings/RAG beyond structured+lexical retrieval? **Resolved (D-008, modified):** no permanent vector DB; run an A–E retrieval ablation and adopt semantic retrieval only if justified. | Owner/AI lead | T-032 |
 | OQ-017 | Is non-English support required in the first release? | Owner | T-030+ |
 | OQ-018 | Is an SLA/support commitment required? | Owner | T-050 |
 | OQ-019 | Should the vault support a recovery key? | Owner/security | T-040 |
-| OQ-020 | Which exact model artifacts/quantizations are approved for distribution? | Owner/AI lead | T-017, T-050 |
-| OQ-021 | Are hashed IP buckets acceptable? | Owner/legal | T-010 |
+| OQ-020 | Which exact model artifacts/quantizations are approved for distribution? **Open, benchmark-driven:** record model digest/quantization in T-017; initial candidates are not final; owner approves final artifacts before release (D-043). | Owner/AI lead | T-017 (report)/T-050 |
+| OQ-021 | Are hashed IP buckets acceptable? **Resolved (owner 2026-12-16):** privacy-preserving HMAC-SHA-256 IP rate limiting approved (D-042); no raw IP persistence/logging; daily key derivation; trusted-proxy validation; short-lived counters. | Owner/legal | – |
 | OQ-022 | Log and metric retention periods? | Owner/operator | T-012 |
-| OQ-023 | Which separate open-weight judge model and token budget are approved? **Candidate (D-009):** Gemma 3 12B, subject to hardware and calibration. | Owner/AI lead | T-013E |
-| OQ-024 | What evaluation hardware is available, and how often must real-model gates run? | Owner | T-017, T-048 |
-| OQ-025 | What human annotation capacity exists for gold labels and judge calibration? | Owner | T-013, T-013E |
-| OQ-026 | Is an evaluation framework (DeepEval/Ragas) needed, or are custom evaluators sufficient? | AI lead | T-015 |
-| OQ-027 | What is the source and authorization for any non-synthetic evaluation data? | Owner/legal | T-013 |
-| OQ-028 | Are the proposed EVALS.md §7 thresholds and regression tolerances approved? | Owner | All AI gates |
-| OQ-029 | When are Phase 2/3 evaluation suites required? | Owner | T-053+ |
-| OQ-030 | What are the retention and access rules for evaluation artifacts? | Owner/security | T-015, T-047 |
+| OQ-023 | Which separate open-weight judge model and token budget are approved? **Open:** select through calibration and benchmarking; prefer a different model family; no specific judge model approved/installed yet (D-044). | Owner/AI lead | T-013E |
+| OQ-024 | What evaluation hardware is available, and how often must real-model gates run? **Resolved for initial evaluations (owner 2026-12-16):** owner's existing Windows PC + native Ollama (RTX 3060 12 GB; D-043); run frequency/baselines follow D-044. | Owner | T-017/T-048 |
+| OQ-025 | What human annotation capacity exists for gold labels and judge calibration? **Direction (owner 2026-12-16):** start with a manageable human-reviewed calibration dataset and propose an expansion plan based on observed errors and statistical uncertainty (D-044). | Owner | T-013/T-013E |
+| OQ-026 | Is an evaluation framework (DeepEval/Ragas) needed, or are custom evaluators sufficient? **Resolved:** D-032 custom-first; defer frameworks. | AI lead | – |
+| OQ-027 | What is the source and authorization for any non-synthetic evaluation data? **Resolved for initial work:** synthetic/sanitized/versioned artifacts only (D-037/D-044); real data needs separate authorization. | Owner/legal | – |
+| OQ-028 | Are the proposed EVALS.md §7 thresholds and regression tolerances approved? **Open/deferred:** establish real-model baselines first; then Manager requests owner approval of final numeric thresholds (D-044). Proposed thresholds remain unapproved. | Owner | All AI gates |
+| OQ-029 | When are Phase 2/3 evaluation suites required? **Deferred:** Phase 2/3 not authorized (T-053–T-057). | Owner | T-053+ |
+| OQ-030 | What are the retention and access rules for evaluation artifacts? **Initial:** synthetic/sanitized/versioned, repository-controlled, no external evaluator/telemetry (D-037/D-044); formal retention/access approval remains. | Owner/security | T-015/T-047 |
 
 ---
 

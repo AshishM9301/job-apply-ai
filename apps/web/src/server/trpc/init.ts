@@ -9,6 +9,23 @@ import type { Clock, SessionPurgeClient, SessionStore } from "@/server/session/t
 import { resolveRequestId } from "@/server/observability/context";
 import { toLogErrorCode, toSafeErrorPayload } from "@/server/observability/errors";
 import { logEvent } from "@/server/observability/logger";
+import { safeRecordMetric } from "@/server/observability/metrics";
+import {
+  RateLimitRejectedError,
+  RateLimitUnavailableError,
+} from "@/server/rate-limit/errors";
+import {
+  MemoryRateLimitStore,
+  RedisRateLimitStore,
+  createRedisRateLimitClient,
+  type RateLimitStore,
+} from "@/server/rate-limit/limiter";
+import { DEV_RATE_LIMIT_HMAC_KEY, resolveGroup } from "@/server/rate-limit/ip";
+import {
+  enforceRateLimit,
+  ipRequestRuleForGroup,
+  type RateLimitRuntime,
+} from "@/server/rate-limit/service";
 
 /** Injectable dependencies for offline tests and the HTTP adapter. */
 export interface ContextInput {
@@ -18,6 +35,7 @@ export interface ContextInput {
   store?: SessionStore;
   clock?: Clock;
   purge?: SessionPurgeClient;
+  rateLimitStore?: RateLimitStore;
 }
 
 export interface SessionRuntime {
@@ -30,12 +48,15 @@ export interface Context {
   requestId: string;
   /** Builds session dependencies on first use; no Redis client at context creation. */
   getSessionRuntime(): SessionRuntime;
+  /** Builds rate-limit dependencies on first use. */
+  getRateLimitRuntime(): RateLimitRuntime;
 }
 
 export async function createTRPCContext(input: ContextInput = {}): Promise<Context> {
   const headers = input.headers ?? new Headers();
   const responseHeaders = input.responseHeaders ?? new Headers();
   let runtime: SessionRuntime | undefined;
+  let rateRuntime: RateLimitRuntime | undefined;
 
   const requestId = resolveRequestId(headers.get("x-request-id"));
 
@@ -65,6 +86,24 @@ export async function createTRPCContext(input: ContextInput = {}): Promise<Conte
       }
       return runtime;
     },
+    getRateLimitRuntime() {
+      if (rateRuntime === undefined) {
+        const env = input.env ?? getServerEnv();
+        const clock = input.clock ?? systemClock;
+        const store =
+          input.rateLimitStore ??
+          (env.redisUrl === null
+            ? // Development without Redis: per-process in-memory counters.
+              // Production always requires Redis and uses the atomic Lua path.
+              new MemoryRateLimitStore(clock)
+            : new RedisRateLimitStore(
+                () => createRedisRateLimitClient(env.redisUrl?.reveal() ?? ""),
+                clock,
+              ));
+        rateRuntime = { env, clock, store };
+      }
+      return rateRuntime;
+    },
   };
 }
 
@@ -77,11 +116,22 @@ const t = initTRPC.context<Context>().create({
       requestId: payload.requestId,
       errorCode: toLogErrorCode(error.code),
     });
+    const cause = error.cause;
+    const retryAfterSeconds =
+      cause instanceof RateLimitRejectedError
+        ? cause.retryAfterSeconds
+        : cause instanceof RateLimitUnavailableError
+          ? 1
+          : undefined;
     // Code + request ID only: no message, stack, path, hostname, or body.
     return {
       ...shape,
       message: "Request could not be completed.",
-      data: { code: payload.code, requestId: payload.requestId },
+      data: {
+        code: payload.code,
+        requestId: payload.requestId,
+        ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),
+      },
     };
   },
 });
@@ -89,5 +139,49 @@ const t = initTRPC.context<Context>().create({
 export const router = t.router;
 export const publicProcedure = t.procedure;
 export const createCallerFactory = t.createCallerFactory;
+
+/** Per-IP short-window guard for public mutation paths only. */
+export const rateLimitedProcedure = publicProcedure.use(async ({ ctx, next }) => {
+  const runtime = ctx.getRateLimitRuntime();
+  try {
+    const now = runtime.clock.now();
+    const group = resolveGroup(ctx.headers, {
+      trustProxy: runtime.env.rateLimitTrustProxy,
+      trustedHops: runtime.env.rateLimitTrustedHops,
+    });
+    const rule = ipRequestRuleForGroup(
+      group,
+      runtime.env.rateLimitIpHmacSecret?.reveal() ?? DEV_RATE_LIMIT_HMAC_KEY,
+      runtime.env,
+      now,
+    );
+    await enforceRateLimit(runtime, [rule]);
+  } catch (error) {
+    if (error instanceof RateLimitRejectedError) {
+      safeRecordMetric("rate_limit_rejections_total", {
+        scope: "ip-request",
+        outcome: "limit",
+      });
+      throw new TRPCError({
+        code: "TOO_MANY_REQUESTS",
+        message: "Too many requests. Try again shortly.",
+        cause: error,
+      });
+    }
+    if (error instanceof RateLimitUnavailableError) {
+      safeRecordMetric("rate_limit_rejections_total", {
+        scope: "ip-request",
+        outcome: "unavailable",
+      });
+      throw new TRPCError({
+        code: "SERVICE_UNAVAILABLE" as "INTERNAL_SERVER_ERROR",
+        message: "The service is temporarily unavailable.",
+        cause: error,
+      });
+    }
+    throw error;
+  }
+  return next();
+});
 
 export { TRPCError };

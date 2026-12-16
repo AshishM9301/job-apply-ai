@@ -21,6 +21,7 @@ const CLIENT_CODES = new Set([
   "PAYLOAD_TOO_LARGE",
   "UNPROCESSABLE_CONTENT",
   "TOO_MANY_REQUESTS",
+  "SERVICE_UNAVAILABLE",
   "CLIENT_CLOSED_REQUEST",
   "INTERNAL_SERVER_ERROR",
 ]);
@@ -36,6 +37,7 @@ const LOG_CODES: Record<string, string> = {
   PAYLOAD_TOO_LARGE: "E_INPUT_TOO_LARGE",
   UNPROCESSABLE_CONTENT: "E_VALIDATION",
   TOO_MANY_REQUESTS: "E_RATE_LIMITED",
+  SERVICE_UNAVAILABLE: "E_SERVICE_UNAVAILABLE",
 };
 
 /** No message, stack, path, hostname, header, or body field can be returned. */

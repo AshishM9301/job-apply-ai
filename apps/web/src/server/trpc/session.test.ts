@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseServerEnv } from "@/server/config/env";
 import { verifySignedCookie } from "@/server/session/crypto";
 import { ORIGIN_REJECTION_MESSAGE } from "@/server/session/origin";
+import { MemoryRateLimitStore } from "@/server/rate-limit/limiter";
 import { MemorySessionStore } from "@/server/session/store";
 import type { SessionPurgeClient } from "@/server/session/types";
 import { createServerCaller } from "./caller";
@@ -42,6 +43,7 @@ async function setup(options: Partial<ContextInput> = {}) {
     env,
     store,
     clock,
+    rateLimitStore: new MemoryRateLimitStore(clock),
     purge: { async purgeSessionBinding() {} } satisfies SessionPurgeClient,
     ...options,
   });

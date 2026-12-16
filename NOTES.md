@@ -1,8 +1,8 @@
 # NOTES.md — ApplySmart Task Board
 
-**Status:** DRAFT — planning only; no task is authorized until the owner approves the plan
-**Version:** 0.1.0
-**Date:** 2026-12-13
+**Status:** ACTIVE — owner decisions 2026-12-16 recorded in `DECISIONS.md` (D-042–D-045); only tasks marked `READY` are authorized
+**Version:** 0.2.0
+**Date:** 2026-12-16
 **Owner:** Manager
 **Related:** `AGENTS.md`, `SPEC.md`, `EVALS.md`, `ARCHITECTURE.md`, `PRIVACY.md`, `THREAT_MODEL.md`, `DECISIONS.md`, `REVIEW.md`
 
@@ -27,14 +27,14 @@ board remains unchanged until the Manager records it.
 
 | Status | Count |
 |---|---:|
-| `READY` | 1 |
-| `TODO` | 25 |
-| `BLOCKED` | 11 |
+| `READY` | 2 |
+| `TODO` | 26 |
+| `BLOCKED` | 9 |
 | `IN_PROGRESS` | 0 |
 | `IMPLEMENTED` | 0 |
 | `IN_REVIEW` | 0 |
-| `VERIFIED` | 52 |
-| **Total** | **89** |
+| `VERIFIED` | 54 |
+| **Total** | **91** |
 
 ### Phase summary
 
@@ -43,65 +43,75 @@ board remains unchanged until the Manager records it.
 | 0 — Foundations | T-001–T-012 + T-002A + T-002B (14) | Repository, web/AI bootstrap, verifier revision, E2E determinism, config, Compose, CI, contracts, sessions, internal auth, limits, cleanup, observability |
 | 1 — Contracts, evaluation, inference | T-013–T-019 + T-013A–T-013F (13) | Dataset governance, component/workflow/E2E/adversarial/judge/regression suites, provider abstraction, harness, structured outputs, benchmark and A–E ablation, prompts, evidence model |
 | 2 — Intake and job runtime | T-020–T-029 (10) | PDF extraction, resume/JD schemas, redaction, queue/worker, polling, LangGraph wrapper, cleanup, UI shell |
-| 3 — Core tools | T-030–T-039 (10) | Resume/JD analyzers, retrieval, Gap Finder, Questionnaire, Resume Creator, verifier, Cover Letter, PDF, UI |
+| 3 — Core tools | T-030–T-039 + T-039A (11) | Resume/JD analyzers, retrieval, Gap Finder, Questionnaire, Resume Creator, verifier, Cover Letter, PDF, first-slice result view, remaining tool UI |
 | 4 — Vault | T-040–T-045 (6) | Crypto core, storage, lifecycle UI, import/export/deletion, tool integration, XSS/CSP hardening |
 | 5 — Hardening and release | T-046–T-052 (7) | Security suite, privacy audit, benchmarks, release gate, deployment, readiness, closure |
 | 6 — Deferred Phase 2/3 | T-053–T-057 (5) | OAuth/Gmail, tracker, GitHub, career assistant — not authorized |
 
 ### Critical path
 
+**Milestone (owner priority 2026-12-16, D-045):** first complete real-model vertical slice —
+resume upload → local PDF extraction → anonymous session → rate-limited AI job submission → native
+Ollama inference → structured resume analysis → evidence validation → component evaluation → AI
+end-to-end evaluation → result display.
+
 ```text
-T-001
-  → T-002 → T-002A (verifier fix) → T-002 re-review → T-002B (E2E determinism) → T-002 re-review
-  → T-003 (parallel)
-  → T-004 (config; requires T-002 and T-003)
-  → T-005 (Compose)
-  → T-007 (contracts) + T-008 (sessions) + T-009 (internal auth)
-  → T-010 + T-011
-  → T-012 (observability)
-  → T-013 (datasets) → T-013A–T-013F (evaluation suites and gates) + T-014 → T-015/T-016
-  → T-017 (real-model benchmark + A–E ablation) [needs OQ-001/OQ-024 hardware]
-  → T-024 (jobs/worker)
-  → T-025 + T-026 (polling/LangGraph)
-  → T-030 + T-031 (analyzers)
-  → T-032 (retrieval baseline + A–E retrieval ablation) → T-033/T-035
-  → T-036 (verifier) → T-039 (UI)
-  → T-040–T-045 (vault)
-  → T-046–T-050 (security/privacy/benchmark/deploy)
-  → T-051 (release readiness)
+Already verified foundations: T-008/T-009 sessions+internal auth, T-014/T-014A providers+native Ollama,
+T-019 verifier, T-020 PDF extraction, T-021/T-023 schemas+redaction, T-013A/T-013C evaluation suites/harness,
+T-011/T-011A storage/cleanup.
+
+ T-010A (READY; ingress and key corrections) → T-010 (BLOCKED pending re-review and Manager gate)
+  → T-024 (job API / Redis Streams / worker skeleton)
+  → T-025 (job tRPC/status/result/cancel/polling)  ∥  T-026 (LangGraph runtime wrapper)
+  → T-028 (shared job shell; after T-025)
+  → T-029 (shared input / job submission UI; after T-025/T-028)
+   → T-030 (Resume Analyzer, evidence validation, real-model component and raw-input AI E2E baselines)
+   → applicable threshold approvals (D-044/OQ-028) and T-030 verification
+   → T-039A (first-slice Resume Analyzer result view and display verification)
+
+Parallel evaluation track: T-017 (READY; local hardware benchmark, baselines, model-candidate
+metadata and A–E ablation input; D-043/D-044).
 ```
 
-T-017 (inference benchmark and A–E ablation) runs once T-015/T-016 and the component suites exist; it
-gates model-dependent quality work. Tool tasks depend on the relevant evaluation suite, not only on
-the harness. T-014A (native Windows Ollama, D-040) precedes T-017 so real-model runs use the owner's
-existing engine and models.
+Deferred safely (not on the slice): remaining tool workflows and their UI (T-031–T-038, T-039),
+T-040–T-045 vault maintenance (already verified), T-044–T-052 release/hardening after their
+dependencies (mandatory security/privacy/evaluation gates are NOT waived), vLLM (D-009), production
+hosting/GPU rental/jurisdiction (D-027), and Phase 2/3 (T-053–T-057).
 
-**Current bottleneck:** **T-0431** (deterministic intake E2E wait) is the only `READY` task and the next
-action. T-043 (vault encrypted import/export and deletion) is implemented in the working tree on
-`59de1e8` (plus the verified T-005B changes) and deployed to the Mode A stack (image `931159502e4c`;
-`docker compose config --quiet` exit 0, `web`/`ai`/`redis` healthy, restart counts 0, only
-`127.0.0.1:3000` published, `/health` 200, `/vault` 200). RV-064 independently verified the bundle
-format/canonical SHA-256 checksum and strict rejection paths, replace/merge import invariants
-(no-orphan, confirmation, atomic restore, bundle-key zeroization), confirmed record/vault deletion,
-accessibility, privacy/at-rest assertions, unit suite 5/5 at 27 files / **182 tests**, typecheck/lint/
-build, contracts/structure, tree + 8 untracked secret scans `OK`, CI fixtures 54/54, offline subset exit
-0, and the deployed stack; my deployed-container real-Chromium smoke also passed (create → add record →
-metadata-only list → export versioned bundle with SHA-256 and no phrase/plaintext → confirmed record
-delete → confirmed vault delete → replace import restores the record; 0 console errors). **T-043 is
-`BLOCKED` on `RV64-SF-001`:** RV-064's mandatory ten-consecutive E2E batch failed once (run 8) in the
-pre-existing `intake.spec.ts` keyboard test — the `[aria-live="polite"]` text stayed `""` for the 5 s
-assertion during client-side extraction (cold-compile/hydration race in the spec, not a T-043 flow;
-all vault flows passed in every run). **T-0431** (`prompts/fix-T-043-01.md`) scopes a test-side
-deterministic wait (no production change, no sleeps/retries/skips) and ten consecutive green full-suite
-E2E runs with per-run artifacts; after T-0431 and a new independent review, T-043 can be accepted.
-T-042, T-0421, and T-005B closed `VERIFIED` on 2026-12-16 (RV-061 code ACs PASS, RV-062 corrections
-PASS, RV-063 deployment PASS + Manager gates; `RV61-BLK-001` closed; `RV63-SUG-001` accepted in-scope).
-Every remaining Phase 2/3 tool task is gated by T-010 on `OQ-021`, so T-0431 is the only executable
-task. T-040/T-0401/T-0401A are `VERIFIED` (RV-058; gate on `f79afe4`); T-041/T-0411 are `VERIFIED`
-(RV-060 + Manager gate; `MG-059-001` / `RV59-SUG-001` fixed); T-013C/T-013C1 (RV-052), T-012 (RV-050),
-T-018 (RV-049), T-014A (RV-046), and T-006/T-0061/T-0061A (RV-055) are `VERIFIED`. Hosted CI (`T-006A`)
-stays `BLOCKED` on the D-023 remote and OQ-013. The first complete mock slice remains gated by
-T-010 → T-024 → T-026 → T-030, then T-025/T-028/T-029 → T-039 (and T-044 also needs T-043).
+### Owner decisions recorded 2026-12-16
+
+- **OQ-021 approved — D-042:** privacy-preserving HMAC-SHA-256 IP-based rate limiting with a
+  ≥32-character secret, per-UTC-day derived keys, no raw-IP persistence/logging, short-lived Redis
+  buckets, rotation-bypass prevention, trusted-proxy validation (no blind `X-Forwarded-For` trust),
+  combined atomic IP + anonymous-session + global quotas, IPv4/IPv4-mapped/IPv6-/64/NAT handling,
+  pseudonymous temporary identifiers, no permanent tracking.
+- **Development/evaluation environment — D-043:** owner's existing Windows 11 PC (Ryzen 5 5600X 6C/12T,
+  15.93 GB RAM, NVIDIA RTX 3060 12,288 MiB VRAM) and native Ollama 0.40.21 at
+  `http://host.docker.internal:11434`; no Ollama in Docker; no automatic model download. Read-only
+  inventory (2026-12-16) found installed models `qwen2.5:7b` (4.7 GB), `qwen3-coder-32k:latest`
+  (18 GB), `qwen3-coder:30b` (18 GB). **Qwen3 8B is not installed**; it is an initial benchmark
+  candidate only if available/compatible; `qwen2.5:7b` is an available local candidate; the initial
+  candidate is not the final production model.
+- **Evaluation direction — D-044:** use existing local hardware for initial evaluations; establish
+  real-model baselines before requesting final numerical accuracy threshold approval (OQ-028 remains
+  pending); strict security/privacy; synthetic/sanitized/versioned artifacts; start a manageable
+  human-reviewed calibration dataset and propose an expansion plan based on observed errors and
+  statistical uncertainty; select the independent judge model through calibration/benchmarking and
+  prefer a different model family (OQ-023 remains open); do not weaken previously approved
+  requirements.
+- **Production/license — D-027/D-029/D-023:** production hosting, GPU rental, and jurisdiction
+  deferred until local inference benchmarks are available; Apache-2.0 approved in principle subject
+  to dependency and reused-code license compatibility checks; private GitHub repository confirmed
+  with the owner configuring the remote (no automatic push or credentials).
+- **Process correction — `AGENTS.md`/`prompts/*cycle.md`:** Manager exclusively owns `NOTES.md`,
+  `REVIEW.md`, task statuses, and planning decisions; Coder writes implementation files/reports only;
+  Reviewer writes only `reports/reviews/**`; Manager consolidates review findings into `REVIEW.md`;
+  no agent marks its own implementation `VERIFIED`; review history preserved.
+
+**Current bottleneck:** T-010 is `BLOCKED` on Manager findings `MG-066-001/002`. The selected next
+action is **T-010A** (`READY`), using `prompts/fix-T-010-01.md`. T-024 remains `TODO`. T-017 remains
+`READY` in parallel using its existing prompt; its baseline measurements do not close missing
+mandatory ablation or quality gates. Existing verified history and gate evidence remain in `REVIEW.md`.
 
 **Manager sequencing decision (2026-12-16, D-041):** T-042 does not depend on T-028. The vault lifecycle UI
 is client-only and has no job, progress, cancellation, or session-deletion surface; it lives in an
@@ -109,9 +119,20 @@ independent `(vault)` route group behind the existing root `AppShell`; and T-028
 T-025 → T-024 → T-010/`OQ-021`. No acceptance criterion is weakened: T-028 keeps its full scope for the
 tools, T-042's criteria and browser evidence are unchanged, and T-044 owns the later shell reconciliation.
 
-### Local deployment status (2026-12-15; T-043 build live 2026-12-16)
+### Local deployment status
 
-- **2026-12-16 (T-043 deployed, pending gate):** the T-043 coder rebuilt/redeployed `web` with the
+- **2026-12-16 (T-010 candidate observed; acceptance blocked):** image `8570d928b4fe…` matches
+  the Coder deployment report. Compose config check exit 0; all three services healthy, restarts
+  0, only loopback 3000 published; `/health`, `/intake`, `/vault` all 200. Existing Mode A left
+  running with trust off by default and mock inference; no new rebuild or deployment. Owner
+  acceptance not claimed.
+
+- **2026-12-16 (T-0431/T-043 verified, current state):** T-0431 is test-only; no rebuild/redeploy. The
+  running Mode A stack (image `931159502e4c…`, the T-043 build verified on `bd3ea7b`) is healthy:
+  `docker compose config --quiet` exit 0, `web`/`ai`/`redis` healthy, restart counts 0, only
+  `127.0.0.1:3000` published, `/health` 200 `{"status":"ok","service":"web","version":"0.1.0"}`,
+  `/vault` 200 (`Your vault`). Left running for owner testing; **owner acceptance is not claimed**.
+- **2026-12-16 (T-043 deployed, pending gate at that time):** the T-043 coder rebuilt/redeployed `web` with the
   vault bundle/delete UI (image ID `931159502e4c…`, report 63.4 s build, zero Docker pull lines). I
   verified: `docker compose config --quiet` exit 0; `web`/`ai`/`redis` healthy, restart counts 0, only
   `127.0.0.1:3000` published; `/health` 200 `{"status":"ok","service":"web","version":"0.1.0"}`;
@@ -173,37 +194,44 @@ structured resume analysis (T-030) → evidence validation (T-019, `VERIFIED`) �
 
 ### Decisions that must be approved before dependent tasks start
 
-| Decision | Blocks |
+| Decision | Effect / blocks |
 |---|---|
-| D-027 / D-029 — hosting/license | T-050 / release |
-| D-036 numeric thresholds and regression tolerances (OQ-028) | T-013F, all AI gates |
-| OQ-023 — judge model | T-013E |
-| OQ-024 — evaluation hardware | T-017, T-048 |
-| OQ-001 / OQ-003 / OQ-020 — hardware, model, artifacts | T-017, T-050 |
-| D-020 — Phase 2 OAuth | T-053+ |
-| OQ-021 - hashed IP buckets acceptable? (owner/legal) | T-010 |
-| D-040 - native Ollama host bridge (accepted 2026-12-14) | T-014A, T-017 (no longer blocking) |
+| D-042 (OQ-021) — privacy-preserving HMAC IP rate limiting | Owner decision resolved; T-010 implementation blocked on T-010A; T-050 must verify production ingress before enabling proxy trust |
+| D-043 — owner local hardware + native Ollama | Resolved initial environment; T-017 `READY`; production hardware deferred (OQ-001/OQ-020) |
+| D-044 — baselines before final thresholds; calibration/judge selection | Initial local evaluation policy accepted; OQ-024/OQ-025 resolved in direction; OQ-023 judge model open (T-013E `BLOCKED`); OQ-028 thresholds deferred (T-013F `BLOCKED`) |
+| D-045 — first real-model vertical slice priority and T-039 split | T-010A selected next; T-017 parallel; T-039A remains `TODO` |
+| D-027 / D-029 — production hosting/jurisdiction; license | D-027 deferred until local benchmarks (T-050/release); D-029 Apache-2.0 accepted in principle subject to dependency/reused-code license compatibility checks |
+| D-020 — Phase 2 OAuth | Deferred (T-053+) |
+| D-023 — private GitHub remote | Policy confirmed; owner still must configure the remote (T-006A `BLOCKED`) |
 
 ### Blockers (current)
 
-1. **No Git remote.** Local commits exist; the owner has approved a private GitHub repository but has
-   not configured the remote. D-023 requires owner action; do not configure it automatically.
-2. **No target GPU/hardware or final model.** T-017 and model-dependent performance work cannot
-   start. The provider plan (mock + Ollama, vLLM deferred) is approved; model candidates are not
-   selections.
-3. **No legal/privacy review of retention and hosting.** T-008/T-011/T-050 cannot be finalized.
+1. **No Git remote (owner action).** Private GitHub repository confirmed (D-023/OQ-013 resolved), but
+   the owner has not configured the remote. T-006A remains `BLOCKED`; do not configure or push
+   automatically.
+2. **No final production model/artifacts (not blocking initial work).** Initial local evaluation
+   environment is the owner's Windows PC + native Ollama (D-043); Qwen3 8B is not installed (no
+   auto-download), `qwen2.5:7b` is available; initial candidates are not final selections
+   (OQ-003/OQ-020 remain benchmark-driven). Production hosting/GPU rental/jurisdiction deferred
+   until local benchmarks (D-027/OQ-001/OQ-012).
+3. **Legal/privacy review of retention and hosting remains open.** D-017 development defaults are
+   accepted; jurisdiction/legal basis deferred with D-027 (OQ-006/OQ-012). Owner approved the
+   D-042 rate-limit design, not a legal compliance determination.
 4. **External repositories are not audited.** `job-apply-t3` is unavailable (404); `pdf-service` and
-   `gap-finder` have no detected license. No code may be copied. D-029 recommends Apache-2.0 but is
-   not confirmed.
-5. **No approved evaluation thresholds or judge model.** T-013E/T-013F and every AI quality gate
-   remain pending until OQ-023/OQ-028 are resolved.
-6. **No confirmed evaluation hardware or human annotation capacity.** Real-model gates (T-017,
-   T-048) and gold-label review (T-013/T-013E) cannot be scheduled.
-7. **Toolchain verification debt (non-blocking for T-004).** The web test/lint/typecheck/build
-   toolchain has not run on pinned Node 22, and the PowerShell scripts have not run on PowerShell 7.
-   The production artifact is verified on Node 22 and the scripts are exercised on PS 5.1. Closing
-   the debt needs owner authorization for a frozen-lockfile install in an isolated `node:22` container
-   and for native `pwsh` or a PowerShell image. See `REVIEW.md` §8.6. This is not waived.
+   `gap-finder` have no detected license. No code may be copied (D-021). D-029 accepts Apache-2.0 in
+   principle, but dependency/reused-code license compatibility checks remain before release.
+5. **No approved judge model or final numeric thresholds.** OQ-023 remains open; judge selection is
+   through calibration/benchmarking preferring a different model family (D-044). T-013E stays
+   `BLOCKED` until a judge candidate is available/approved/installed. T-013F and final numeric
+   thresholds (OQ-028) wait for real-model baselines; proposed thresholds remain unapproved.
+6. **Evaluation hardware initial availability resolved; calibration capacity limited.** D-043/D-044
+   allow T-017 initial local baselines; D-044 starts a manageable human-reviewed calibration dataset
+   with an expansion plan based on observed errors/statistical uncertainty. No external/evaluator
+   data leaves the host; no model auto-download.
+7. **Toolchain verification debt (non-blocking).** The web test/lint/typecheck/build toolchain has not
+   run on pinned Node 22, and PowerShell scripts have not run on PowerShell 7. Closing the debt needs
+   owner authorization for a frozen-lockfile install in an isolated `node:22` container and for native
+   `pwsh` or a PowerShell image. See `REVIEW.md` §8.6. This is not waived.
 
 ---
 
@@ -237,15 +265,20 @@ This matrix is the summary; a task is not `READY` if its row is missing or its s
 | T-036 | Claim verification (200) | Repair loop, failure path | Resume/cover E2E | FP ≤0.05; FN ≤0.01; unsupported accepted 0 |
 | T-037 | Cover letter (semantic + deterministic) | Retrieve/generate/verify | Cover letter (30) | Success ≥0.90; unsupported 0; length/tone ≥0.95 |
 | T-038 | Deterministic PDF checks | — | Browser E2E only | Selectable text; not AI quality |
+| T-039A | — | — | Browser E2E (first real-model slice result view) | Resume analysis results/evidence displayed; not AI quality by itself |
 | T-039 | — | — | Browser E2E only | Journeys pass; not AI quality |
 | T-046 | Adversarial/security corpus | Injection, cross-session, abuse | Model-dependent injection subset | Zero P0/P1; zero unauthorized action |
 | T-047 | Privacy audit | Retention/cleanup | — | Every guarantee evidenced |
 | T-048 | Per-tool benchmarks | — | All MVP tools | P50/P95/P99, tokens, cost, accuracy reported |
 | T-053–T-057 | Phase 2/3 component suites | Routing/tool selection | Phase 2/3 E2E | Deferred; defined before implementation |
 
-Non-AI tasks (T-001–T-013, T-021, T-022, T-040–T-045) use deterministic tests and security/privacy
-evidence; they do not require model-quality gates, but they must not weaken one. T-013A–T-013F
-implement the evaluation infrastructure itself and are verified by their own meta-tests.
+Non-AI tasks (T-001–T-013, T-021, T-022, T-040–T-045, T-010) use deterministic tests and
+security/privacy evidence; they do not require model-quality gates, but they must not weaken one.
+T-013A–T-013F implement the evaluation infrastructure itself and are verified by their own
+meta-tests. T-017/T-030 real-model runs require the local D-043 environment, record baselines before
+OQ-028 threshold approval (D-044), and never substitute mock results for required real-model
+evidence. T-013E remains blocked until a judge candidate is available/approved; T-013F remains
+blocked until baselines exist and OQ-028 is approved.
 
 ---
 
@@ -680,7 +713,8 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-006A — Hosted CI activation
 
-- **Status:** `BLOCKED` (owner must configure the D-023 private-GitHub remote; OQ-013 confirmation)
+- **Status:** `BLOCKED` (owner configures the private-GitHub remote; OQ-013 policy resolved 2026-12-16
+  as private GitHub/D-023; remote configuration and hosted first run remain owner action)
 - **Prompt:** none yet (generated when unblocked)
 - **Dependencies:** T-006, D-023 owner action
 - **Objective:** Run the T-006 workflow on a clean checkout on the hosted runner and record the run.
@@ -903,24 +937,55 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-010 - Rate limiting, quotas, and abuse controls
 
-- **Status:** `BLOCKED` (OQ-021: hashed IP buckets not yet accepted by the owner; T-008/T-009 dependencies
-  are `VERIFIED`)
-- **Objective:** Protect the service from per-session and per-IP-bucket abuse with Redis counters and
-  typed retry responses.
-- **Requirements:** FR-JOB-008, NFR-SEC-004, OQ-021
-- **Dependencies:** T-008, T-009
-- **Scope:** Per-session active/daily quotas; hashed IP bucket with rotating salt; global submission
-  cap hooks; 429/retry-after; config; metrics; tests.
-- **Allowed paths:** `apps/web/src/server/rate-limit/**`, `apps/web/src/server/trpc/**`,
-  `apps/web/**` tests, `services/ai/src/config/**`
-- **Out of scope:** Queue-depth cap and worker concurrency (T-024), CAPTCHA/proof-of-work.
-- **Acceptance criteria:** Limits enforced at boundaries; window resets; spoofed forwarding headers
-  do not bypass; raw IP is never stored; response is user-safe; counters expire.
-- **Required tests:** Boundary/window; header spoofing; two sessions; Redis key inspection; TTL.
-- **Privacy/security:** Hashed IP with daily salt; no raw IP; no PII.
-- **Performance:** O(1) Redis operations; measure under load only if needed.
-- **Deliverables:** Rate-limit middleware, config, tests,
+- **Status:** `BLOCKED` (2026-12-16 Manager acceptance; `MG-066-001/002`; T-010A and re-review required)
+- **Prompt:** `prompts/task-010.md`
+- **Evidence:** `reports/implementation/T-010.md`; `reports/reviews/RV-066.md` (independent PASS;
+  Manager acceptance withheld). Follow-up and test gate: `prompts/fix-T-010-01.md`.
+- **Decision:** D-042 — privacy-preserving HMAC-SHA-256 IP rate limiting (owner 2026-12-16)
+- **Objective:** Protect the service from per-session, per-IP-bucket, and global abuse with
+  atomic Redis counters and typed retry responses, without persisting or logging raw IPs.
+- **Requirements:** FR-JOB-008, NFR-SEC-004, NFR-PRIV-005/008, OQ-021/D-042
+- **Dependencies:** T-008, T-009 (`VERIFIED`)
+- **Scope:** Per-session active/daily quotas; per-IP short-window request limit and per-IP daily
+  quota with HMAC-SHA-256 daily-derived buckets (per-UTC-day subkeys; no raw IP persistence/logging);
+  global submission-cap hook; trusted-proxy boundary config (headers ignored by default; validated
+  right-most hop only when enabled; other headers ignored; malformed/missing → shared unknown
+  bucket); IPv4 / IPv4-mapped / IPv6-/64 canonicalization; combined atomic all-or-none consume;
+  429/`Retry-After`/`retryAfterSeconds`; fail-closed store outage; config; metrics; tests.
+- **Allowed paths:** `apps/web/src/server/rate-limit/**`, `apps/web/src/server/config/**`,
+  `apps/web/src/server/trpc/**`, `apps/web/src/server/observability/**` (metrics/error mapping only),
+  `apps/web/src/app/api/trpc/**` (HTTP adapter/headers only if needed), `apps/web/**` tests,
+  `services/ai/src/config/**` (only if shared contract needed), `.env.example`,
+  `reports/implementation/T-010.md`
+- **Out of scope:** Queue-depth cap and worker concurrency (T-024), job procedures/UI (T-024/T-025),
+  CAPTCHA/proof-of-work, raw-IP storage/logging, new dependencies, Compose/Dockerfile changes,
+  planning documents.
+- **Acceptance criteria:** D-042 constraints enforced: HMAC-SHA-256 daily-derived IP buckets; no raw
+  IP in keys/values/logs/errors/metrics; daily rotation cannot reset an in-flight window; IPv4,
+  IPv4-mapped, IPv6/64, and shared NAT handled; spoofed forwarding headers ignored/untrusted by
+  default and strictly validated when trusted-proxy mode is explicitly enabled; combined IP +
+  anonymous-session + global limits consumed atomically; 429/tRPC `TOO_MANY_REQUESTS` with safe
+  `retryAfterSeconds`/`Retry-After`; storage failure fails closed; counters expire at window end
+  (short ≤1 h, daily ≤24 h aligned UTC day); no permanent tracking.
+- **Required tests:** Deterministic component, integration, adversarial, concurrency, rotation,
+  expiration, and privacy regression tests covering §6 of the prompt (boundary/window, spoofing,
+  two sessions, shared NAT, IPv4/IPv6-/64, raw-IP sentinel, store outage, concurrent consumption,
+  Redis key/TTL inspection).
+- **Privacy/security:** D-042/PRIVACY §6.6; HMAC-SHA-256 secret ≥32 chars (production required);
+  daily key derivation; no raw IP persistence/logging; no permanent tracking.
+- **Performance:** O(1) Redis operations; measure overhead/atomic script if needed; no unmeasured claim.
+- **Deliverables:** Rate-limit module/config/middleware, tests, `.env.example` placeholders,
   `reports/implementation/T-010.md`.
+
+#### T-010A — Rate-limit ingress and HMAC key boundary correction
+
+- **Status:** `READY` (2026-12-16)
+- **Prompt:** `prompts/fix-T-010-01.md`
+- **Dependencies:** T-004, T-005, T-008, T-009, T-011 (`VERIFIED`); existing T-010 code is the fix
+  baseline. T-010 verification follows the fix and independent re-review.
+- **Scope:** Resolve `MG-066-001/002` in the web rate-limit ingress and key handling; header checks,
+  canonicalization, and deterministic regressions. No production proxy, job API, or Compose change.
+- **Acceptance and allowed paths:** See the fix prompt. OQ-021 remains approved.
 
 #### T-011 - Ephemeral storage, TTL, and cleanup primitives
 
@@ -1262,7 +1327,13 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-013E - LLM judge calibration and rubric registry
 
-- **Status:** `BLOCKED` (OQ-023, OQ-025)
+- **Status:** `BLOCKED` (OQ-023 specific judge model/budget not yet approved or installed; OQ-025
+  calibration direction resolved by owner 2026-12-16, D-044)
+- **Owner direction (D-044, 2026-12-16):** start with a manageable human-reviewed calibration dataset
+  and propose an expansion plan based on observed errors and statistical uncertainty; select the
+  independent judge model through calibration and benchmarking, preferring a different model family
+  where practical; no judge auto-download; if calibration fails, the judge cannot gate release.
+  T-013E becomes `READY` only when a judge candidate that fits local hardware is available/approved.
 - **Objective:** Provide calibrated LLM-as-a-Judge evaluation only for semantic/subjective qualities,
   with a separate model and human-verified calibration.
 - **Requirements:** NFR-EVAL-004, D-033
@@ -1285,7 +1356,12 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-013F — Regression gate, baseline registry, and threshold workflow
 
-- **Status:** `BLOCKED` (OQ-028; D-036 registry design approved)
+- **Status:** `BLOCKED` (OQ-028 final numeric thresholds not approved; D-036 registry design approved;
+  owner 2026-12-16 D-044 directs real-model baselines first, then Manager requests final numeric
+  threshold approval)
+- **Owner direction (D-044, 2026-12-16):** establish real-model baselines before requesting final
+  numerical accuracy threshold approval; proposed thresholds in `EVALS.md` remain unapproved; do not
+  mark tasks `VERIFIED` against a reserved unapproved threshold; no threshold weakening.
 - **Objective:** Make evaluation results actionable: approved baselines, thresholds, tolerances, and
   a gate that blocks regressions and unapproved threshold changes.
 - **Requirements:** NFR-EVAL-001, NFR-EVAL-009, NFR-EVAL-010, D-035, D-036
@@ -1461,30 +1537,48 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-017 — Inference runtime benchmark and model selection gate
 
-- **Status:** `BLOCKED` (OQ-001 hardware, OQ-024 evaluation hardware; D-009 provider plan approved)
-- **Objective:** Benchmark candidate engines/models/quantizations on the target hardware and run the
-  A–E architecture ablation, producing reproducible recommendations.
+- **Status:** `READY` (activated 2026-12-16 after owner decisions D-043/D-044; dependencies T-015,
+  T-016, T-013A, T-013C, T-014A are `VERIFIED`)
+- **Prompt:** `prompts/task-017.md`
+- **Decisions:** D-009, D-034, D-040, D-043 (local hardware/native Ollama), D-044 (baselines before
+  final thresholds)
+- **Owner direction (2026-12-16):** use the existing local Windows PC + native Ollama; inspect
+  hardware/models read-only; Qwen3 8B is an initial benchmark candidate only if available/compatible
+  (not installed locally; do not auto-download); `qwen2.5:7b` is an available local candidate;
+  `qwen3-coder-32k:latest`/`qwen3-coder:30b` (18 GB) exceed 12 GB VRAM; the initial candidate is not
+  the final production model; production hosting/GPU rental/jurisdiction stays deferred (D-027).
+- **Objective:** Benchmark candidate engines/models/quantizations on the available local hardware and
+  run the A–E architecture ablation where feasible, producing reproducible baseline recommendations
+  and recording unavailable candidates as `NOT RUN`.
 - **Requirements:** NFR-PERF-003, NFR-PERF-005, NFR-COST-001, NFR-COST-002, NFR-EVAL-007,
-  NFR-EVAL-008, NFR-EVAL-009, D-009, D-034
-- **Dependencies:** T-015, T-016, T-013A, T-013C, T-014A
-- **Scope:** Hardware inventory; Ollama vs vLLM; candidate models; warm/cold runs; concurrency 1;
-  structured-output success; tokens/s; p50/p95/p99; memory; failures; cost assumptions; A–E ablation
-  on identical held-out data with comparable settings; decision report.
-- **Evaluation environment:** Mode B (native Windows Ollama, D-040) is the default real-model
-  environment; the runner executes inside the AI container and records the host hardware, Ollama
-  version, model digest/quantization, context size, load/prompt-eval/generation timings, tokens/s,
-  retries, and cold-vs-warm state per `EVALS.md` §5.3/§6.6.
-- **Allowed paths:** `services/ai/evals/**`, `reports/benchmarks/**`, `scripts/benchmark.*`
-- **Out of scope:** Feature prompts, production deployment, model training/fine-tuning.
-- **Acceptance criteria:** Report records hardware, engine/model/quantization versions, dataset/prompt
-  versions, settings, raw results, repetitions, uncertainty, and limitations; the A–E comparison
-  states whether each added component gives a measured benefit that justifies its cost; no target
-  presented as achieved; no secrets or real data.
+  NFR-EVAL-008, NFR-EVAL-009, D-009, D-034, D-043, D-044
+- **Dependencies:** T-015, T-016, T-013A, T-013C, T-014A (`VERIFIED`)
+- **Scope:** Read-only hardware/model inventory; Ollama vs vLLM (vLLM deferred; record unavailable);
+  candidate models (Qwen3 8B absent → NOT RUN; qwen2.5:7b available; record digests/quantization);
+  warm/cold runs; concurrency 1; structured-output success; tokens/s; p50/p95/p99; memory; failures;
+  cost assumptions; A–E ablation on identical held-out data with comparable settings or honest NOT
+  RUN/partial reasons; baseline report; no downloads.
+- **Allowed paths:** `services/ai/evals/**`, `reports/benchmarks/**`, `reports/implementation/T-017.md`,
+  `scripts/benchmark.*` (if needed; no network/model download)
+- **Evaluation environment:** Mode B native Windows Ollama (D-040) is the default real-model
+  environment; the runner executes inside the AI container and records host hardware, Ollama version,
+  model digest/quantization, context size, load/prompt-eval/generation timings, tokens/s, retries,
+  cold-vs-warm per `EVALS.md` §5.3/§6.6. Synthetic/sanitized/versioned evaluation artifacts only.
+- **Out of scope:** Feature prompts, production deployment, model training/fine-tuning, model
+  downloads/installs, firewall changes, changing evaluation thresholds.
+- **Acceptance criteria:** Report records hardware, engine/model/quantization versions/digests,
+  dataset/prompt versions, settings, raw results, repetitions, uncertainty, and limitations; the A–E
+  comparison states whether each added component gives a measured benefit that justifies cost (or
+  why it is NOT RUN); unavailable candidates/engines are marked NOT RUN with reason; no target
+  presented as achieved; no secrets or real data; fails safely without network model access.
 - **Required tests:** Reproducible run script; environment capture; at least three repeated runs for
-  stochastic metrics; structured-output validity; ablation harness parity; failure logging.
-- **Privacy/security:** Synthetic data; inference logs inspected for prompt leakage; no external APIs.
-- **Performance:** Measures p50/p95/p99, tokens/s, memory, cost; no guarantees.
-- **Deliverables:** Benchmark and ablation reports, decision recommendation,
+  stochastic metrics; structured-output validity; ablation harness parity; failure logging;
+  tests/dry-runs deterministic and offline; real-model runs separately recorded.
+- **Privacy/security:** Synthetic data; inference logs inspected for prompt leakage; no external APIs;
+  raw IP not relevant; local host only; no model auto-download.
+- **Performance:** Measures p50/p95/p99, tokens/s, memory, cost; baselines recorded (D-044); no
+  production guarantee.
+- **Deliverables:** Benchmark and ablation reports/baselines, decision recommendation,
   `reports/implementation/T-017.md`.
 
 #### T-018 - Prompt registry, versioning, and injection-safe assembly
@@ -1773,6 +1867,16 @@ implement the evaluation infrastructure itself and are verified by their own met
   from known path prefixes without logging the path; extend the status→error-code map to the documented
   taxonomy (400/405/422 must not become `E_INTERNAL`); and assert request-ID correlation using the real
   web logger rather than rebuilding the web event with the AI logger.
+- **Carried requirement (D-042/T-010, 2026-12-16):** job submission must consume T-010's atomic
+  rate/quota API for the per-session daily, per-IP daily, and global daily caps (and enforce the
+  per-session active-job cap default 2 / queue-depth cap), preserving all-or-none consumption and
+  fail-closed storage semantics; raw IPs and forwarding headers are never stored/logged. Add
+  integration tests where T-024's submission path rejects with typed `E_RATE_LIMITED`/429 and a
+  safe retry-after; no separate/duplicate rate-limit implementation.
+- **Carried requirement (RV66-SUG-001):** when implementing the active-job cap, provide a bounded
+  retry hint based on the job lifecycle/lease, rather than UTC day expiry; exercise the limit and
+  slot release in deterministic tests. Specify single ownership of quota enforcement with T-025
+  before coding; the private AI API may not accept raw IP or forwarding headers.
 - **Allowed paths:** `services/ai/src/api/**`, `services/ai/src/workers/**`,
   `services/ai/src/storage/**`, `services/ai/src/security/**`,
   `services/ai/src/schemas/**`, `packages/contracts/**`, `services/ai/tests/**`,
@@ -1801,6 +1905,12 @@ implement the evaluation infrastructure itself and are verified by their own met
   analogous storage outages) to a typed, stable user-safe code with a retry hint instead of a generic
   `INTERNAL_SERVER_ERROR`; `RV41-SUG-003` — enforce the origin/CSRF check in a shared mutation
   middleware so a new cookie-bearing mutation cannot forget it. Add tests for both.
+- **Carried requirement (D-042/T-010, 2026-12-16):** `job.create` must enforce T-010's combined IP +
+  anonymous-session + global quota/rate-limit policy atomically before submission and map rejections
+  to HTTP 429 / tRPC `TOO_MANY_REQUESTS` with safe `retryAfterSeconds`/`Retry-After`, no bucket/IP
+  leakage, fail-closed on limiter outage; `job.cancel` must respect the documented rate policy and
+  active-slot release on terminal states. Add tests for combined limits, concurrent submits, and
+  client retry-after handling.
 - **Allowed paths:** `apps/web/src/server/jobs/**`, `apps/web/src/features/jobs/**`,
   `packages/contracts/**`, `apps/web/**` tests
 - **Out of scope:** Tool-specific inputs/results, visual design beyond shell hooks.
@@ -1906,6 +2016,12 @@ implement the evaluation infrastructure itself and are verified by their own met
 - **Objective:** Extract a structured, evidence-backed resume profile from normalized text.
 - **Requirements:** FR-RESUME-001–005, FR-EVID-002/003
 - **Dependencies:** T-013A, T-013C, T-021, T-023, T-026, T-029
+- **Owner direction (D-043/D-044, 2026-12-16):** this task is the core of the first real-model vertical
+  slice (D-045); real-model evaluation uses the local hardware/native Ollama (D-043) with synthetic/
+  sanitized/versioned data, establishes a real-model baseline before final numeric threshold approval
+  is requested (owning task/Manager), and never substitutes mock-only evidence for the required
+  real-model run. Proposed EVALS thresholds remain unapproved until the baseline exists and OQ-028 is
+  approved; do not weaken checks.
 - **Scope:** Single structured extraction (no LangGraph); prompt; schema; evidence; validators;
   ambiguity/missing flags; mock fixtures; eval; result contract.
 - **Allowed paths:** `services/ai/src/graphs/resume_analyzer/**`, `services/ai/src/nodes/**`,
@@ -2087,19 +2203,47 @@ implement the evaluation infrastructure itself and are verified by their own met
 - **Deliverables:** Renderer, tests,
   `reports/implementation/T-038.md`.
 
-#### T-039 — Core tool UI integration and accessibility
+#### T-039A — First real-model vertical slice: Resume Analyzer result view
 
-- **Status:** `TODO`
-- **Objective:** Connect Resume/JD/Gap/Questionnaire/Resume/Cover Letter results to the shared shell
-  with evidence review and export.
+- **Status:** `TODO` (created 2026-12-16 by D-045; dependencies T-028, T-029, T-030 not yet verified)
+- **Objective:** Render the completed Resume Analyzer result in the shared tool shell for the first
+  real-model vertical slice: structured extracted profile, evidence references, warnings/unsupported
+  flags, loading/empty/error states, and accessible result display. No other tool UIs.
+- **Requirements:** FR-RESUME-004, FR-EVID-002/003, NFR-A11Y-001–003, D-045
+- **Dependencies:** T-028, T-029, T-030
+- **Scope:** Single-tool result view for Resume Analyzer; evidence/claim display; warnings; copy/edit
+  affordances as defined by T-030 result contract; loading/empty/error; accessibility; browser E2E
+  against the real local-model flow using synthetic resume PDF/text (no plaintext in browser storage;
+  no external network/telemetry). No AI workflow changes.
+- **Allowed paths:** `apps/web/src/app/(tools)/**`, `apps/web/src/features/**`, `packages/ui/**`,
+  `apps/web/e2e/**`, `apps/web/**` tests
+- **Out of scope:** JD/Gap/Questionnaire/Resume Creator/Cover Letter result views and PDF generation
+  (remaining T-039), new AI workflows, vault integration (T-044), prompt/threshold tuning.
+- **Acceptance criteria:** After a real-model Resume Analyzer job completes via T-029/T-030, the shell
+  displays the schema-validated structured profile with evidence review and warnings; unsupported or
+  unknown fields are flagged; keyboard/screen-reader accessible; no raw input/result persists in
+  browser storage; browser E2E passes; evidence is real, not mock-only, for the real-model slice.
+- **Required tests:** Browser E2E (upload/extract → session → submit → progress → result/evidence);
+  component tests for states/a11y/warnings; real-model evaluation evidence from T-030 baseline run
+  (not browser tests alone); network/storage privacy assertions.
+- **Privacy/security:** No localStorage of inputs/results; no third-party scripts; outputs rendered as
+  text; no payload logs.
+- **Performance:** Record journey timing; no unmeasured target.
+- **Deliverables:** First-slice result view and tests, `reports/implementation/T-039A.md`.
+
+#### T-039 — Core tool UI integration and accessibility (remaining tools)
+
+- **Status:** `TODO` (Resume Analyzer result view split into T-039A by D-045)
+- **Objective:** Connect the remaining JD/Gap/Questionnaire/Resume Creator/Cover Letter results to the
+  shared shell with evidence review and PDF export.
 - **Requirements:** FR-RESUME-004, FR-JD-004, FR-GAP-003, FR-QST-005, FR-GEN-007, FR-COVER-004,
   NFR-A11Y-001–003
-- **Dependencies:** T-028, T-030, T-031, T-033, T-034, T-035, T-037, T-038
-- **Scope:** Result views; evidence/claim display; warnings; edit/copy; generate PDF; loading/empty/
-  error; accessibility; tests.
+- **Dependencies:** T-028, T-031, T-033, T-034, T-035, T-037, T-038, T-039A
+- **Scope:** Remaining result views; evidence/claim display; warnings; edit/copy; generate PDF;
+  loading/empty/error; accessibility; tests. T-039A owns the first-slice Resume Analyzer view.
 - **Allowed paths:** `apps/web/src/app/(tools)/**`, `apps/web/src/features/**`, `packages/ui/**`,
   `apps/web/**` tests
-- **Out of scope:** Vault (T-044), new AI workflows.
+- **Out of scope:** Vault (T-044), new AI workflows, duplicating T-039A's Resume Analyzer view.
 - **Acceptance criteria:** Every tool journey works end-to-end with mock; evidence visible; unsupported
   claims flagged; keyboard/screen reader; no raw text in browser storage; no telemetry.
 - **Required tests:** Playwright journeys per tool; evidence display; warnings; PDF download;
@@ -2452,27 +2596,26 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-043 — Vault encrypted import/export and deletion
 
-- **Status:** `BLOCKED` (RV-064 FAIL: `RV64-SF-001` — ten-consecutive E2E gate failed once in the
-  pre-existing intake keyboard spec; fix task **T-0431** is `READY`; every T-043 flow/AC is otherwise
-  verified)
+- **Status:** `VERIFIED` (2026-12-16: RV-064 verified all ACs except the ten-run E2E gate; RV-065
+  PASS closed `RV64-SF-001`; Manager gate on HEAD `bd3ea7b`; deployed build verified)
 - **Prompt:** `prompts/task-043.md`; fix `prompts/fix-T-043-01.md`
 - **Dependencies:** T-0411, T-042 (`VERIFIED`)
-- **Implementation:** `reports/implementation/T-043.md` (working tree on `59de1e8`; IMPLEMENTED)
-- **Review:** `reports/reviews/RV-064.md` (FAIL; 0 blockers, 1 should-fix `RV64-SF-001`, 0 suggestions)
-- **Manager gate note (2026-12-16):** deployment verified on the rebuilt image (`931159502e4c…`): `web`/
-  `ai`/`redis` healthy, restart counts 0, only `127.0.0.1:3000` published, `/health` 200, `/vault` 200;
-  deployed-container real-Chromium smoke passed (create → add record → metadata-only list → export
-  bundle `bundleVersion: 1`, SHA-256 checksum, 1 record, no phrase/plaintext → confirmed record delete
-  → confirmed vault delete → create state → replace import restores 1 record; 0 console errors). RV-064
-  verified the bundle format/validation, replace/merge invariants, deletion, a11y, privacy/at-rest,
-  unit 5/5 at 27 files / **182 tests**, typecheck/lint/build, contracts/structure, tree + 8 untracked
-  secret scans `OK`, CI 54/54, offline subset exit 0. T-043 stays `BLOCKED` only because the mandatory
-  ten-consecutive E2E gate is not satisfied: RV-064's run 8 failed in the pre-existing `intake.spec.ts`
-  keyboard test (`[aria-live="polite"]` stayed `""` for the 5 s assertion during extraction — a
-  cold-compile/hydration race in the spec, not a T-043 flow). **T-0431** (`prompts/fix-T-043-01.md`) is
-  the test-side deterministic fix + ten consecutive green E2E runs; a new independent review and the
-  Manager gate follow before T-043 can be `VERIFIED`. Verification is against the working tree; if the
-  owner commit differs, it is void.
+- **Implementation:** `reports/implementation/T-043.md` (commit `bd3ea7b`, on `59de1e8`; IMPLEMENTED)
+- **Review:** `reports/reviews/RV-064.md` (FAIL; 0 blockers, 1 should-fix `RV64-SF-001`, 0
+  suggestions) + `reports/reviews/RV-065.md` (PASS for T-0431, `RV64-SF-001` resolved, 0 findings)
+- **Manager gate note (2026-12-16):** RV-064 verified the bundle format/validation, replace/merge
+  invariants, deletion, a11y, privacy/at-rest, unit 5/5 at 27 files / **182 tests**, typecheck/lint/
+  build, contracts/structure, tree + 8 untracked secret scans `OK`, CI 54/54, offline subset exit 0,
+  and deployment; my deployed-container real-Chromium smoke passed (create → add record →
+  metadata-only list → export bundle `bundleVersion: 1`, SHA-256 checksum, 1 record, no phrase/
+  plaintext → confirmed record delete → confirmed vault delete → create state → replace import
+  restores 1 record; 0 console errors). The only remaining T-043 finding at RV-064 time was
+  `RV64-SF-001` (ten-run E2E gate failed at run 8 in the pre-existing `intake.spec.ts` keyboard test:
+  `[aria-live="polite"]` stayed `""` for the 5 s assertion during extraction — a cold-compile/
+  hydration race in the spec, not a T-043 flow). **T-0431** fixed it test-side (RV-065 PASS) and the
+  Manager gate on `bd3ea7b` reproduced **10/10** consecutive full-suite real-Chromium E2E runs at 28
+  tests each with per-run artifacts outside the repo, so **T-043 is `VERIFIED`**. Verification is
+  against `bd3ea7b`; if the owner changes the tree, it is void.
 - **Prompt scope note (2026-12-16, Manager):** the prompt authorizes the minimal metadata-only record
   list/add surface needed to make record deletion and bundle round-trips usable in T-043 (tool-specific
   editors/prefill stay T-044), explicit adapter additions inside `features/vault` that keep the T-0411
@@ -2505,16 +2648,27 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-0431 — Deterministic intake E2E cold-start/hydration wait
 
-- **Status:** `READY`
+- **Status:** `VERIFIED` (2026-12-16: RV-065 PASS + Manager gate on `bd3ea7b`)
 - **Prompt:** `prompts/fix-T-043-01.md`
-- **Parent:** T-043 (`BLOCKED`; RV-064 FAIL)
+- **Parent:** T-043 (`VERIFIED` 2026-12-16 after T-0431)
 - **Source finding:** `RV64-SF-001` (SHOULD FIX — the mandatory ten-consecutive E2E gate failed at run 8
   in the pre-existing `intake.spec.ts` keyboard test; `[aria-live="polite"]` stayed `""` for 5 s during
-  client-side extraction)
+  client-side extraction) — **resolved**
 - **Dependencies:** T-043 implementation in the working tree on `59de1e8`; T-0411/T-042/T-0421/T-005B
   (`VERIFIED`, including the verified T-005B Dockerfile working-tree changes)
-- **Implementation:** pending
-- **Review:** pending (must include ten consecutive full-suite E2E runs with per-run artifacts)
+- **Implementation:** `reports/implementation/T-0431.md` (commit `bd3ea7b`; IMPLEMENTED)
+- **Review:** `reports/reviews/RV-065.md` (PASS; 0 blockers, 0 should-fix, 0 suggestions)
+- **Manager verification (2026-12-16 on `bd3ea7b`):** unit 5/5 consecutive runs at 27 files / **182
+  tests**; typecheck/lint exit 0; dev cache (`apps/web/.next/dev`) cleared before run 1, then
+  real-Chromium E2E **10/10** consecutive full-suite runs at **28 tests** each (31.3–33.6 s), per-run
+  artifacts in `%TEMP%\opencode\t0431-manager\run-1..10`, zero failure artifacts; final `next build`
+  exit 0 with `○ /vault` and `next-env.d.ts` restored clean; encryption typecheck 0 and **54 tests**;
+  contracts up to date; `STRUCTURE OK`; tree secret scan `OK` (no untracked files); CI fixtures
+  **54/54**; offline subset exit 0 (`secrets=pass`). The fix adds a hydration-ready wait (React
+  props/fiber marker on `#pdf-file`) and a concrete successful `pdf.worker` response wait (60 s bound
+  justified by cold-start measurements) before the existing live-region assertion; no sleep, retry,
+  skip, deleted case, or production/config change. No deployment needed (test-only); running Mode A
+  stack unchanged and healthy.
 - **Objective:** Replace the intake spec's 5 s live-region text race with a wait for a specific
   observable hydration/extraction state/event, without production-code changes, sleeps, retries, skips,
   or blind timeout inflation; prove ten consecutive green full-suite E2E runs.
@@ -2584,10 +2738,11 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 - **Status:** `TODO`
 - **Objective:** Consolidate adversarial tests across the MVP boundaries.
-- **Requirements:** NFR-SEC-003/004/009/010/014/015, TM-001–TM-037
+- **Requirements:** NFR-SEC-003/004/009/010/014/015, NFR-PRIV-008, TM-001-TM-037, TM-049-TM-052
 - **Dependencies:** T-025, T-029, T-039, T-045
 - **Scope:** Cross-session IDOR; forged/expired cookies; CSRF; internal auth/replay; queue poisoning;
-  injection corpus; XSS; rate limits; log leakage; port/route inventory; container config.
+  injection corpus; XSS; rate limits (including D-042 HMAC IP spoofing/rotation/concurrency/privacy
+  adversarial tests); log leakage; port/route inventory; container config.
 - **Allowed paths:** `services/ai/tests/**`, `apps/web/**` tests, `scripts/security/**`,
   `reports/implementation/T-046.md`
 - **Out of scope:** External penetration test, Phase 2 integrations.
@@ -2605,8 +2760,9 @@ implement the evaluation infrastructure itself and are verified by their own met
 - **Objective:** Independently verify retention, cleanup, logging, redaction, and vault privacy.
 - **Requirements:** NFR-PRIV-001–012
 - **Dependencies:** T-027, T-043, T-046
-- **Scope:** Redis key/TTL audit; no persistence; session deletion; log/metric sentinel; redaction;
-  vault at-rest/network; inference log inspection; report.
+- **Scope:** Redis key/TTL audit; no persistence; session deletion; rate-limit raw-IP absence/key
+  rotation/expiry (D-042); log/metric sentinel; redaction; vault at-rest/network; inference log
+  inspection; report.
 - **Allowed paths:** `reports/implementation/T-047.md`, `services/ai/tests/**`,
   `apps/web/**` tests, `scripts/privacy/**`
 - **Out of scope:** Legal opinion, real user data.
@@ -2671,6 +2827,10 @@ implement the evaluation infrastructure itself and are verified by their own met
 - **Acceptance criteria:** Only proxy publishes ports; TLS/headers pass; AI/Redis/inference
   unreachable; restart/cleanup works; runbook covers deploy, rotate, delete, incident, recover.
 - **Required tests:** Deployment smoke; port scan; header scan; restart; cleanup; secret inspection.
+- **Carried requirement (D-042/MG-066-001):** connect and independently verify trusted edge
+  ingress, including isolation from direct/private callers, header overwrite, and absence of
+  address/header logs before enabling proxy-derived rate limiting. Include supporting web adapter
+  changes in the future T-050 prompt only if specifically authorized by the Manager.
 - **Privacy/security:** Production controls; no persistent data.
 - **Performance:** Document hardware/concurrency; no unmeasured claim.
 - **Deliverables:** Prod compose/overlay, runbook, report,

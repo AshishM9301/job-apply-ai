@@ -1,8 +1,8 @@
 # EVALS.md — Evaluation-Driven Development Specification
 
-**Status:** DRAFT — thresholds are proposals, not measured results
-**Version:** 0.1.0
-**Date:** 2026-12-13
+**Status:** DRAFT — thresholds remain proposals (owner decisions 2026-12-16: local hardware/baselines before final thresholds; calibration dataset and judge selection direction, D-043/D-044)
+**Version:** 0.2.0
+**Date:** 2026-12-16
 **Owner:** Manager
 **Related:** `README.md`, `SPEC.md` (NFR-EVAL-*), `ARCHITECTURE.md`, `PRIVACY.md`, `THREAT_MODEL.md`, `DECISIONS.md`, `NOTES.md`, `REVIEW.md`
 
@@ -26,6 +26,15 @@ Evaluation-Driven Development (EDD) makes measurement a first-class architectura
 **No evaluation result in this repository is real until a reproducible report exists.** The
 thresholds in this document are proposed initial gates. They must be approved, calibrated, and
 recorded with a baseline before they are used to verify a task.
+
+**Owner decisions (2026-12-16, D-043/D-044):** use the existing local Windows PC and native Ollama
+for initial evaluations; establish real-model baselines **before requesting final numerical accuracy
+threshold approval** (so the §7 values remain proposals until baselines exist and the owner approves
+them); keep security/privacy requirements strict; use synthetic, sanitized, versioned evaluation
+artifacts; start with a manageable human-reviewed calibration dataset and propose an expansion plan
+based on observed errors and statistical uncertainty; select the independent judge model through
+calibration and benchmarking, preferring a different model family where practical; do not weaken
+previously approved evaluation requirements.
 
 ---
 
@@ -277,6 +286,15 @@ Every evaluation report records:
 - Known limitations and failures.
 - Cost assumptions (hourly host cost, utilization, or an explicit statement of marginal cost).
 
+**Initial local evaluation environment (owner 2026-12-16, D-043; read-only inventory):** Windows 11
+Pro (10.0.26300), AMD Ryzen 5 5600X (6C/12T), 15.93 GB RAM, NVIDIA GeForce RTX 3060 12,288 MiB VRAM
+(driver 621.47), native Ollama 0.40.21 at `http://host.docker.internal:11434`. Locally installed
+models observed: `qwen2.5:7b` (4.7 GB), `qwen3-coder-32k:latest` (18 GB), `qwen3-coder:30b` (18 GB).
+Qwen3 8B is an initial benchmark candidate only if available/compatible and is **not installed**;
+no automatic download. The initial candidate is not the final production model; production
+hardware/hosting/jurisdiction remains deferred (D-027). Report actual hardware/engine/model metadata
+with every run; label unavailable candidates `NOT RUN`.
+
 ---
 
 ## 6. Evaluation methodology
@@ -317,15 +335,22 @@ Rules:
 1. Define a rubric with explicit anchors (for example, 1–5) and required JSON output.
 2. Calibrate against a human-reviewed set of at least 50 examples per rubric.
 3. Report judge–human agreement (accuracy and Cohen's kappa; target ≥0.80 kappa, proposed).
-4. Use a judge model different from the generator. If the same model family must be used, record the
-   correlation risk and require human spot checks. The owner-approved judge candidate is Gemma 3 12B,
-   subject to hardware and calibration (OQ-023).
+4. Use a judge model selected through calibration and benchmarking, preferring a different model
+   family from the generator where practical. If the same model family must be used, record the
+   correlation risk and require human spot checks. No specific judge model/budget is approved or
+   installed yet (OQ-023 open; D-044); Gemma 3 12B is an older candidate only and must fit the local
+   hardware and pass calibration. Do not auto-download a judge model.
 5. Never use the judge as the sole evaluator for factual accuracy, evidence support, or security.
 6. Randomly human-review at least 10% of judge decisions in a gate run.
 7. Protect the judge from prompt injection: candidate text is delimited data; the judge has no tools;
    output is schema-validated; canary instructions in the candidate must be ignored.
 8. Include judge latency/token cost in the report.
 9. If calibration fails, the judge cannot gate the release.
+10. Start with a manageable human-reviewed calibration dataset; each calibration report must include
+    an expansion plan based on observed errors and statistical uncertainty (owner 2026-12-16, D-044).
+    The ≥50 human-reviewed examples per rubric minimum for judge-gated metrics remains unless the
+    owner approves a documented change after baselines; if human capacity cannot meet it, the judge
+    cannot gate a release.
 
 ### 6.4 Prompt and model versioning
 
@@ -368,6 +393,10 @@ by the owner's **native Windows Ollama** at `http://host.docker.internal:11434` 
 **These are proposed initial gates, not measured results.** They must be approved and calibrated
 against the first baseline. The Manager owns threshold changes; changes require a recorded decision,
 justification, and new baseline. Thresholds may not be weakened merely to make a task pass.
+**Owner direction (2026-12-16, D-044):** establish real-model baselines first; only then will the
+Manager request final numerical accuracy threshold approval (OQ-028). Until that approval, these
+values remain unapproved proposals and no task may be marked `VERIFIED` against a reserved
+threshold.
 
 ### 7.1 Global blocking gates
 
@@ -765,16 +794,17 @@ security) is not eligible.
 
 ## 16. Open evaluation decisions
 
-| ID | Question | Owner |
-|---|---|---|
-| OQ-023 | Which separate open-weight judge model and budget? | Owner/AI lead |
-| OQ-024 | Evaluation GPU/hardware and run frequency? | Owner |
-| OQ-025 | Human annotation capacity and review process? | Owner |
-| OQ-026 | Is a framework (DeepEval/Ragas) needed, or custom only? | AI lead |
-| OQ-027 | Source/authorization for any non-synthetic data? | Owner/legal |
-| OQ-028 | Final thresholds and regression tolerances? | Owner |
-| OQ-029 | Phase 2/3 evaluation timing? | Owner |
-| OQ-030 | Evaluation artifact retention and access? | Owner/security |
+| ID | Question | Status (owner 2026-12-16) | Owner |
+|---|---|---|---|
+| OQ-023 | Which separate open-weight judge model and budget? | **Open:** select through calibration and benchmarking, preferring a different model family; no specific judge model approved/installed yet (D-044). T-013E stays blocked until a candidate is available/approved. | Owner/AI lead |
+| OQ-024 | Evaluation GPU/hardware and run frequency? | **Resolved for initial evaluations:** existing local Windows PC + native Ollama (RTX 3060 12 GB; D-043); run frequency follows baselines/regression gates (D-044). | Owner |
+| OQ-025 | Human annotation capacity and review process? | **Resolved direction:** start with a manageable human-reviewed calibration dataset and propose an expansion plan based on observed errors and statistical uncertainty (D-044); existing calibration minimums remain unless owner-approved change. | Owner |
+| OQ-026 | Is a framework (DeepEval/Ragas) needed, or custom only? | **Resolved:** custom deterministic evaluators first; defer frameworks (D-032). | AI lead |
+| OQ-027 | Source/authorization for any non-synthetic data? | **Resolved for initial work:** synthetic, sanitized, versioned artifacts only (D-037/D-044); real data needs separate authorization. | Owner/legal |
+| OQ-028 | Final thresholds and regression tolerances? | **Deferred:** establish real-model baselines first, then Manager requests final numeric threshold approval (D-044). §7 values remain unapproved proposals. | Owner |
+| OQ-029 | Phase 2/3 evaluation timing? | **Deferred:** Phase 2/3 not authorized (T-053–T-057). | Owner |
+| OQ-030 | Evaluation artifact retention and access? | **Initial:** repository-controlled, synthetic/sanitized/versioned, no external evaluator/telemetry (D-037/D-044); formal retention/access approval remains open. | Owner/security |
 
-Until these are resolved, the thresholds in §7 are proposals. No task may be marked VERIFIED on an
-unapproved threshold if the owner has reserved that decision.
+Until OQ-023/OQ-028 and remaining items are resolved, the thresholds in §7 are proposals. No task may
+be marked VERIFIED on an unapproved threshold if the owner has reserved that decision. Real-model
+baselines are recorded first; then the Manager requests final threshold approval (D-044).

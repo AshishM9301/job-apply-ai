@@ -113,6 +113,7 @@ describe("web environment schema", () => {
       APPLYSMART_REDIS_URL: "redis://127.0.0.1:6379/0",
       APPLYSMART_SESSION_COOKIE_SECRET: "a".repeat(32),
       APPLYSMART_INTERNAL_HMAC_SECRET: "b".repeat(32),
+      APPLYSMART_RATE_LIMIT_IP_HMAC_SECRET: "c".repeat(32),
     };
     expect(() => parseServerEnv(production)).not.toThrow();
 
@@ -121,6 +122,7 @@ describe("web environment schema", () => {
       "APPLYSMART_REDIS_URL",
       "APPLYSMART_SESSION_COOKIE_SECRET",
       "APPLYSMART_INTERNAL_HMAC_SECRET",
+      "APPLYSMART_RATE_LIMIT_IP_HMAC_SECRET",
     ]) {
       const env: Record<string, string> = { ...production };
       delete env[name];
