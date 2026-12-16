@@ -42,6 +42,25 @@ function wrap<T>(operation: () => Promise<T>): Promise<T> {
 export function createVaultAdapter(databaseName?: string) {
   const db = new VaultDatabase(databaseName);
 
+  /**
+   * Explicit destructive replace: clear both stores, write the new header and
+   * all records in ONE Dexie transaction. Only Dexie promises are awaited
+   * inside it; WebCrypto work happens before this call.
+   */
+  async function replaceContents(
+    header: VaultHeaderV1,
+    records: VaultRecordV1[],
+  ): Promise<void> {
+    await wrap(async () => {
+      await db.transaction("rw", db.meta, db.records, async () => {
+        await db.meta.clear();
+        await db.records.clear();
+        await db.meta.put(header);
+        for (const record of records) await db.records.put(record);
+      });
+    });
+  }
+
   async function saveHeader(
     value: unknown,
     options: SaveHeaderOptions,
@@ -95,15 +114,9 @@ export function createVaultAdapter(databaseName?: string) {
       return header;
     }
 
-    // "replace" is explicit and irreversible: clear both stores and write the
-    // header in one Dexie transaction (only Dexie promises are awaited inside).
-    await wrap(async () => {
-      await db.transaction("rw", db.meta, db.records, async () => {
-        await db.meta.clear();
-        await db.records.clear();
-        await db.meta.put(header);
-      });
-    });
+    // "replace" is explicit and irreversible. It shares the exact one-transaction
+    // replace path used by restoreVault (with no records).
+    await replaceContents(header, []);
     return header;
   }
 
@@ -119,6 +132,27 @@ export function createVaultAdapter(databaseName?: string) {
   async function hasHeader(): Promise<boolean> {
     const stored = await db.meta.get(1);
     return stored !== undefined;
+  }
+
+  /** Raw validated envelopes for an encrypted bundle export. Ciphertext only. */
+  async function dumpRecords(): Promise<VaultRecordV1[]> {
+    const stored = await wrap(() => db.records.toArray());
+    return stored.map((item) => validateRecord(item));
+  }
+
+  /** Atomic full restore used by confirmed bundle replace imports. */
+  async function restoreVault(
+    value: unknown,
+    records: unknown[],
+  ): Promise<{ header: VaultHeaderV1; records: VaultRecordV1[] }> {
+    const header = validateHeader(value);
+    if (!Array.isArray(records)) throw new VaultError("E_VAULT_FORMAT");
+    const checked = records.map((item) => validateRecord(item));
+    if (new Set(checked.map((record) => record.id)).size !== checked.length) {
+      throw new VaultError("E_VAULT_FORMAT");
+    }
+    await replaceContents(header, checked);
+    return { header, records: checked };
   }
 
   async function putRecord(
@@ -215,6 +249,8 @@ export function createVaultAdapter(databaseName?: string) {
     saveHeader,
     loadHeader,
     hasHeader,
+    dumpRecords,
+    restoreVault,
     putRecord,
     getRecord,
     listRecords,

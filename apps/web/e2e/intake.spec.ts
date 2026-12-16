@@ -119,8 +119,29 @@ test("keyboard: file input is reachable and status is announced", async ({ page 
   await input.focus();
   await expect(input).toBeFocused();
 
-  await expect(page.locator('[aria-live="polite"]')).toBeAttached();
+  const live = page.locator('[aria-live="polite"]');
+  await expect(live).toBeAttached();
 
+  // The input and live region exist in SSR HTML before React attaches handlers.
+  // Setting the file before hydration misses onChange entirely, leaving the
+  // region empty (RV64-SF-001 artifact). Wait for React's own props/fiber
+  // marker on this element - a specific observable ready state, not a sleep.
+  await page.waitForFunction(() => {
+    const element = document.getElementById("pdf-file");
+    if (element === null) return false;
+    return Object.keys(element).some(
+      (key) => key.startsWith("__reactProps$") || key.startsWith("__reactFiber$"),
+    );
+  });
+
+  // On a cold dev compile the on-demand PDF.js worker import can exceed the
+  // default 5 s expectation. Tie the wait to that concrete asset response.
+  const workerReady = page.waitForResponse(
+    (response) => response.url().includes("pdf.worker") && response.ok(),
+    { timeout: 60_000 },
+  );
   await upload(page, "resume.pdf", pdfBuffer([[`Keyboard ${SENTINEL_TEXT}`]]));
-  await expect(page.locator('[aria-live="polite"]')).toContainText("Extracted");
+  await workerReady;
+  await expect(live).toContainText("Extracted");
+  await expect(page.getByLabel("Extracted text")).toContainText(SENTINEL_TEXT);
 });

@@ -4,8 +4,8 @@
 **Type:** Infrastructure fix (Docker build context)
 **Owner role:** Platform Coder
 **Source finding:** `RV61-BLK-001` (BLOCKER for T-042, out of T-042's allowed files)
-**Dependencies:** T-005A (`VERIFIED`), T-042 implementation at `d7cac3e` (first web consumer of a
-workspace package)
+**Dependencies:** T-005A (`VERIFIED`), T-042/T-0421 at `59de1e8` (first web consumer of a workspace
+package; T-0421 corrections are `VERIFIED`)
 **Evaluation gate:** Reproducible image build (offline, cached base layers), container health, `/health` and
 `/vault` served from the rebuilt image, runtime dependency presence in the standalone bundle, and unchanged
 repository gates. No AI/model evaluation applies.
@@ -75,8 +75,9 @@ reports/implementation/T-005B.md
 no planning documents (`NOTES.md`, `REVIEW.md`, `DECISIONS.md`, `SPEC.md`, `ARCHITECTURE.md`, `PRIVACY.md`,
 `THREAT_MODEL.md`, `EVALS.md`), no Git write.
 
-**Out of scope:** fixing `RV61-SF-001` / `RV61-SUG-001/002` (T-0421), any UI change, any Compose or
-networking change, publishing extra ports, switching to a different package manager or Next output mode.
+**Out of scope:** any UI change, any Compose or networking change, publishing extra ports, switching to
+a different package manager or Next output mode. The T-0421 code corrections (`RV61-SF-001`,
+`RV61-SUG-001/002`) are already `VERIFIED`; do not redo them.
 
 ---
 
@@ -117,8 +118,9 @@ docker compose exec web sh -lc "node -e \"process.exit(0)\""
 
 Acceptance evidence to capture:
 
-- `/health` → 200 with `{"status":"ok","service":"web",…}`; `/vault` → 200 and the HTML contains the vault
-  page heading/copy (client component shell is server-rendered).
+- `/health` → 200 with `{"status":"ok","service":"web",…}`; `/vault` → 200 and the HTML contains the
+  server-rendered vault page heading/opt-in copy (`Your vault`); the lifecycle controls hydrate on the
+  client.
 - `web` container healthy, restart count 0; published ports still only `127.0.0.1:3000`.
 - `hash-wasm` and `@applysmart/encryption` present in the runtime image's `node_modules` (standalone
   tracing worked), or an equivalent proof that the runtime dependency tree resolves.
@@ -224,5 +226,5 @@ IMPLEMENTED | PARTIAL | BLOCKED
 IMPLEMENTED | PARTIAL | BLOCKED. Do not write VERIFIED.
 ```
 
-Then stop. Independent review of T-005B and the T-042 redeploy gate follow; T-0421 and all later tasks are
+Then stop. Independent review of T-005B and the T-042 redeploy gate follow; T-043 and all later tasks are
 not authorized by this prompt.

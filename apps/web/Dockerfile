@@ -1,6 +1,10 @@
 # syntax=docker/dockerfile:1
 # Build context is the repository root.
 # Base image pinned by digest; node:22-alpine contains Node 22.24.0, matching .node-version.
+# Workspace packages imported by @applysmart/web. When apps/web adds another
+# @applysmart/* dependency, copy its manifest here (deps) and its sources below
+# (builder) in the same change.
+#   - @applysmart/encryption
 
 FROM node:22-alpine@sha256:2dcba0c1231f6aeb65339ab6c76a46f4c1e5f697de5a48243abdcbf50edbc498 AS deps
 ENV PNPM_HOME=/pnpm
@@ -9,10 +13,14 @@ RUN corepack enable
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/web/package.json apps/web/package.json
+COPY packages/encryption/package.json packages/encryption/package.json
 RUN pnpm install --frozen-lockfile --filter @applysmart/web...
 
 FROM deps AS builder
 COPY tsconfig.base.json ./
+# Keep the workspace layout intact; do not copy tests, node_modules, or the repo root.
+COPY packages/encryption/package.json packages/encryption/tsconfig.json packages/encryption/
+COPY packages/encryption/src packages/encryption/src
 COPY apps/web apps/web
 RUN pnpm --filter @applysmart/web build
 

@@ -5,17 +5,22 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  VaultError,
   changePassphrase,
   createVault,
   createWorkerDeriver,
+  decryptRecord,
   isVaultError,
   lock as lockVault,
   unlockVault,
   type DeriveFn,
+  type RecordType,
   type VaultHeaderV1,
   type VaultState,
 } from "@applysmart/encryption";
 import { createVaultAdapter } from "./adapter";
+import { BUNDLE_FILENAME, createBundle, loadBundle } from "./bundle";
+import type { RecordListing } from "./schema";
 
 export type VaultUiState =
   | "loading"
@@ -80,11 +85,21 @@ export interface VaultSession {
   busy: boolean;
   idleMinutes: IdleMinutes;
   summary: VaultSummary | null;
+  records: RecordListing[];
   create(phrase: string, confirmation: string): Promise<void>;
   unlock(phrase: string): Promise<void>;
   lockNow(reason?: "manual" | "idle" | "pagehide"): void;
   changePhrase(next: string, confirmation: string): Promise<void>;
   setIdleMinutes(value: IdleMinutes): void;
+  addRecord(type: RecordType, content: string): Promise<void>;
+  deleteRecord(id: string): Promise<void>;
+  prepareExport(): Promise<{ json: string; filename: string } | null>;
+  importBundle(
+    text: string,
+    phrase: string,
+    mode: "replace" | "merge",
+  ): Promise<void>;
+  deleteVault(): Promise<void>;
 }
 
 export function useVaultSession(options: VaultSessionOptions = {}): VaultSession {
@@ -94,6 +109,7 @@ export function useVaultSession(options: VaultSessionOptions = {}): VaultSession
   const [busy, setBusy] = useState(false);
   const [idleMinutes, setIdleMinutesState] = useState<IdleMinutes>(DEFAULT_IDLE_MINUTES);
   const [summary, setSummary] = useState<VaultSummary | null>(null);
+  const [records, setRecords] = useState<RecordListing[]>([]);
 
   const stateRef = useRef<VaultState | null>(null);
   const headerRef = useRef<VaultHeaderV1 | null>(null);
@@ -112,14 +128,15 @@ export function useVaultSession(options: VaultSessionOptions = {}): VaultSession
     async (state: VaultState) => {
       const adapter = adapterRef.current;
       if (adapter === null) return;
-      const records = await adapter.listRecords();
+      const listed = await adapter.listRecords();
       if (!mountedRef.current) return;
       const kdf = state.header.kdf;
+      setRecords(listed);
       setSummary({
         createdAt: state.header.createdAt,
         formatVersion: state.header.formatVersion,
         kdfSummary: `${kdf.algorithm}, ${kdf.memoryKiB} KiB, iterations=${kdf.iterations}, lanes=${kdf.parallelism}, ${kdf.hashLength} bytes`,
-        recordCount: records.length,
+        recordCount: listed.length,
       });
     },
     [],
@@ -291,6 +308,7 @@ export function useVaultSession(options: VaultSessionOptions = {}): VaultSession
       current === "unlocked" || current === "loading" ? "locked" : current,
     );
     setSummary(null);
+    setRecords([]);
     setError(null);
     setNotice(
       reason === "idle"
@@ -362,6 +380,194 @@ export function useVaultSession(options: VaultSessionOptions = {}): VaultSession
     lastActivityRef.current = Date.now();
   }, []);
 
+  const requireUnlocked = useCallback(() => {
+    const current = stateRef.current;
+    const adapter = adapterRef.current;
+    if (current === null || current.locked || adapter === null) {
+      throw new VaultError("E_VAULT_INVALID_INPUT");
+    }
+    return { current, adapter };
+  }, []);
+
+  const addRecord = useCallback(
+    async (type: RecordType, content: string) => {
+      if (content.length === 0) {
+        setError("Enter record content.");
+        return;
+      }
+      setBusy(true);
+      setError(null);
+      try {
+        const { current, adapter } = requireUnlocked();
+        await adapter.putRecord(current, type, content);
+        await refreshSummary(current);
+        if (mountedRef.current) setNotice("Encrypted record added.");
+      } catch {
+        if (mountedRef.current) {
+          setError("The record could not be added.");
+          setNotice("");
+        }
+      } finally {
+        if (mountedRef.current) setBusy(false);
+      }
+    },
+    [requireUnlocked, refreshSummary],
+  );
+
+  const deleteRecord = useCallback(
+    async (id: string) => {
+      setBusy(true);
+      setError(null);
+      try {
+        const { current, adapter } = requireUnlocked();
+        await adapter.deleteRecord(id);
+        await refreshSummary(current);
+        if (mountedRef.current) setNotice("Encrypted record deleted.");
+      } catch {
+        if (mountedRef.current) {
+          setError("The record could not be deleted.");
+          setNotice("");
+        }
+      } finally {
+        if (mountedRef.current) setBusy(false);
+      }
+    },
+    [requireUnlocked, refreshSummary],
+  );
+
+  const prepareExport = useCallback(async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const { current, adapter } = requireUnlocked();
+      const stored = await adapter.dumpRecords();
+      const bundle = await createBundle(current.header, stored);
+      if (mountedRef.current) setNotice("Encrypted bundle exported.");
+      return { json: JSON.stringify(bundle), filename: BUNDLE_FILENAME };
+    } catch {
+      if (mountedRef.current) {
+        setError("The bundle could not be exported.");
+        setNotice("");
+      }
+      return null;
+    } finally {
+      if (mountedRef.current) setBusy(false);
+    }
+  }, [requireUnlocked]);
+
+  const importBundle = useCallback(
+    async (text: string, phrase: string, mode: "replace" | "merge") => {
+      if (phrase.length === 0) {
+        setError("Enter the bundle passphrase.");
+        return;
+      }
+      setBusy(true);
+      setError(null);
+      setNotice("Validating encrypted bundle…");
+      let bundleState: VaultState | null = null;
+      let adopted = false;
+      let stored = 0;
+      try {
+        const bundle = await loadBundle(text);
+        bundleState = await unlockVault(phrase, bundle.vault.header, getDerive());
+        // Decrypt every bundled record BEFORE any storage write. A header that
+        // cannot decrypt its records is rejected with no writes at all.
+        const plaintexts: Array<{ type: RecordType; value: string }> = [];
+        for (const record of bundle.vault.records) {
+          plaintexts.push({
+            type: record.type,
+            value: await decryptRecord(bundleState.vaultKey, record),
+          });
+        }
+        const adapter = adapterRef.current;
+        if (adapter === null) throw new VaultError("E_VAULT_INVALID_INPUT");
+
+        if (mode === "replace") {
+          // Snapshot the current identity before the explicit destructive
+          // replace; on any failure nothing has been written yet.
+          const previous = stateRef.current;
+          await adapter.restoreVault(bundle.vault.header, bundle.vault.records);
+          // The bundle key is a separate buffer, so the previous key can be zeroized.
+          if (previous !== null && previous !== bundleState) lockVault(previous);
+          stateRef.current = bundleState;
+          headerRef.current = bundle.vault.header;
+          adopted = true;
+          if (mountedRef.current) {
+            setStatus("unlocked");
+            setNotice("Vault replaced from encrypted bundle.");
+          }
+          try {
+            await refreshSummary(bundleState);
+          } catch {
+            if (mountedRef.current) {
+              setNotice("Vault replaced. The summary could not be read.");
+            }
+          }
+        } else {
+          const current = stateRef.current;
+          if (current === null || current.locked) {
+            throw new VaultError("E_VAULT_INVALID_INPUT");
+          }
+          for (const item of plaintexts) {
+            await adapter.putRecord(current, item.type, item.value);
+            stored += 1;
+          }
+          await refreshSummary(current);
+          if (mountedRef.current) {
+            setNotice(`Imported ${stored} encrypted record(s).`);
+          }
+        }
+      } catch {
+        if (mountedRef.current) {
+          setError(
+            stored > 0
+              ? `Import stopped after ${stored} record(s) were added.`
+              : "The bundle could not be imported. Your vault is unchanged.",
+          );
+          setNotice("");
+        }
+      } finally {
+        if (bundleState !== null && !adopted) lockVault(bundleState);
+        if (mountedRef.current) setBusy(false);
+      }
+    },
+    [getDerive, refreshSummary],
+  );
+
+  const deleteVault = useCallback(async () => {
+    const adapter = adapterRef.current;
+    if (adapter === null) {
+      setError("Vault storage is unavailable in this browser.");
+      return;
+    }
+    const current = stateRef.current;
+    setBusy(true);
+    setError(null);
+    try {
+      if (current !== null) lockVault(current);
+      await adapter.deleteVault();
+      // A Dexie instance cannot be reused after db.delete(); give the now-empty
+      // session a fresh adapter so a subsequent import/create works.
+      adapterRef.current = createVaultAdapter(options.databaseName);
+      stateRef.current = null;
+      headerRef.current = null;
+      setSummary(null);
+      setRecords([]);
+      if (mountedRef.current) {
+        setStatus("empty");
+        setNotice("Vault deleted.");
+      }
+    } catch {
+      if (mountedRef.current) {
+        setStatus("locked");
+        setError("The vault could not be deleted.");
+        setNotice("");
+      }
+    } finally {
+      if (mountedRef.current) setBusy(false);
+    }
+  }, [options.databaseName]);
+
   useEffect(() => {
     if (status !== "unlocked") return;
     const timeoutMs = idleMinutes * 60_000;
@@ -407,10 +613,16 @@ export function useVaultSession(options: VaultSessionOptions = {}): VaultSession
     busy,
     idleMinutes,
     summary,
+    records,
     create,
     unlock,
     lockNow,
     changePhrase,
     setIdleMinutes,
+    addRecord,
+    deleteRecord,
+    prepareExport,
+    importBundle,
+    deleteVault,
   };
 }

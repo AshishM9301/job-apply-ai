@@ -15,7 +15,6 @@
 reports
 services
 packages/contracts
-packages/encryption
 prompts
 infrastructure
 scripts
