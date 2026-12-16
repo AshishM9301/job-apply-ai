@@ -366,9 +366,10 @@ proposal until a reproducible baseline exists and the owner approves the gate.
 | T-022 | VERIFIED | Independent QA | PASS (re-review RV-030; Manager accepted) | 2026-12-14 | `reports/reviews/RV-030.md` (prior: `RV-029.md`) |
 | T-022A | VERIFIED | Independent QA | Completed T-022 deliverable; RV-030 PASS | 2026-12-14 | `reports/reviews/RV-030.md` |
 | T-023 | VERIFIED | Independent QA | PASS (Manager accepted) | 2026-12-14 | `reports/reviews/RV-031.md` |
-| T-040 | BLOCKED | Independent QA | PASS (final re-review RV-058) | 2026-12-15 | `reports/reviews/RV-058.md` (prior: `RV-056.md`, `RV-057.md`) |
-| T-0401 | BLOCKED | Independent QA | PASS (re-review RV-058) | 2026-12-15 | `reports/reviews/RV-058.md` (prior: `RV-057.md`) |
-| T-0401A | READY | Independent QA | PASS | 2026-12-15 | `reports/reviews/RV-058.md` |
+| T-040 | VERIFIED | Independent QA + Manager gate | PASS (RV-058 re-review; gate on `f79afe4`) | 2026-12-15 | `reports/reviews/RV-058.md` (prior: `RV-056.md`, `RV-057.md`) |
+| T-0401 | VERIFIED | Independent QA + Manager gate | PASS (RV-058 re-review; gate on `f79afe4`) | 2026-12-15 | `reports/reviews/RV-058.md` (prior: `RV-057.md`) |
+| T-0401A | VERIFIED | Independent QA + Manager gate | PASS (RV-058; gate on `f79afe4`) | 2026-12-15 | `reports/reviews/RV-058.md` |
+| T-041 | READY | Independent QA | PASS | 2026-12-16 | `reports/reviews/RV-059.md` |
 | T-024-T-057 | TODO/BLOCKED | - | - | - | - |
 
 **T-001 review note (RV-001, 2026-12-13):** PASS with 5 non-blocking suggestions
@@ -1362,6 +1363,40 @@ exit 0 with no findings; `tests.ps1` 54/54; offline subset exit 0 with all five 
 pattern change. RV57-SUG-001 is carried into T-041 by decision. Browser Worker/timing remain NOT RUN.
 Full findings: `reports/reviews/RV-058.md`.
 
+**Manager final gate (2026-12-15, after RV-058 PASS, HEAD `f79afe4`, clean tree):** independently re-ran the
+full documented gate: encryption typecheck exit 0 and **53 tests**; tracked-tree `secret-scan.ps1` `OK` exit 0;
+explicit-path scan of `reports/implementation/T-0401.md` + `reports/reviews/RV-058.md` + every
+`packages/encryption/{src,tests}/**/*.ts` `OK` exit 0 with no findings; standalone temp-directory scan `OK`
+exit 0; `scripts/ci/tests.ps1` **54/54**; `ci.ps1 -Only structure,contracts,web,secrets,lockfile -Offline`
+exit 0 with all five steps `pass` (`secrets=pass`); web **16 files / 107 tests** + lint/typecheck/build
+exit 0; `generate-contracts.ps1 -Check` `Contracts are up to date.`; `verify:structure` `STRUCTURE OK`.
+**T-0401A, T-0401, and T-040** are `VERIFIED`. `RV57-SUG-001` stays required scope in T-041, which is
+activated `READY` with `prompts/task-041.md`.
+
+**Process deviation (recorded 2026-12-15):** commit `f79afe4` also edited this Manager-owned file
+(`REVIEW.md`) from a non-Manager session, writing review-table rows and a review note without the Manager
+gate. The content was directionally accurate but wrote un-gated statuses (`T-040`/`T-0401` `BLOCKED`,
+`T-0401A` `READY`). I corrected the rows after running my own gate and record this as a process finding
+(`MG-058-001`, non-code): only the Manager writes `REVIEW.md`/`NOTES.md`; reviewers write only
+`reports/reviews/**`.
+
+**T-041 review note (RV-059, 2026-12-16):** PASS with 1 non-blocking suggestion
+(RV59-SUG-001; 0 blockers, 0 should-fix). Independently verified: encryption typecheck exit 0 and
+54 tests; web typecheck 0, lint 0, 130 tests, build 0 (no APPLYSMART vars); contracts up to date;
+`STRUCTURE OK`; tracked-tree and 8-untracked-file secret scans `OK`; CI fixture suite 54/54;
+offline subset exit 0 with all five steps pass. The RV57-SUG-001 carry is complete
+(`validateKdfParameterShape` rejects extra/missing keys including a caller `algorithm`, before
+derivation; 15 derive-spy cases), `validateHeader`/`validateRecord` are re-exported, and the Dexie
+v1 adapter stores only the validated header and encrypted envelopes (`meta`, `records` with
+`type`/`updatedAt` indexes), rejects locked/zeroed state before DB access, preserves
+id/type/version/createdAt on update with a fresh nonce and monotonic updatedAt, lists metadata only,
+and clears/deletes irreversibly. At-rest inspection (with a non-vacuous fixture), corruption cases,
+reopen/migration, boundary scans, and no-install-script checks pass. `dexie@4.4.7` and
+`fake-indexeddb@6.2.9` are exact-pinned with recorded provenance and a limited lockfile delta.
+Suggestion: `saveHeader` can overwrite the meta row while older records remain, leaving
+undecryptable orphan ciphertext; clear or reject on a changed vault identity. Browser E2E/timing
+NOT RUN; Node 22/PS7 debt remains. Full findings: `reports/reviews/RV-059.md`.
+
 ### 8.5 Verified tasks
 
 | Task | Verified by | Date | Basis |
@@ -1410,13 +1445,16 @@ Full findings: `reports/reviews/RV-058.md`.
 | T-0061 | Manager, after RV-055 PASS | 2026-12-15 | Independent review + Manager final gate (same gate; `RV53-SF-001` and `RV53-SUG-001` confirmed closed by T-0061/T-0061A) |
 | T-0061A | Manager, after RV-055 PASS | 2026-12-15 | Independent review + Manager final gate (same gate; `RV54-SF-001` confirmed closed; diff is root derivation + `OK` output only; allowlist unchanged) |
 | T-014A | Manager, after RV-046 PASS | 2026-12-14 | Independent review + Manager final gate (Mode A/B/C config assertions, ai-only bridge + extra_hosts, live `/api/version` 200 with 3 models and no pull, allowlist/limits probes, AI 316+1, Ruff/mypy exit 0, web 97 tests/lint/typecheck/build, `STRUCTURE OK`); 1 suggestion carried into T-024 |
+| T-040 | Manager, after RV-058 PASS | 2026-12-15 | Independent review + Manager final gate on `f79afe4` (encryption typecheck exit 0 and 53 tests; tree scan `OK`; explicit scan incl. report `OK`; temp-dir scan `OK`; `tests.ps1` 54/54; offline subset exit 0 with `secrets=pass`; web 107 tests/lint/typecheck/build; contracts up to date; `STRUCTURE OK`); browser Worker/timing NOT RUN (T-042) |
+| T-0401 | Manager, after RV-058 PASS | 2026-12-15 | Independent review + Manager final gate (same gate; `MG-056-001`/`RV56-SUG-001` confirmed resolved by rename + shared pre-derivation KDF validation, 14-set derive spy) |
+| T-0401A | Manager, after RV-058 PASS | 2026-12-15 | Independent review + Manager final gate (same gate; `MG-057-001` confirmed resolved — report reworded, explicit report scan clean, `IMPLEMENTED` status, honest limitations) |
 
 Remaining blocked tasks: T-010 (OQ-021 unresolved: hashed IP buckets), T-017 (hardware and benchmark
-execution), T-013E, T-013F, T-006A (hosted CI; owner must configure the D-023 remote), T-040 (blocked via
-T-0401), T-0401 (RV-057 code PASS; `MG-057-001` report wording; correction T-0401A `READY`), and the
-deferred Phase 6 tasks T-053–T-057. T-006/T-0061/T-0061A are `VERIFIED` (RV-055); T-013C/T-013C1 are
-`VERIFIED` (RV-052). T-041 and the rest of the vault chain wait on T-040; `RV57-SUG-001` is required scope
-in T-041.
+execution), T-013E, T-013F, T-006A (hosted CI; owner must configure the D-023 remote), and the deferred
+Phase 6 tasks T-053–T-057. T-006/T-0061/T-0061A are `VERIFIED` (RV-055); T-013C/T-013C1 are `VERIFIED`
+(RV-052); T-040/T-0401/T-0401A are `VERIFIED` (RV-058 + Manager gate). T-041 is `READY` with
+`prompts/task-041.md`; `RV57-SUG-001` is required scope in T-041; the rest of the vault chain waits on
+T-041.
 
 ### 8.6 Review debt
 
@@ -1472,8 +1510,9 @@ in T-041.
 | Secret scan fails on the committed T-040 tree (MG-056-001) | A mandatory CI gate fails on `kdf.ts:30` (`generic_assignment`); pre-commit runs saw 54/54 because the new files were untracked (`git ls-files` scope) | Vault Coder | **Resolved by T-0401** (rename only; no allowlist or pattern change; RV-057 verified) |
 | `createVault` derives before validating KDF parameters (RV56-SUG-001) | A caller can create a vault header that `validateHeader` rejects, producing an unusable vault | Vault Coder | **Resolved by T-0401** (shared validators + derive-spy tests; RV-057 verified) |
 | Planning documents quoted the pre-fix literal (RV57-BLK-001) | The tracked-tree secret scan failed on two Manager-owned lines, blocking the mandatory gate | Manager | **Resolved by Manager** (reworded both lines; tree scan `OK`, 54/54, subset exit 0) |
-| Implementation report quotes the pre-fix literal (MG-057-001) | Committing the report as-is would re-break the secret-scan gate; the Coder owns the report text | Vault Coder | **T-0401A** (`prompts/fix-T-0401-01.md`; reword, status, final gate evidence) |
+| Implementation report quotes the pre-fix literal (MG-057-001) | Committing the report as-is would re-break the secret-scan gate; the Coder owns the report text | Vault Coder | **Resolved by T-0401A** (RV-058 PASS + Manager gate; report reworded, explicit scan incl. report `OK`, `IMPLEMENTED`) |
 | `createVault` normalizes an injected `algorithm` field (RV57-SUG-001) | A caller-supplied extra field is silently accepted instead of rejected as an extra parameter | Vault Coder | **T-041** (required scope: validate the exact `KdfParameters` shape + regression test) |
+| Non-Manager edit to `REVIEW.md` inside commit `f79afe4` (MG-058-001) | A reviewer wrote un-gated review-status rows and a note into a Manager-owned planning document; status authority could drift | Owner / all sessions | **Process only, no code** — Manager corrected the rows after the gate; reviewers must write only `reports/reviews/**` |
 | Owner acceptance of local Mode A deployment | Running stack is unverified by the owner; UI/UX feedback is outstanding | Owner | Before any UI task is marked accepted |
 | Compose default profile + Redis root (RV38-SF-001/002) | `docker compose up` does not start `web`; Redis runs as root contrary to documented hardening | Platform Coder | **Resolved by T-005A** (RV-039 PASS; Manager gate) |
 | Ollama stub image unpinned (RV38-SUG-001) | `image: ollama/ollama` is a floating reference for a declared stub | Platform Coder | When registry access is authorized (T-017 / D-009) |

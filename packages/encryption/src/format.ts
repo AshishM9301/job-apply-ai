@@ -163,6 +163,41 @@ export function validateKdfStrength(value: unknown): KdfStrength {
   return checkKdfStrength(value);
 }
 
+/** Exact four-field shape accepted by createVault; no injected/normalized keys. */
+export function validateKdfParameterShape(
+  value: unknown,
+): Pick<KdfStrength, "memoryKiB" | "iterations" | "parallelism" | "hashLength"> {
+  if (!isObject(value)) fail("E_VAULT_FORMAT");
+  exactKeys(value, ["memoryKiB", "iterations", "parallelism", "hashLength"], "E_VAULT_FORMAT");
+  if (
+    typeof value.memoryKiB !== "number" ||
+    !Number.isFinite(value.memoryKiB) ||
+    !Number.isInteger(value.memoryKiB) ||
+    typeof value.iterations !== "number" ||
+    !Number.isFinite(value.iterations) ||
+    !Number.isInteger(value.iterations)
+  ) {
+    fail("E_VAULT_FORMAT");
+  }
+  if (value.parallelism !== 1 || value.hashLength !== KEY_BYTES) {
+    fail("E_VAULT_WEAK_KDF");
+  }
+  if (
+    value.memoryKiB < MIN_MEMORY_KIB ||
+    value.memoryKiB > MAX_MEMORY_KIB ||
+    value.iterations < MIN_ITERATIONS ||
+    value.iterations > MAX_ITERATIONS
+  ) {
+    fail("E_VAULT_WEAK_KDF");
+  }
+  return {
+    memoryKiB: value.memoryKiB,
+    iterations: value.iterations,
+    parallelism: 1,
+    hashLength: KEY_BYTES,
+  };
+}
+
 /** Full header KDF validation, including the 16-byte salt. */
 export function validateKdfParameters(value: unknown): KdfParams {
   if (!isObject(value)) fail("E_VAULT_FORMAT");

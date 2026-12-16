@@ -28,6 +28,7 @@ const rejected: Rejected[] = [
   ["over maximum memory", { ...FAST, memoryKiB: 1048577 }, "E_VAULT_WEAK_KDF"],
   ["missing field", { memoryKiB: FAST.memoryKiB }, "E_VAULT_FORMAT"],
   ["extra field", { ...FAST, extra: "SYNTHETIC" }, "E_VAULT_FORMAT"],
+  ["caller-supplied algorithm", { ...FAST, algorithm: "argon2i" }, "E_VAULT_FORMAT"],
   ["null", null, "E_VAULT_FORMAT"],
   ["non-object", "SYNTHETIC", "E_VAULT_FORMAT"],
 ];

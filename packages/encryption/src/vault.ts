@@ -9,7 +9,7 @@ import {
   NONCE_BYTES,
   SALT_BYTES,
   validateHeader,
-  validateKdfStrength,
+  validateKdfParameterShape,
   type VaultHeaderV1,
 } from "./format";
 import { createWorkerDeriver, type DeriveFn } from "./kdf-client";
@@ -69,7 +69,7 @@ export async function createVault(
   params: KdfParameters = DEFAULT_KDF_PARAMETERS,
 ): Promise<VaultState> {
   // Validate before any randomness, derivation, or header construction.
-  const checked = validateKdfStrength({ ...params, algorithm: "argon2id" });
+  const checked = validateKdfParameterShape(params);
   const salt = randomBytes(SALT_BYTES);
   const kek = await derive(passphrase, salt, checked);
   const vaultKey = randomBytes(KEY_BYTES);

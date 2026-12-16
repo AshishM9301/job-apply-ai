@@ -10,6 +10,8 @@ export {
   type RecordType,
   type VaultHeaderV1,
   type VaultRecordV1,
+  validateHeader,
+  validateRecord,
 } from "./format";
 export { deriveKek, DEFAULT_KDF_PARAMETERS, type KdfParameters } from "./kdf";
 export { handleMessage, type DeriveRequest, type WorkerReply } from "./kdf.worker";
