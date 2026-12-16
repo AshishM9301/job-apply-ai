@@ -4,11 +4,7 @@ import { resetMetrics, snapshot } from "@/server/observability/metrics";
 import { MemorySessionStore } from "@/server/session/store";
 import type { Clock } from "@/server/session/types";
 import { createServerCaller } from "@/server/trpc/caller";
-import {
-  DEV_RATE_LIMIT_HMAC_KEY,
-  deriveIpBucket,
-  resolveGroup,
-} from "./ip";
+import { deriveIpBucket, resolveGroup } from "./ip";
 import { MemoryRateLimitStore, ruleKey } from "./limiter";
 import { ipRequestRuleForGroup } from "./service";
 
@@ -21,6 +17,8 @@ class FakeClock implements Clock {
 
 const RAW_IP = "198.51.100.77";
 const HEADER_SENTINEL = "203.0.113.99";
+/** Synthetic test master only. */
+const TEST_KEY = "9".repeat(64);
 
 const env = parseServerEnv({
   APPLYSMART_APP_ENV: "development",
@@ -39,23 +37,23 @@ afterEach(() => {
 });
 
 describe("privacy regression: no raw IP, header, or bucket in outputs", () => {
-  it("keeps raw addresses out of keys and memory state", () => {
+  it("keeps raw addresses out of verified chains, keys, and memory state", () => {
     const clock = new FakeClock();
-    const headers = new Headers({
-      "sec-fetch-site": "same-origin",
-      "x-forwarded-for": `${HEADER_SENTINEL}, ${RAW_IP}`,
-    });
-    const group = resolveGroup(headers, { trustProxy: true, trustedHops: 1 });
-    const rule = ipRequestRuleForGroup(group, DEV_RATE_LIMIT_HMAC_KEY, env, clock.now());
+    const chain = `${HEADER_SENTINEL}, ${RAW_IP}`;
+    const group = resolveGroup(
+      { verified: true, forwardedFor: chain },
+      { trustProxy: true, trustedHops: 1 },
+    );
     expect(group).toBe(RAW_IP);
+    const rule = ipRequestRuleForGroup(group, TEST_KEY, env, clock.now());
     expect(rule.bucket).toMatch(/^[0-9a-f]{64}$/);
     expect(ruleKey(rule)).not.toContain(RAW_IP);
     expect(ruleKey(rule)).not.toContain(HEADER_SENTINEL);
     expect(ruleKey(rule)).not.toContain(group);
-    expect(deriveIpBucket(DEV_RATE_LIMIT_HMAC_KEY, group, clock.now())).not.toContain(RAW_IP);
+    expect(deriveIpBucket(TEST_KEY, group, clock.now())).not.toContain(RAW_IP);
   });
 
-  it("does not leak sentinels into logs, metrics, errors, or responses", async () => {
+  it("ignores unverified request headers and leaks no sentinels", async () => {
     const logs: string[] = [];
     vi.spyOn(console, "log").mockImplementation((line?: unknown) => {
       logs.push(String(line));

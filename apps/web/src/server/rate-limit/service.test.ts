@@ -2,11 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseServerEnv } from "@/server/config/env";
 import type { Clock } from "@/server/session/types";
 import { RateLimitRejectedError, RateLimitUnavailableError } from "./errors";
-import {
-  DEV_RATE_LIMIT_HMAC_KEY,
-  canonicalizeGroup,
-  deriveIpBucket,
-} from "./ip";
+import { canonicalizeGroup, deriveIpBucket } from "./ip";
 import {
   MemoryRateLimitStore,
   globalBucket,
@@ -32,6 +28,8 @@ class FakeClock implements Clock {
   }
 }
 
+/** Synthetic test master only; production requires an operator-generated key. */
+const TEST_KEY = "9".repeat(64);
 const env = parseServerEnv({
   APPLYSMART_APP_ENV: "development",
   APPLYSMART_RATE_LIMIT_IP_REQUESTS: "2",
@@ -42,55 +40,46 @@ const env = parseServerEnv({
   APPLYSMART_RATE_LIMIT_GLOBAL_DAILY: "10",
 });
 
-// Injected only for the rotation vector: production config caps windows at 1h.
-const longWindowEnv = { ...env, rateLimitIpWindow: 7 * 3600 };
 const ipGroup = canonicalizeGroup("192.168.0.1") ?? "unknown";
 const bindingA = "a".repeat(64);
 const bindingB = "b".repeat(64);
 
-describe("short-window rule and UTC rotation boundary", () => {
-  it("keeps one bucket across a UTC-midnight-spanning window", async () => {
-    const now = Math.floor(Date.UTC(2026, 0, 1, 21, 0, 0) / 1000);
-    const clock = new FakeClock(now);
+describe("61-second window crossing UTC midnight", () => {
+  it("keeps one allowance across midnight and resets only at the next window", async () => {
+    const midnight = Math.floor(Date.UTC(2026, 0, 2, 0, 0, 0) / 1000);
+    const width = 61;
+    const start = Math.floor((midnight - 1) / width) * width;
+    expect(start).toBeLessThan(midnight);
+    expect(start + width).toBeGreaterThan(midnight);
+    expect(midnight % width).not.toBe(0);
+
+    const clock = new FakeClock(midnight - 1);
     const store = new MemoryRateLimitStore(clock);
-    const first = ipRequestRuleForGroup(ipGroup, DEV_RATE_LIMIT_HMAC_KEY, longWindowEnv, now);
-    expect(first.windowEnd - first.windowStart).toBe(7 * 3600);
-    await expect(enforceRateLimit({ env, clock, store }, [first])).resolves.toBeUndefined();
-    await expect(enforceRateLimit({ env, clock, store }, [first])).resolves.toBeUndefined();
+    const runtime = { env: { ...env, rateLimitIpWindow: width }, clock, store };
+    const first = ipRequestRuleForGroup(ipGroup, TEST_KEY, runtime.env, clock.now());
+    expect(first.windowStart).toBe(start);
+    await expect(enforceRateLimit(runtime, [first])).resolves.toBeUndefined();
+    await expect(enforceRateLimit(runtime, [first])).resolves.toBeUndefined();
 
-    const afterMidnight = ipRequestRuleForGroup(
-      ipGroup,
-      DEV_RATE_LIMIT_HMAC_KEY,
-      longWindowEnv,
-      now + 4 * 3600,
+    clock.seconds = midnight + 5;
+    const across = ipRequestRuleForGroup(ipGroup, TEST_KEY, runtime.env, clock.now());
+    expect(across.windowStart).toBe(first.windowStart);
+    expect(across.bucket).toBe(first.bucket);
+    await expect(enforceRateLimit(runtime, [across])).rejects.toBeInstanceOf(
+      RateLimitRejectedError,
     );
-    expect(afterMidnight.windowStart).toBe(first.windowStart);
-    expect(afterMidnight.bucket).toBe(first.bucket);
-    await expect(
-      enforceRateLimit({ env, clock, store }, [afterMidnight]),
-    ).rejects.toBeInstanceOf(RateLimitRejectedError);
 
-    const later = ipRequestRuleForGroup(
-      ipGroup,
-      DEV_RATE_LIMIT_HMAC_KEY,
-      longWindowEnv,
-      now + 8 * 3600,
-    );
-    clock.advance(8 * 3600);
-    await expect(enforceRateLimit({ env, clock, store }, [later])).resolves.toBeUndefined();
+    clock.seconds = start + width + 1;
+    const next = ipRequestRuleForGroup(ipGroup, TEST_KEY, runtime.env, clock.now());
+    expect(next.windowStart).toBe(start + width);
+    expect(next.bucket).not.toBe(first.bucket);
+    await expect(enforceRateLimit(runtime, [next])).resolves.toBeUndefined();
   });
 
-  it("uses the bucket derived from the window start, not the request time", () => {
-    const now = Math.floor(Date.UTC(2026, 0, 1, 21, 0, 0) / 1000);
-    const rule = ipRequestRuleForGroup(
-      ipGroup,
-      DEV_RATE_LIMIT_HMAC_KEY,
-      longWindowEnv,
-      now + 3600,
-    );
-    expect(rule.bucket).toBe(
-      deriveIpBucket(DEV_RATE_LIMIT_HMAC_KEY, ipGroup, rule.windowStart),
-    );
+  it("derives the bucket from the window start, not the request time", () => {
+    const now = Math.floor(Date.UTC(2026, 0, 2, 0, 0, 30) / 1000);
+    const rule = ipRequestRuleForGroup(ipGroup, TEST_KEY, env, now);
+    expect(rule.bucket).toBe(deriveIpBucket(TEST_KEY, ipGroup, rule.windowStart));
   });
 });
 
@@ -99,36 +88,21 @@ describe("job quota API (for T-024/T-025)", () => {
     const clock = new FakeClock();
     const store = new MemoryRateLimitStore(clock);
     const runtime = { env, clock, store };
-    await consumeJobQuota(runtime, {
-      sessionBinding: bindingA,
+    const input = (binding: string) => ({
+      sessionBinding: binding,
       ipBucket: globalBucket(),
       activeJobs: 0,
     });
-    await consumeJobQuota(runtime, {
-      sessionBinding: bindingA,
-      ipBucket: globalBucket(),
-      activeJobs: 0,
-    });
-    await consumeJobQuota(runtime, {
-      sessionBinding: bindingB,
-      ipBucket: globalBucket(),
-      activeJobs: 0,
-    });
-    // IP daily limit is 3, so the next submission is rejected with no extra writes.
+    await consumeJobQuota(runtime, input(bindingA));
+    await consumeJobQuota(runtime, input(bindingA));
+    await consumeJobQuota(runtime, input(bindingB));
     const writesBefore = store.writes.length;
-    await expect(
-      consumeJobQuota(runtime, {
-        sessionBinding: bindingB,
-        ipBucket: globalBucket(),
-        activeJobs: 0,
-      }),
-    ).rejects.toBeInstanceOf(RateLimitRejectedError);
+    await expect(consumeJobQuota(runtime, input(bindingB))).rejects.toBeInstanceOf(
+      RateLimitRejectedError,
+    );
     expect(store.writes).toHaveLength(writesBefore);
-    expect(store.peek(ruleKey(buildJobQuotaRules({
-      sessionBinding: bindingB,
-      ipBucket: globalBucket(),
-      activeJobs: 0,
-    }, env, clock.now())[2]!))?.count).toBe(3);
+    const globalRule = buildJobQuotaRules(input(bindingB), env, clock.now())[2]!;
+    expect(store.peek(ruleKey(globalRule))?.count).toBe(3);
   });
 
   it("resets daily quotas at UTC midnight", async () => {
@@ -139,8 +113,7 @@ describe("job quota API (for T-024/T-025)", () => {
     await consumeJobQuota(runtime, input);
     await expect(consumeJobQuota(runtime, input)).resolves.toBeUndefined();
     await expect(consumeJobQuota(runtime, input)).rejects.toBeInstanceOf(RateLimitRejectedError);
-
-    clock.advance(utcDayStart(clock.now() + 86_400) - clock.now());
+    clock.seconds = utcDayStart(clock.now() + 86_400);
     await expect(consumeJobQuota(runtime, input)).resolves.toBeUndefined();
   });
 

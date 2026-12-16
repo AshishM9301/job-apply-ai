@@ -98,20 +98,21 @@ describe("tRPC per-IP request enforcement", () => {
     await expect(again.session.ensure()).resolves.toHaveProperty("expiresAt");
   });
 
-  it("gives distinct buckets to distinct trusted right-most addresses", async () => {
+  it("gives distinct buckets only to verified ingress with a configured master", async () => {
     const clock = new FakeClock();
     const rateLimitStore = new MemoryRateLimitStore(clock);
     const makeCaller = async (address: string) =>
       createServerCaller({
-        headers: new Headers({
-          "sec-fetch-site": "same-origin",
-          "x-forwarded-for": `203.0.113.9, ${address}`,
-        }),
+        headers: new Headers({ "sec-fetch-site": "same-origin" }),
         responseHeaders: new Headers(),
-        env: makeEnv({ APPLYSMART_RATE_LIMIT_TRUST_PROXY: "true" }),
+        env: makeEnv({
+          APPLYSMART_RATE_LIMIT_TRUST_PROXY: "true",
+          APPLYSMART_RATE_LIMIT_IP_HMAC_SECRET: "5".repeat(64),
+        }),
         clock,
         store: new MemorySessionStore(clock),
         rateLimitStore,
+        ingress: { verified: true, forwardedFor: `203.0.113.9, ${address}` },
       });
 
     const first = await makeCaller("192.0.2.10");
@@ -119,6 +120,48 @@ describe("tRPC per-IP request enforcement", () => {
     await expect(first.session.ensure()).resolves.toHaveProperty("expiresAt");
     await expect(first.session.ensure()).resolves.toHaveProperty("expiresAt");
     await expect(second.session.ensure()).resolves.toHaveProperty("expiresAt");
+  });
+
+  it("fails closed for a verified real address without a configured master", async () => {
+    const clock = new FakeClock();
+    const caller = await createServerCaller({
+      headers: new Headers({ "sec-fetch-site": "same-origin" }),
+      responseHeaders: new Headers(),
+      env: makeEnv({ APPLYSMART_RATE_LIMIT_TRUST_PROXY: "true" }),
+      clock,
+      store: new MemorySessionStore(clock),
+      rateLimitStore: new MemoryRateLimitStore(clock),
+      ingress: { verified: true, forwardedFor: "192.0.2.10" },
+    });
+    await expect(caller.session.ensure()).rejects.toMatchObject({
+      code: "SERVICE_UNAVAILABLE",
+    });
+  });
+
+  it("treats unverified headers as one unknown bucket even with trust configured", async () => {
+    const clock = new FakeClock();
+    const rateLimitStore = new MemoryRateLimitStore(clock);
+    const makeCaller = async (address: string) =>
+      createServerCaller({
+        headers: new Headers({
+          "sec-fetch-site": "same-origin",
+          "x-forwarded-for": address,
+        }),
+        responseHeaders: new Headers(),
+        env: makeEnv({ APPLYSMART_RATE_LIMIT_TRUST_PROXY: "true" }),
+        clock,
+        store: new MemorySessionStore(clock),
+        rateLimitStore,
+      });
+    await expect((await makeCaller("192.0.2.10")).session.ensure()).resolves.toHaveProperty(
+      "expiresAt",
+    );
+    await expect((await makeCaller("192.0.2.10")).session.ensure()).resolves.toHaveProperty(
+      "expiresAt",
+    );
+    await expect((await makeCaller("192.0.2.11")).session.ensure()).rejects.toMatchObject({
+      code: "TOO_MANY_REQUESTS",
+    });
   });
 
   it("resets capacity after the fake clock passes the window", async () => {

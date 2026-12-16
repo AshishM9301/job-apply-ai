@@ -20,7 +20,14 @@ import {
   createRedisRateLimitClient,
   type RateLimitStore,
 } from "@/server/rate-limit/limiter";
-import { DEV_RATE_LIMIT_HMAC_KEY, resolveGroup } from "@/server/rate-limit/ip";
+import {
+  UNKNOWN_GROUP,
+  UNVERIFIED_INGRESS,
+  getProcessLocalKey,
+  isConfiguredMaster,
+  resolveGroup,
+  type IngressIdentity,
+} from "@/server/rate-limit/ip";
 import {
   enforceRateLimit,
   ipRequestRuleForGroup,
@@ -36,6 +43,8 @@ export interface ContextInput {
   clock?: Clock;
   purge?: SessionPurgeClient;
   rateLimitStore?: RateLimitStore;
+  /** Server-verified ingress. Never populated from request headers here. */
+  ingress?: IngressIdentity;
 }
 
 export interface SessionRuntime {
@@ -46,6 +55,8 @@ export interface Context {
   headers: Headers;
   responseHeaders: Headers;
   requestId: string;
+  /** Unverified unless a trusted server adapter explicitly supplies provenance. */
+  ingress: IngressIdentity;
   /** Builds session dependencies on first use; no Redis client at context creation. */
   getSessionRuntime(): SessionRuntime;
   /** Builds rate-limit dependencies on first use. */
@@ -64,6 +75,7 @@ export async function createTRPCContext(input: ContextInput = {}): Promise<Conte
     headers,
     responseHeaders,
     requestId,
+    ingress: input.ingress ?? UNVERIFIED_INGRESS,
     getSessionRuntime() {
       if (runtime === undefined) {
         const env = input.env ?? getServerEnv();
@@ -145,16 +157,18 @@ export const rateLimitedProcedure = publicProcedure.use(async ({ ctx, next }) =>
   const runtime = ctx.getRateLimitRuntime();
   try {
     const now = runtime.clock.now();
-    const group = resolveGroup(ctx.headers, {
+    const group = resolveGroup(ctx.ingress, {
       trustProxy: runtime.env.rateLimitTrustProxy,
       trustedHops: runtime.env.rateLimitTrustedHops,
     });
-    const rule = ipRequestRuleForGroup(
-      group,
-      runtime.env.rateLimitIpHmacSecret?.reveal() ?? DEV_RATE_LIMIT_HMAC_KEY,
-      runtime.env,
-      now,
-    );
+    const configured = runtime.env.rateLimitIpHmacSecret?.reveal();
+    if (group !== UNKNOWN_GROUP && !isConfiguredMaster(configured)) {
+      // A real address requires an operator-generated master; never fall back
+      // to a checked-in key on a header-derived path.
+      throw new RateLimitUnavailableError();
+    }
+    const masterKey = configured ?? getProcessLocalKey();
+    const rule = ipRequestRuleForGroup(group, masterKey, runtime.env, now);
     await enforceRateLimit(runtime, [rule]);
   } catch (error) {
     if (error instanceof RateLimitRejectedError) {

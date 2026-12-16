@@ -124,9 +124,20 @@ const optionalStrictBool = optionalString.refine(
   { message: "must be true or false" },
 );
 
+const PLACEHOLDER_MASTER_VALUES = new Set([
+  "0".repeat(64),
+  "a".repeat(64),
+  "f".repeat(64),
+  "0123456789abcdef".repeat(4),
+]);
+
+/** Format-only validation: 64 hex characters (>=32 CSPRNG bytes). Randomness
+ * cannot be verified from a string; known placeholder values are rejected. */
 const ipSecret = optionalString.refine(
-  (value) => value === undefined || value.length >= RATE_LIMIT_IP_HMAC_SECRET_MIN,
-  { message: `must be at least ${RATE_LIMIT_IP_HMAC_SECRET_MIN} characters` },
+  (value) =>
+    value === undefined ||
+    (/^[0-9a-f]{64}$/.test(value) && !PLACEHOLDER_MASTER_VALUES.has(value.toLowerCase())),
+  { message: "must be 64 hex characters from a CSPRNG" },
 );
 
 function isRedisUrl(value: string): boolean {

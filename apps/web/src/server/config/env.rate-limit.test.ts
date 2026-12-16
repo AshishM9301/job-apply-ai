@@ -29,7 +29,7 @@ describe("rate-limit configuration", () => {
     const env = parseServerEnv({
       ...BASE,
       APPLYSMART_APP_ENV: "production",
-      APPLYSMART_RATE_LIMIT_IP_HMAC_SECRET: "c".repeat(32),
+      APPLYSMART_RATE_LIMIT_IP_HMAC_SECRET: "5".repeat(64),
       APPLYSMART_RATE_LIMIT_TRUST_PROXY: "true",
       APPLYSMART_RATE_LIMIT_TRUSTED_PROXY_HOPS: "3",
       APPLYSMART_RATE_LIMIT_IP_REQUESTS: "7",
@@ -51,6 +51,9 @@ describe("rate-limit configuration", () => {
   it("rejects invalid values by variable name only", () => {
     const cases: Array<[string, string]> = [
       ["APPLYSMART_RATE_LIMIT_IP_HMAC_SECRET", "short"],
+      ["APPLYSMART_RATE_LIMIT_IP_HMAC_SECRET", "c".repeat(32)],
+      ["APPLYSMART_RATE_LIMIT_IP_HMAC_SECRET", "0".repeat(64)],
+      ["APPLYSMART_RATE_LIMIT_IP_HMAC_SECRET", "a".repeat(64)],
       ["APPLYSMART_RATE_LIMIT_TRUST_PROXY", "yes"],
       ["APPLYSMART_RATE_LIMIT_TRUSTED_PROXY_HOPS", "0"],
       ["APPLYSMART_RATE_LIMIT_TRUSTED_PROXY_HOPS", "9"],
@@ -74,7 +77,7 @@ describe("rate-limit configuration", () => {
   });
 
   it("redacts the secret and documents every web variable", () => {
-    const secret = "d".repeat(48);
+    const secret = "d7".repeat(32);
     const env = parseServerEnv({
       ...BASE,
       APPLYSMART_RATE_LIMIT_IP_HMAC_SECRET: secret,
