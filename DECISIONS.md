@@ -68,6 +68,7 @@ changed in writing.
 | D-038 | AI end-to-end evaluation is distinct from browser end-to-end testing | Accepted | — |
 | D-039 | Evaluation infrastructure is a Phase 1 foundational milestone | Accepted | T-013–T-019 |
 | D-040 | Native host inference bridge for Windows Ollama (Mode B) | Accepted (owner 2026-12-14) | T-014A, T-017 |
+| D-041 | Vault lifecycle UI sequencing independent of the shared tools shell | Accepted (Manager, 2026-12-16) | T-042, T-044 |
 
 ---
 
@@ -780,6 +781,43 @@ hardware, Ollama version, and model digest.
 
 **Revisit if:** a second host, GPU passthrough parity, or stronger egress control (proxy allowlist) is
 required.
+
+---
+
+### D-041 - Vault lifecycle UI sequencing independent of the shared tools shell
+
+**Status:** Accepted (Manager sequencing authority, `AGENTS.md` §2)
+**Date:** 2026-12-16
+
+**Context:** T-042 (vault lifecycle UI and auto-lock) listed T-028 (shared tool shell: progress,
+cancellation, error/retry, session deletion) as a dependency. T-028 depends on T-025, which depends on
+T-024, which is blocked by T-010/`OQ-021`. The vault path therefore could not advance while an unrelated
+owner decision stayed open, even though nothing in the vault UI needs a job or session surface.
+
+**Decision:** Remove T-028 from T-042's dependencies and activate T-042 `READY`. The vault lifecycle UI:
+
+- is client-only (`IndexedDB` + WebCrypto through `@applysmart/encryption`, Dexie adapter), with no job,
+  progress, cancellation, streaming, or session surface;
+- lives in an independent `(vault)` route group behind the existing root `AppShell`;
+- must not import tools-shell components, job features, `@/server/**`, `next/headers`, or any server-only
+  module;
+- owns its own accessibility (labelled inputs, `aria-live` lock-state announcements, focus management,
+  keyboard operation) and its own browser evidence (real Chromium via Playwright against `next dev` on
+  `127.0.0.1:3100`);
+- follows `PRIVACY.md` §5 verbatim: 10-minute default idle auto-lock, manual lock, best-effort lock on tab
+  close, memory-only keys, no recovery, no server transmission.
+
+**Alternatives:** keep the dependency and stall the vault chain (rejected: no technical benefit,
+indefinite delay); decompose T-028 into shell-core and tool-integration (rejected: the shell's value is
+job-driven, so it would stay job-blocked and still not unblock the vault UI).
+
+**Consequences:** T-042 ships before the shared shell exists; T-044 (vault integration with tools) owns
+reconciling the vault UI with the shell patterns. T-028 keeps its full scope and acceptance criteria for
+the tools and stays gated by T-025/T-024/`OQ-021`. No privacy, security, contract, schema, or architecture
+rule changes, and no acceptance criterion is weakened.
+
+**Revisit if:** T-042 needs shell chrome or a shared job/error surface, or T-028 lands first and imposes
+patterns the vault UI must adopt.
 
 ---
 

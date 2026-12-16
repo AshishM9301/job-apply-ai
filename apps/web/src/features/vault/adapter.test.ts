@@ -98,6 +98,32 @@ function validEnvelope(id: string): VaultRecordV1 {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+/** Byte-level base64url helpers: never rely on string-suffix padding bits. */
+function decodeBytes(encoded: string): Uint8Array {
+  return new Uint8Array(Buffer.from(encoded, "base64url"));
+}
+
+function encodeBytes(bytes: Uint8Array): string {
+  return Buffer.from(bytes).toString("base64url");
+}
+
+function mutatedBytes(bytes: Uint8Array, index: number): Uint8Array {
+  const copy = new Uint8Array(bytes);
+  copy[index] = copy[index]! ^ 0x01;
+  return copy;
+}
+
+function assertMutationChanged(
+  original: Uint8Array,
+  mutated: Uint8Array,
+  originalEncoded: string,
+  mutatedEncoded: string,
+): void {
+  expect(Array.from(mutated)).not.toEqual(Array.from(original));
+  expect(mutatedEncoded).not.toBe(originalEncoded);
+  expect(Array.from(decodeBytes(mutatedEncoded))).toEqual(Array.from(mutated));
+}
+
 describe("vault storage adapter (real IndexedDB via fake-indexeddb)", () => {
   beforeEach(() => {
     expect(typeof crypto.subtle).toBe("object");
@@ -108,14 +134,14 @@ describe("vault storage adapter (real IndexedDB via fake-indexeddb)", () => {
     const name = dbName("header");
     const adapter = createVaultAdapter(name);
     const state = await makeState();
-    expect(await adapter.saveHeader(state.header)).toEqual(state.header);
+    expect(await adapter.saveHeader(state.header, { mode: "create" })).toEqual(state.header);
     expect(await adapter.loadHeader()).toEqual(state.header);
     await adapter.deleteVault();
   });
 
   it("rejects a malformed header on save before writing", async () => {
     const adapter = createVaultAdapter(dbName("bad-header-save"));
-    await expect(adapter.saveHeader({ formatVersion: 1 })).rejects.toMatchObject({
+    await expect(adapter.saveHeader({ formatVersion: 1 }, { mode: "create" })).rejects.toMatchObject({
       code: "E_VAULT_FORMAT",
     });
   });
@@ -128,7 +154,7 @@ describe("vault storage adapter (real IndexedDB via fake-indexeddb)", () => {
   it("encrypts on put and decrypts back to the original plaintext", async () => {
     const adapter = createVaultAdapter(dbName("roundtrip"));
     const state = await makeState();
-    await adapter.saveHeader(state.header);
+    await adapter.saveHeader(state.header, { mode: "create" });
     const record = await adapter.putRecord(state, "resume", "SYNTHETIC_RESUME_TEXT");
     expect(record.id).toMatch(UUID);
     expect(record.version).toBe(1);
@@ -184,7 +210,7 @@ describe("vault storage adapter (real IndexedDB via fake-indexeddb)", () => {
     const name = dbName("delete");
     const adapter = createVaultAdapter(name);
     const state = await makeState();
-    await adapter.saveHeader(state.header);
+    await adapter.saveHeader(state.header, { mode: "create" });
     const a = await adapter.putRecord(state, "resume", "SYNTHETIC_A");
     const b = await adapter.putRecord(state, "answer", "SYNTHETIC_B");
     await adapter.deleteRecord(a.id);
@@ -244,7 +270,7 @@ describe("vault storage adapter (real IndexedDB via fake-indexeddb)", () => {
     const name = dbName("workflow");
     const adapter = createVaultAdapter(name);
     const state = await makeState();
-    await adapter.saveHeader(state.header);
+    await adapter.saveHeader(state.header, { mode: "create" });
     const resume = await adapter.putRecord(state, "resume", "SYNTHETIC_RESUME_A");
     const job = await adapter.putRecord(state, "job_description", "SYNTHETIC_JOB_A");
     const answer = await adapter.putRecord(state, "answer", "SYNTHETIC_ANSWER_A");
@@ -258,7 +284,7 @@ describe("vault storage adapter (real IndexedDB via fake-indexeddb)", () => {
       async (phrase, salt, params) => await deriveKek(phrase, salt, params),
     );
     expect(rekeyed.header).not.toEqual(state.header);
-    await adapter.saveHeader(rekeyed.header);
+    await adapter.saveHeader(rekeyed.header, { mode: "rewrap", state: rekeyed });
     expect(await adapter.loadHeader()).toEqual(rekeyed.header);
     // Records use the unchanged vault key, so they still decrypt after rekey.
     expect(await adapter.getRecord(state, resume.id)).toBe("SYNTHETIC_RESUME_B");
@@ -284,7 +310,7 @@ describe("vault storage adapter (real IndexedDB via fake-indexeddb)", () => {
     const name = dbName("reopen");
     const adapter = createVaultAdapter(name);
     const state = await makeState();
-    await adapter.saveHeader(state.header);
+    await adapter.saveHeader(state.header, { mode: "create" });
     const record = await adapter.putRecord(state, "resume", "SYNTHETIC_REOPEN_TEXT");
     const before = await rawRecord(name, record.id);
     adapter.close();
@@ -300,7 +326,7 @@ describe("vault storage adapter (real IndexedDB via fake-indexeddb)", () => {
     const name = dbName("upgrade");
     const adapter = createVaultAdapter(name);
     const state = await makeState();
-    await adapter.saveHeader(state.header);
+    await adapter.saveHeader(state.header, { mode: "create" });
     const record = await adapter.putRecord(state, "resume", "SYNTHETIC_UPGRADE_TEXT");
     const before = await rawRecord(name, record.id);
     adapter.close();
@@ -344,17 +370,48 @@ describe("vault storage adapter (real IndexedDB via fake-indexeddb)", () => {
     await adapter.deleteVault();
   });
 
-  it("fails safely on mutated ciphertext with E_VAULT_TAMPERED", async () => {
-    const name = dbName("tampered");
+  it("fails safely on byte-level ciphertext mutation in all base64 length classes", async () => {
+    const name = dbName("tampered-bytes");
     const adapter = createVaultAdapter(name);
     const state = await makeState();
-    const record = await adapter.putRecord(state, "resume", "SYNTHETIC_SECRET_TEXT");
-    const stored = (await rawRecord(name, record.id)) as VaultRecordV1;
-    const altered = stored.ciphertext.slice(0, -1) + (stored.ciphertext.endsWith("A") ? "B" : "A");
-    await seedRawRecord(name, { ...stored, ciphertext: altered });
-    await expect(adapter.getRecord(state, record.id)).rejects.toMatchObject({
-      code: "E_VAULT_TAMPERED",
-    });
+    // (len + 16) % 3 is 0, 1, 2, and 1 respectively: all three base64 classes.
+    const plaintexts = ["SY", "SYN", "SYNT", "SYNTHETIC_SECRET_TEXT"];
+    for (const plaintext of plaintexts) {
+      const record = await adapter.putRecord(state, "resume", plaintext);
+      const stored = (await rawRecord(name, record.id)) as VaultRecordV1;
+      // Non-vacuity: the unmodified envelope decrypts before any tampering.
+      expect(await adapter.getRecord(state, record.id)).toBe(plaintext);
+      const original = decodeBytes(stored.ciphertext);
+      for (const [target, index] of [
+        ["body", 0],
+        ["tag", original.length - 1],
+      ] as const) {
+        const mutated = mutatedBytes(original, index);
+        const encoded = encodeBytes(mutated);
+        assertMutationChanged(original, mutated, stored.ciphertext, encoded);
+        await seedRawRecord(name, { ...stored, ciphertext: encoded });
+        await expect(
+          adapter.getRecord(state, record.id),
+          `len=${plaintext.length} target=${target}`,
+        ).rejects.toMatchObject({ code: "E_VAULT_TAMPERED" });
+      }
+    }
+    await adapter.deleteVault();
+  });
+
+  it("mutation helper always changes decoded bytes across generated ciphertext lengths", async () => {
+    const name = dbName("mutation-guard");
+    const adapter = createVaultAdapter(name);
+    const state = await makeState();
+    for (const length of [1, 2, 3, 4, 5, 7, 16, 21, 31, 64]) {
+      const record = await adapter.putRecord(state, "resume", "S".repeat(length));
+      const stored = (await rawRecord(name, record.id)) as VaultRecordV1;
+      const original = decodeBytes(stored.ciphertext);
+      for (const index of [0, original.length - 1]) {
+        const mutated = mutatedBytes(original, index);
+        assertMutationChanged(original, mutated, stored.ciphertext, encodeBytes(mutated));
+      }
+    }
     await adapter.deleteVault();
   });
 
@@ -365,5 +422,138 @@ describe("vault storage adapter (real IndexedDB via fake-indexeddb)", () => {
     await seedRawHeader(name, { formatVersion: 2 });
     await expect(adapter.loadHeader()).rejects.toMatchObject({ code: "E_VAULT_FORMAT" });
     await adapter.deleteVault();
+  });
+});
+
+describe("saveHeader explicit modes", () => {
+  it("create succeeds only on an empty database and rejects without changing stored data", async () => {
+    const name = dbName("mode-create");
+    const adapter = createVaultAdapter(name);
+    const state = await makeState();
+    expect(await adapter.saveHeader(state.header, { mode: "create" })).toEqual(state.header);
+
+    const other = await makeState();
+    await expect(
+      adapter.saveHeader(other.header, { mode: "create" }),
+    ).rejects.toMatchObject({ code: "E_VAULT_INVALID_INPUT" });
+    expect(await adapter.loadHeader()).toEqual(state.header);
+    expect(await adapter.listRecords()).toHaveLength(0);
+
+    const name2 = dbName("mode-create-records");
+    const adapter2 = createVaultAdapter(name2);
+    await adapter2.putRecord(state, "resume", "SYNTHETIC_CREATE_RECORD");
+    const firstId = (await adapter2.listRecords())[0]!.id;
+    const before = await rawRecord(name2, firstId);
+    await expect(
+      adapter2.saveHeader(state.header, { mode: "create" }),
+    ).rejects.toMatchObject({ code: "E_VAULT_INVALID_INPUT" });
+    expect(await rawRecord(name2, firstId)).toEqual(before);
+    await expect(adapter2.loadHeader()).rejects.toMatchObject({ code: "E_VAULT_FORMAT" });
+    await adapter2.clearVault();
+    expect(await adapter2.saveHeader(state.header, { mode: "create" })).toEqual(state.header);
+    await adapter.deleteVault();
+    await adapter2.deleteVault();
+  });
+
+  it("rewrap after changePassphrase keeps records decryptable with the same vault key", async () => {
+    const adapter = createVaultAdapter(dbName("mode-rewrap"));
+    const state = await makeState();
+    await adapter.saveHeader(state.header, { mode: "create" });
+    const record = await adapter.putRecord(state, "answer", "SYNTHETIC_REWRAP_TEXT");
+    const rekeyed = await changePassphrase(
+      state,
+      PHRASE_B,
+      async (phrase, salt, params) => await deriveKek(phrase, salt, params),
+    );
+    expect(
+      await adapter.saveHeader(rekeyed.header, { mode: "rewrap", state: rekeyed }),
+    ).toEqual(rekeyed.header);
+    expect(await adapter.loadHeader()).toEqual(rekeyed.header);
+    expect(await adapter.getRecord(state, record.id)).toBe("SYNTHETIC_REWRAP_TEXT");
+    await adapter.deleteVault();
+  });
+
+  it("rewrap with a different vault key rejects without writing the new header", async () => {
+    const name = dbName("mode-rewrap-foreign");
+    const adapter = createVaultAdapter(name);
+    const state = await makeState();
+    await adapter.saveHeader(state.header, { mode: "create" });
+    const record = await adapter.putRecord(state, "resume", "SYNTHETIC_FOREIGN_TEXT");
+    const foreign = await makeState();
+    await expect(
+      adapter.saveHeader(foreign.header, { mode: "rewrap", state: foreign }),
+    ).rejects.toMatchObject({ code: "E_VAULT_INVALID_INPUT" });
+    expect(await adapter.loadHeader()).toEqual(state.header);
+    expect(await adapter.getRecord(state, record.id)).toBe("SYNTHETIC_FOREIGN_TEXT");
+    await adapter.deleteVault();
+  });
+
+  it("rewrap rejects a locked or zeroed state before any write", async () => {
+    const name = dbName("mode-rewrap-locked");
+    const adapter = createVaultAdapter(name);
+    const state = await makeState();
+    await adapter.saveHeader(state.header, { mode: "create" });
+    const record = await adapter.putRecord(state, "resume", "SYNTHETIC_LOCKED_TEXT");
+    const before = await rawRecord(name, record.id);
+    const header = (await makeState()).header;
+
+    const lockedState = await makeState();
+    lock(lockedState);
+    await expect(
+      adapter.saveHeader(header, { mode: "rewrap", state: lockedState }),
+    ).rejects.toMatchObject({ code: "E_VAULT_INVALID_INPUT" });
+    expect(await adapter.loadHeader()).toEqual(state.header);
+    expect(await rawRecord(name, record.id)).toEqual(before);
+
+    const zeroed = await makeState();
+    zeroed.vaultKey = new Uint8Array(32);
+    await expect(
+      adapter.saveHeader(header, { mode: "rewrap", state: zeroed }),
+    ).rejects.toMatchObject({ code: "E_VAULT_INVALID_INPUT" });
+    expect(await adapter.loadHeader()).toEqual(state.header);
+    await adapter.deleteVault();
+  });
+
+  it("rewrap with no records but an existing header succeeds", async () => {
+    const adapter = createVaultAdapter(dbName("mode-rewrap-empty"));
+    const state = await makeState();
+    await adapter.saveHeader(state.header, { mode: "create" });
+    const rekeyed = await changePassphrase(
+      state,
+      PHRASE_B,
+      async (phrase, salt, params) => await deriveKek(phrase, salt, params),
+    );
+    expect(
+      await adapter.saveHeader(rekeyed.header, { mode: "rewrap", state: rekeyed }),
+    ).toEqual(rekeyed.header);
+    expect(await adapter.loadHeader()).toEqual(rekeyed.header);
+    expect(await adapter.listRecords()).toHaveLength(0);
+    await adapter.deleteVault();
+  });
+
+  it("replace clears both stores and writes the new header", async () => {
+    const name = dbName("mode-replace");
+    const adapter = createVaultAdapter(name);
+    const state = await makeState();
+    await adapter.saveHeader(state.header, { mode: "create" });
+    const record = await adapter.putRecord(state, "resume", "SYNTHETIC_REPLACE_TEXT");
+    const other = await makeState();
+    expect(await adapter.saveHeader(other.header, { mode: "replace" })).toEqual(other.header);
+    expect(await adapter.listRecords()).toHaveLength(0);
+    expect(await rawRecord(name, record.id)).toBeUndefined();
+    expect(await adapter.loadHeader()).toEqual(other.header);
+    await adapter.deleteVault();
+  });
+
+  it("rejects a missing mode and a rewrap without state", async () => {
+    const adapter = createVaultAdapter(dbName("mode-invalid"));
+    const state = await makeState();
+    await expect(
+      adapter.saveHeader(state.header, {} as Parameters<typeof adapter.saveHeader>[1]),
+    ).rejects.toMatchObject({ code: "E_VAULT_INVALID_INPUT" });
+    const other = await makeState();
+    await expect(
+      adapter.saveHeader(other.header, { mode: "rewrap" }),
+    ).rejects.toMatchObject({ code: "E_VAULT_INVALID_INPUT" });
   });
 });

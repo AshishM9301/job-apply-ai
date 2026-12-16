@@ -28,13 +28,13 @@ board remains unchanged until the Manager records it.
 | Status | Count |
 |---|---:|
 | `READY` | 1 |
-| `TODO` | 27 |
+| `TODO` | 26 |
 | `BLOCKED` | 10 |
 | `IN_PROGRESS` | 0 |
 | `IMPLEMENTED` | 0 |
 | `IN_REVIEW` | 0 |
-| `VERIFIED` | 47 |
-| **Total** | **85** |
+| `VERIFIED` | 49 |
+| **Total** | **86** |
 
 ### Phase summary
 
@@ -76,16 +76,30 @@ gates model-dependent quality work. Tool tasks depend on the relevant evaluation
 the harness. T-014A (native Windows Ollama, D-040) precedes T-017 so real-model runs use the owner's
 existing engine and models.
 
-**Current bottleneck:** T-041 (vault storage adapter) is `READY` with `prompts/task-041.md`. The vault crypto
-chain closed on 2026-12-15: T-040, T-0401, and T-0401A are `VERIFIED` after RV-058 PASS and the Manager
-post-commit gate on HEAD `f79afe4` (encryption typecheck exit 0 and 53 tests; tree scan `OK`; explicit scan
-including the report `OK`; standalone temp-dir scan `OK`; `tests.ps1` 54/54; offline subset exit 0 with
-`secrets=pass`; web 107 tests/lint/typecheck/build; contracts up to date; `STRUCTURE OK`). `RV57-SUG-001` is
-required scope in T-041, not optional. T-041 is the only executable task: every Phase 2/3 task is gated by
-T-010 on `OQ-021`. T-013C/T-013C1 (RV-052), T-012 (RV-050), T-018 (RV-049), T-014A (RV-046), and
-T-006/T-0061/T-0061A (RV-055) are `VERIFIED`. Hosted CI (`T-006A`) stays `BLOCKED` on the D-023 remote and
-OQ-013. The first complete mock slice remains gated by T-010 → T-024 → T-026 → T-030, then
-T-025/T-028/T-029 → T-039.
+**Current bottleneck:** T-042 (vault lifecycle UI and auto-lock) is `READY` with `prompts/task-042.md`.
+T-041 and T-0411 closed on 2026-12-16: RV-060 PASS (0 blockers, 0 should-fix, 0 suggestions) after the
+T-0411 correction, and the Manager gate on the corrected tree passed every item — web suite **10/10
+consecutive runs** at 19 files / **138 tests**, web typecheck/lint/build exit 0, encryption typecheck exit 0
+and **54 tests**, tree secret scan `OK`, explicit scan of the 3 untracked files `OK`, `tests.ps1` 54/54,
+offline subset exit 0 with `secrets=pass`, contracts up to date, `STRUCTURE OK`. `MG-059-001` (the tamper
+test mutated only the final base64url character, which can be a no-op) and `RV59-SUG-001` (`saveHeader`
+could overwrite the header while older records remained) are both fixed: the tamper test now flips decoded
+ciphertext body/tag bytes across all three base64 length classes with a no-op guard, and `saveHeader`
+requires explicit `create`/`rewrap`/`replace` modes with pre-write key verification and an atomic replace.
+
+**Manager sequencing decision (2026-12-16):** T-042 no longer depends on T-028. The vault lifecycle UI is
+client-only and has no job, progress, cancellation, or session-deletion surface (T-028's scope); it lives in
+an independent `(vault)` route group behind the existing root `AppShell`; and T-028 is itself gated behind
+T-025 → T-024 → T-010/`OQ-021`, so the dependency would stall the vault path with no technical benefit. No
+acceptance criterion is weakened: T-028 keeps its full scope for the tools, T-042's criteria and browser
+evidence are unchanged, and T-044 owns the later shell reconciliation. Authorized under `AGENTS.md` §2
+(Manager owns sequencing and may authorize a dependency in writing).
+
+Every Phase 2/3 tool task remains gated by T-010 on `OQ-021`, so T-042 is the only executable task.
+T-040/T-0401/T-0401A are `VERIFIED` (RV-058; gate on `f79afe4`); T-013C/T-013C1 (RV-052), T-012 (RV-050),
+T-018 (RV-049), T-014A (RV-046), and T-006/T-0061/T-0061A (RV-055) are `VERIFIED`. Hosted CI (`T-006A`)
+stays `BLOCKED` on the D-023 remote and OQ-013. The first complete mock slice remains gated by T-010 →
+T-024 → T-026 → T-030, then T-025/T-028/T-029 → T-039.
 
 ### Local deployment status (2026-12-15)
 
@@ -2131,15 +2145,36 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-041 — Vault storage adapter and record schema
 
-- **Status:** `READY` (activated 2026-12-15 after T-040/T-0401/T-0401A closed `VERIFIED`)
-- **Prompt:** `prompts/task-041.md`
+- **Status:** `VERIFIED` (2026-12-16: RV-059 PASS; the Manager-gate failure `MG-059-001` was corrected by
+  T-0411, re-reviewed PASS as RV-060, and the Manager gate on the corrected tree passed every item)
+- **Prompt:** `prompts/task-041.md`; correction `prompts/fix-T-041-01.md`
+- **Implementation:** `reports/implementation/T-041.md` (commit `e4e9f39`; corrected by T-0411)
+- **Review:** `reports/reviews/RV-059.md` (PASS; 1 suggestion `RV59-SUG-001`, fixed in T-0411);
+  `reports/reviews/RV-060.md` (PASS; 0 findings; covers T-0411 and the corrected T-041 tree)
+- **Manager gate note (2026-12-16):** the first gate run on `e4e9f39` failed on a non-deterministic web
+  suite: `pnpm --filter @applysmart/web test` failed **3 of 10** consecutive full-suite runs in
+  `src/features/vault/adapter.test.ts > fails safely on mutated ciphertext with E_VAULT_TAMPERED`
+  (line 353), with `promise resolved "'SYNTHETIC_SECRET_TEXT'" instead of rejecting`. Root cause was a
+  test defect, not a crypto defect: the mutation rewrote the **last** base64url character
+  (`slice(0, -1)` + `endsWith("A") ? "B" : "A"`), but canonical `btoa` encoding zeroes the final
+  character's padding bits, so the last character is always `A`–`D` and an `A`↔`B` swap usually decoded
+  to the identical byte string — decryption then correctly succeeded. The reviewer's single-run
+  "adversarial tests pass" conclusion was a ~50% artifact. All other gate items passed on `e4e9f39`
+  (encryption typecheck exit 0 and 54 tests; tree scan `OK`; `tests.ps1` 54/54; offline subset exit 0;
+  web lint/typecheck/build exit 0; contracts up to date; `STRUCTURE OK`; lockfile delta limited to
+  `dexie@4.4.7`, `fake-indexeddb@6.2.9`, the workspace link, and peer-suffix normalization). After the
+  T-0411 correction the full gate passed: web **10/10** consecutive runs at 19 files / **138 tests**, web
+  typecheck/lint/build exit 0, encryption typecheck exit 0 and **54 tests**, tree and 3-untracked-file
+  scans `OK`, `tests.ps1` 54/54, offline subset exit 0 (`secrets=pass`), contracts up to date,
+  `STRUCTURE OK`. T-041 is `VERIFIED`; the T-0411 correction is verified in the same gate.
 - **Objective:** Persist encrypted vault records in IndexedDB with versioned schema and lock state.
 - **Requirements:** FR-VAULT-004/006, NFR-SEC-013
 - **Dependencies:** T-040, T-0401 (`VERIFIED`)
 - **Required carry (2026-12-15):** `RV57-SUG-001` — make `createVault` validate the exact
   `KdfParameters` shape instead of injecting `algorithm` into a spread, so a caller-supplied extra
   `algorithm` field is rejected rather than silently normalized; add the matching regression test. This
-  is required scope, not optional.
+  is required scope, not optional. **Completed by T-041** (`validateKdfParameterShape`, 15 derive-spy
+  cases; RV-059 independently verified).
 - **Scope:** Dexie schema; meta/records; CRUD; record types; migrations; lock state; ciphertext-only
   inspection; tests with fake IndexedDB.
 - **Allowed paths:** `apps/web/src/features/vault/**`, `packages/encryption/**`, tests
@@ -2152,13 +2187,81 @@ implement the evaluation infrastructure itself and are verified by their own met
 - **Deliverables:** Storage adapter, tests,
   `reports/implementation/T-041.md`.
 
+#### T-0411 — Deterministic tamper test and saveHeader vault-integrity rule
+
+- **Status:** `VERIFIED` (2026-12-16: RV-060 PASS with 0 findings; Manager gate on the corrected working
+  tree passed every documented item)
+- **Prompt:** `prompts/fix-T-041-01.md`
+- **Parent:** T-041 (`VERIFIED` together with this correction; review RV-059 PASS)
+- **Source findings:** `MG-059-001` (Manager gate: non-deterministic web suite — the tampered-ciphertext
+  test mutated only the final base64url character, which can be a no-op), `RV59-SUG-001` (`saveHeader` could
+  overwrite the header while older records remained → silent orphan ciphertext; carried as required)
+- **Dependencies:** T-041 implementation at HEAD `e4e9f39`; T-040/T-0401 (`VERIFIED`)
+- **Implementation:** `reports/implementation/T-0411.md`
+- **Review:** `reports/reviews/RV-060.md` (PASS; 0 blockers / 0 should-fix / 0 suggestions; includes ten
+  consecutive full-suite runs)
+- **Manager gate note (2026-12-16, corrected tree, clean `git status` for code):** web suite **10/10**
+  consecutive runs, each 19 files / **138 tests**; web typecheck/lint/build exit 0; encryption typecheck
+  exit 0 and **54 tests**; tree secret scan `OK`; explicit scan of the 3 untracked files `OK`;
+  `tests.ps1` 54/54; offline subset exit 0 (`structure`/`contracts`/`web`/`secrets`/`lockfile` all pass,
+  `secrets=pass`); `Contracts are up to date.`; `STRUCTURE OK`. The adapter was read directly: `create`
+  checks `meta.get(1)` and `records.count()`; `rewrap` runs `requireKey` before any DB access, requires an
+  existing same-version header, and decrypts one stored envelope before writing; `replace` clears both
+  stores and writes the header inside one Dexie `rw` transaction; the WebCrypto verification deliberately
+  sits outside the write transaction (Dexie auto-commit). The tamper helper decodes with
+  `Buffer.from(value, "base64url")`, XORs `0x01`, re-encodes, and asserts decoded bytes, encoding, and
+  re-decode all differ. No crypto/format/schema/dependency/lockfile change; no key fingerprint added.
+- **Objective:** Make the vault corruption test deterministic and non-vacuous by flipping a decoded
+  ciphertext byte, and make `saveHeader` refuse to silently orphan records by requiring explicit
+  `create` / `rewrap` / `replace` semantics.
+- **Requirements:** NFR-SEC-013, FR-VAULT-004/005, PRIVACY.md §5
+- **Scope:** `apps/web/src/features/vault/**` test + adapter changes and `reports/implementation/T-0411.md`.
+  No schema-version, envelope, crypto, dependency, or lockfile change.
+- **Allowed paths:** `apps/web/src/features/vault/**`, `reports/implementation/T-0411.md`
+- **Out of scope:** `packages/encryption/**`, `apps/web` app routes/UI/server, `scripts/**`, planning
+  documents, dependency or lockfile changes.
+- **Acceptance criteria:** The tamper test decodes, flips a significant byte, re-encodes, asserts the
+  decoded bytes differ, and covers all three base64 length classes; 10 consecutive full web-suite runs all
+  pass; `saveHeader` implements explicit modes (`create` rejects when a header or records exist, `rewrap`
+  verifies the same vault key by decrypting one stored record and rejects a different key without writing,
+  `replace` clears both stores and writes the new header in one transaction) with negative tests; all
+  existing baselines unchanged.
+- **Required tests:** 10 consecutive `pnpm --filter @applysmart/web test` runs; adapter/tamper/saveHeader
+  negative matrix; encryption 54; CI fixtures 54/54; offline subset; tree + explicit untracked secret
+  scan; web lint/typecheck/build; contracts; structure.
+- **Privacy/security:** No key material in IndexedDB or errors; no orphaning of ciphertext; tests must
+  actually tamper; no allowlist or pattern change.
+- **Performance:** Informational only; no new benchmark.
+- **Deliverables:** Corrected `adapter.ts`/tests, `reports/implementation/T-0411.md`.
+
 #### T-042 — Vault lifecycle UI and auto-lock
 
-- **Status:** `TODO`
+- **Status:** `READY` (activated 2026-12-16 after T-041/T-0411 closed `VERIFIED`)
+- **Prompt:** `prompts/task-042.md`
+- **Implementation:** pending
+- **Review:** pending
+- **Dependency revision (2026-12-16, Manager):** T-028 is removed from this task's dependencies. Rationale:
+  the vault lifecycle UI is client-only and has no job, progress, cancellation, or session-deletion surface
+  (T-028's scope); it lives in an independent `(vault)` route group behind the existing root `AppShell`;
+  and T-028 is itself gated behind T-025 → T-024 → T-010/`OQ-021`, so keeping the dependency would stall
+  the vault path with no technical benefit. Not weakened: T-028 keeps its full scope for the tools, T-042's
+  acceptance criteria and browser evidence are unchanged, and T-044 (vault integration with tools) owns
+  the later shell reconciliation. Authorized under `AGENTS.md` §2 (Manager owns sequencing and may authorize
+  a dependency in writing).
 - **Objective:** Create/unlock/lock the vault, change the passphrase, and enforce auto-lock with clear
   warnings.
 - **Requirements:** FR-VAULT-001/002/003/005/008/010
-- **Dependencies:** T-041, T-028
+- **Dependencies:** T-0411, T-041 (`VERIFIED`)
+- **Required carry (2026-12-16):** use the T-0411 `saveHeader` modes explicitly — first-time creation uses
+  `create` (or explicit `clearVault` + `create`), passphrase change uses `rewrap`, and creating a new vault
+  over existing data must never silently orphan ciphertext; add a UI-level regression test for the
+  serialized `saveHeader` behavior determined by T-0411 (exact option names may differ; semantics are
+  binding).
+- **Required browser evidence (2026-12-16):** this task carries the vault chain's deferred browser
+  evidence. Run real Chromium via the existing Playwright setup (browsers already installed) against
+  `next dev` on `127.0.0.1:3100`: create, unlock, manual lock, idle auto-lock, wrong passphrase, passphrase
+  change (`rewrap`) with records intact, reload persistence, and an at-rest/network assertion that no
+  plaintext or passphrase leaves the browser. `fake-indexeddb` alone is not acceptable evidence.
 - **Scope:** Create/unlock/lock; idle auto-lock; passphrase change; warnings; a11y; error states;
   tests.
 - **Allowed paths:** `apps/web/src/app/(vault)/**`, `apps/web/src/features/vault/**`,
@@ -2179,7 +2282,12 @@ implement the evaluation infrastructure itself and are verified by their own met
 - **Status:** `TODO`
 - **Objective:** Export/import an encrypted vault bundle and delete records or the whole vault.
 - **Requirements:** FR-VAULT-005/006
-- **Dependencies:** T-041, T-042
+- **Dependencies:** T-0411, T-042
+- **Required carry (2026-12-16):** import replace/merge must preserve the T-0411 no-orphan invariant:
+  snapshot the current vault identity before importing, use explicit `replace` (clear both stores + write
+  the new header in one transaction) only after confirmed user intent, and reject imports whose header
+  cannot decrypt at least one bundled record rather than writing a mismatched header over existing
+  records. Merging must re-encrypt under the current vault key, never store records it cannot decrypt.
 - **Scope:** Versioned bundle; checksum; import validation; merge/replace; record/vault deletion;
   confirmation; tests.
 - **Allowed paths:** `apps/web/src/features/vault/**`, `packages/encryption/**`, tests

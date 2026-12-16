@@ -13,6 +13,14 @@ import {
 } from "@applysmart/encryption";
 import { VaultDatabase, type RecordListing } from "./schema";
 
+/** Explicit header-write mode; `state` is required only for `rewrap`. */
+export type SaveHeaderMode = "create" | "rewrap" | "replace";
+
+export interface SaveHeaderOptions {
+  mode: SaveHeaderMode;
+  state?: VaultState;
+}
+
 function requireKey(state: VaultState): Uint8Array {
   if (
     state.locked ||
@@ -34,10 +42,67 @@ function wrap<T>(operation: () => Promise<T>): Promise<T> {
 export function createVaultAdapter(databaseName?: string) {
   const db = new VaultDatabase(databaseName);
 
-  async function saveHeader(value: unknown): Promise<VaultHeaderV1> {
+  async function saveHeader(
+    value: unknown,
+    options: SaveHeaderOptions,
+  ): Promise<VaultHeaderV1> {
+    // Format first, then the required mode. No implicit/legacy write path exists.
     const header = validateHeader(value);
+    if (
+      typeof options !== "object" ||
+      options === null ||
+      (options.mode !== "create" && options.mode !== "rewrap" && options.mode !== "replace")
+    ) {
+      throw new VaultError("E_VAULT_INVALID_INPUT");
+    }
+
+    // Single-writer/single-tab assumption: the existence checks below and the
+    // final write are not fenced by a lock. Dexie guarantees per-transaction
+    // atomicity only; concurrent tabs must coordinate outside this adapter.
+    if (options.mode === "create") {
+      const existing = await wrap(() => db.meta.get(1));
+      const count = await wrap(() => db.records.count());
+      if (existing !== undefined || count !== 0) {
+        throw new VaultError("E_VAULT_INVALID_INPUT");
+      }
+      await wrap(() => db.meta.put(header));
+      return header;
+    }
+
+    if (options.mode === "rewrap") {
+      // Check the key before any storage access.
+      if (options.state === undefined) throw new VaultError("E_VAULT_INVALID_INPUT");
+      const key = requireKey(options.state);
+      const existing = await wrap(() => db.meta.get(1));
+      if (existing === undefined) throw new VaultError("E_VAULT_INVALID_INPUT");
+      const current = validateHeader(existing);
+      if (current.formatVersion !== header.formatVersion) {
+        throw new VaultError("E_VAULT_INVALID_INPUT");
+      }
+      const stored = await wrap(() => db.records.limit(1).toArray());
+      const first = stored[0];
+      if (first !== undefined) {
+        try {
+          // WebCrypto verification runs BEFORE the write transaction: Dexie
+          // auto-commits when an awaited non-Dexie promise is inside a tx.
+          const record = validateRecord(first);
+          await decryptRecord(key, record);
+        } catch {
+          throw new VaultError("E_VAULT_INVALID_INPUT");
+        }
+      }
+      await wrap(() => db.meta.put(header));
+      return header;
+    }
+
+    // "replace" is explicit and irreversible: clear both stores and write the
+    // header in one Dexie transaction (only Dexie promises are awaited inside).
     await wrap(async () => {
-      await db.meta.put(header);
+      await db.transaction("rw", db.meta, db.records, async () => {
+        await db.meta.clear();
+        await db.records.clear();
+        await db.meta.put(header);
+      });
     });
     return header;
   }
@@ -45,6 +110,15 @@ export function createVaultAdapter(databaseName?: string) {
   async function loadHeader(): Promise<VaultHeaderV1> {
     const stored = await wrap(async () => await db.meta.get(1));
     return validateHeader(stored);
+  }
+
+  /**
+   * Read-only existence probe. Unlike loadHeader it lets storage failures
+   * propagate, so callers can tell "no header" from "storage unavailable".
+   */
+  async function hasHeader(): Promise<boolean> {
+    const stored = await db.meta.get(1);
+    return stored !== undefined;
   }
 
   async function putRecord(
@@ -140,6 +214,7 @@ export function createVaultAdapter(databaseName?: string) {
   return {
     saveHeader,
     loadHeader,
+    hasHeader,
     putRecord,
     getRecord,
     listRecords,

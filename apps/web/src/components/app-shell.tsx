@@ -20,6 +20,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <li>
                 <a href="/health">Health</a>
               </li>
+              <li>
+                <Link href="/vault">Vault</Link>
+              </li>
             </ul>
           </nav>
         </div>

@@ -94,7 +94,7 @@ describe("vault storage security boundaries", () => {
     const name = dbName("at-rest");
     const adapter = createVaultAdapter(name);
     const state = await makeState();
-    await adapter.saveHeader(state.header);
+    await adapter.saveHeader(state.header, { mode: "create" });
     await adapter.putRecord(state, "resume", MARKER);
     await adapter.putRecord(state, "profile", "SYNTHETIC_PROFILE_MARKER_ZQ");
 
@@ -151,19 +151,44 @@ describe("vault storage security boundaries", () => {
       "WebSocket",
       "sendBeacon",
       "EventSource",
-      "localStorage",
       "sessionStorage",
       "console.",
       "process.env",
       "eval(",
       "new Function",
     ];
-    const sources = allFiles(testDir).filter((path) => !path.endsWith(".test.ts"));
+    const sources = allFiles(testDir).filter(
+      (path) => !path.endsWith(".test.ts") && !path.endsWith(".test.tsx"),
+    );
     expect(sources.length).toBeGreaterThan(0);
     for (const path of sources) {
       const text = readFileSync(path, "utf8");
       for (const token of forbidden) {
         expect(text.includes(token), `${path} contains ${token}`).toBe(false);
+      }
+      // T-042 authorizes exactly one persisted value: the numeric idle
+      // timeout under this fixed key. No other localStorage use is allowed.
+      for (const line of text.split(/\r?\n/)) {
+        if (!line.includes("localStorage")) continue;
+        expect(line, `${path}: unapproved storage key`).toContain(
+          "applysmart.vault.idleMinutes",
+        );
+      }
+    }
+  });
+
+  it("has no server, tRPC, or job-feature imports in the vault UI", () => {
+    const banned = [/@\/server\//, /next\/headers/, /server-only/, /@trpc\//, /features\/job/];
+    const dirs = [testDir, join(webRoot, "src", "app", "(vault)")];
+    for (const dir of dirs) {
+      const sources = allFiles(dir).filter(
+        (path) => !path.endsWith(".test.ts") && !path.endsWith(".test.tsx"),
+      );
+      for (const path of sources) {
+        const text = readFileSync(path, "utf8");
+        for (const pattern of banned) {
+          expect(pattern.test(text), `${path} matches ${pattern}`).toBe(false);
+        }
       }
     }
   });

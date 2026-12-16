@@ -369,7 +369,9 @@ proposal until a reproducible baseline exists and the owner approves the gate.
 | T-040 | VERIFIED | Independent QA + Manager gate | PASS (RV-058 re-review; gate on `f79afe4`) | 2026-12-15 | `reports/reviews/RV-058.md` (prior: `RV-056.md`, `RV-057.md`) |
 | T-0401 | VERIFIED | Independent QA + Manager gate | PASS (RV-058 re-review; gate on `f79afe4`) | 2026-12-15 | `reports/reviews/RV-058.md` (prior: `RV-057.md`) |
 | T-0401A | VERIFIED | Independent QA + Manager gate | PASS (RV-058; gate on `f79afe4`) | 2026-12-15 | `reports/reviews/RV-058.md` |
-| T-041 | READY | Independent QA | PASS | 2026-12-16 | `reports/reviews/RV-059.md` |
+| T-041 | VERIFIED | Independent QA + Manager gate | PASS (RV-060 after T-0411; gate on corrected tree) | 2026-12-16 | `reports/reviews/RV-060.md` (prior: `RV-059.md`; gate FAIL `MG-059-001`) |
+| T-0411 | VERIFIED | Independent QA + Manager gate | PASS (RV-060; gate on corrected tree) | 2026-12-16 | `reports/reviews/RV-060.md` |
+| T-042 | READY | Independent QA | FAIL (RV61-BLK-001 deployment; RV61-SF-001) | 2026-12-16 | `reports/reviews/RV-061.md` |
 | T-024-T-057 | TODO/BLOCKED | - | - | - | - |
 
 **T-001 review note (RV-001, 2026-12-13):** PASS with 5 non-blocking suggestions
@@ -1381,21 +1383,110 @@ gate. The content was directionally accurate but wrote un-gated statuses (`T-040
 `reports/reviews/**`.
 
 **T-041 review note (RV-059, 2026-12-16):** PASS with 1 non-blocking suggestion
-(RV59-SUG-001; 0 blockers, 0 should-fix). Independently verified: encryption typecheck exit 0 and
-54 tests; web typecheck 0, lint 0, 130 tests, build 0 (no APPLYSMART vars); contracts up to date;
-`STRUCTURE OK`; tracked-tree and 8-untracked-file secret scans `OK`; CI fixture suite 54/54;
-offline subset exit 0 with all five steps pass. The RV57-SUG-001 carry is complete
-(`validateKdfParameterShape` rejects extra/missing keys including a caller `algorithm`, before
-derivation; 15 derive-spy cases), `validateHeader`/`validateRecord` are re-exported, and the Dexie
-v1 adapter stores only the validated header and encrypted envelopes (`meta`, `records` with
-`type`/`updatedAt` indexes), rejects locked/zeroed state before DB access, preserves
-id/type/version/createdAt on update with a fresh nonce and monotonic updatedAt, lists metadata only,
-and clears/deletes irreversibly. At-rest inspection (with a non-vacuous fixture), corruption cases,
+(RV59-SUG-001; 0 blockers, 0 should-fix). Independently verified by the reviewer: encryption typecheck
+exit 0 and 54 tests; web typecheck 0, lint 0, 130 tests, build 0; contracts up to date; `STRUCTURE OK`;
+tracked-tree and 8-untracked-file secret scans `OK`; CI fixture suite 54/54; offline subset exit 0 with all
+five steps pass. The RV57-SUG-001 carry is complete (`validateKdfParameterShape` rejects extra/missing keys
+including a caller `algorithm`, before derivation; 15 derive-spy cases), `validateHeader`/`validateRecord`
+are re-exported, and the Dexie v1 adapter stores only the validated header and encrypted envelopes
+(`meta`, `records` with `type`/`updatedAt` indexes), rejects locked/zeroed state before DB access,
+preserves id/type/version/createdAt on update with a fresh nonce and monotonic updatedAt, lists metadata
+only, and clears/deletes irreversibly. At-rest inspection (with a non-vacuous fixture), corruption cases,
 reopen/migration, boundary scans, and no-install-script checks pass. `dexie@4.4.7` and
 `fake-indexeddb@6.2.9` are exact-pinned with recorded provenance and a limited lockfile delta.
 Suggestion: `saveHeader` can overwrite the meta row while older records remain, leaving
 undecryptable orphan ciphertext; clear or reject on a changed vault identity. Browser E2E/timing
 NOT RUN; Node 22/PS7 debt remains. Full findings: `reports/reviews/RV-059.md`.
+
+**Manager gate decision (2026-12-16, after RV-059 PASS, HEAD `e4e9f39`, clean tree):** T-041 is `BLOCKED`,
+not `VERIFIED`. The reviewer's one-run evidence did not survive repetition: the full web suite failed
+**3 of 10** consecutive runs, always in
+`apps/web/src/features/vault/adapter.test.ts > fails safely on mutated ciphertext with E_VAULT_TAMPERED`
+with `AssertionError: promise resolved "'SYNTHETIC_SECRET_TEXT'" instead of rejecting`. Root cause is a
+test defect, not a crypto defect: the test rewrites only the final base64url character
+(`slice(0, -1)` + conditional `A`/`B`), but canonical `btoa` encoding zeroes the final character's padding
+bits, so for a 37-byte ciphertext the last character is always `A`–`D` and an `A`↔`B` swap often decodes
+to the byte-identical ciphertext — decryption correctly returns the plaintext. The reviewer's
+"adversarial tests pass" conclusion had roughly a 50% chance of being observed by luck. All other gate
+items passed: encryption typecheck exit 0 and 54 tests; tree secret scan `OK`; `tests.ps1` 54/54; offline
+subset exit 0 with `secrets=pass`; web lint/typecheck/build exit 0 (129–130 tests depending on the flake);
+contracts up to date; `STRUCTURE OK`; lockfile delta limited to `dexie@4.4.7`, `fake-indexeddb@6.2.9`,
+the workspace link, and peer-suffix normalization with no version changes. Corrective task **T-0411** is
+`READY` (`prompts/fix-T-041-01.md`): make the tamper test flip a decoded byte and cover all three base64
+length classes, require 10 consecutive full-suite runs, and implement `RV59-SUG-001` as required scope
+with explicit `saveHeader` `create`/`rewrap`/`replace` semantics so a new header cannot silently orphan
+older ciphertext (rewrap must verify the same vault key by decrypting one stored record; replace clears
+both stores and writes the header atomically). *(This decision is superseded by the post-RV-060 gate
+decision below, which verifies T-0411 and closes T-041.)*
+
+**Process deviation — recurrence (2026-12-16):** commit `e4e9f39` again contains non-Manager edits to this
+Manager-owned file (a pre-gated `T-041 | READY | PASS` row and a review note asserting every command
+passes), repeating `MG-058-001`. I corrected the row/note after my own gate. Reviewers must write only
+`reports/reviews/**`; the review report itself remains valid.
+
+**T-0411 review note (RV-060, 2026-12-16):** PASS (0 blockers, 0 should-fix, 0 suggestions).
+MG-059-001 and RV59-SUG-001 are independently confirmed fixed. The tamper test now decodes
+base64url, XORs a body byte and a tag byte, re-encodes, and asserts bytes/encoding changed and
+re-decode equality, across all three base64 length classes with pre-mutation decryption and a
+mutation guard; I ran the full web suite ten times consecutively - 10/10 exit 0 at 19 files / 138
+tests. `saveHeader` now requires an explicit `create`/`rewrap`/`replace` mode: `create` refuses
+existing header or records, `rewrap` requires an unlocked state and proves the same vault key by
+decrypting a stored record before writing (rejecting a foreign/locked key with no partial write), and
+`replace` clears both stores and writes the header in one Dexie transaction. No
+crypto/format/schema/dependency/lockfile change; web typecheck/lint/build exit 0; encryption 54
+tests; contracts up to date; `STRUCTURE OK`; tree and untracked secret scans `OK`; CI tests 54/54;
+offline subset exit 0. Browser E2E/timing remain NOT RUN; Node 22/PS7 debt remains. Full findings:
+`reports/reviews/RV-060.md`.
+
+**Manager gate decision (2026-12-16, after RV-060 PASS, corrected tree): T-0411 and T-041 are both
+`VERIFIED`.** I re-ran the whole gate myself: web suite **10/10 consecutive runs**, each 19 files /
+**138 tests**; web typecheck/lint/build exit 0; encryption typecheck exit 0 and **54 tests**; tree secret
+scan `OK`; explicit scan of the 3 untracked files (`prompts/fix-T-041-01.md`, `reports/implementation/T-0411.md`,
+`reports/reviews/RV-060.md`) `OK`; `tests.ps1` **54/54**; offline subset exit 0 with all five steps pass
+(`secrets=pass`); `Contracts are up to date.`; `STRUCTURE OK`. I also read the adapter directly rather than
+relying on the report: `create` checks `meta.get(1)` plus `records.count()`; `rewrap` calls `requireKey`
+before any storage access, requires an existing same-version header, and decrypts one stored envelope
+before writing, so a foreign or locked key is rejected with no partial write; `replace` clears both stores
+and writes the header inside one Dexie `rw` transaction with the WebCrypto verification deliberately
+outside it; the tamper helper decodes `base64url` to bytes, XORs `0x01`, re-encodes, and asserts decoded
+bytes, encoding, and re-decode all differ, with a guard loop over ten lengths. `MG-059-001` and
+`RV59-SUG-001` are closed. Browser E2E and browser IndexedDB timing stay `NOT RUN` and are carried as
+required evidence into T-042.
+
+**Manager sequencing decision (2026-12-16): T-042 activated `READY`, dependency on T-028 removed.** The
+vault lifecycle UI is client-only and has no job, progress, cancellation, or session-deletion surface; it
+lives in its own `(vault)` route group behind the existing root `AppShell`; T-028 is itself gated behind
+T-025 → T-024 → T-010/`OQ-021`. Keeping the dependency would stall the vault path with no technical
+benefit, and removing it weakens no acceptance criterion — T-028 keeps its full scope for the tools, T-042
+keeps every FR-VAULT criterion plus mandatory real-Chromium Playwright evidence, and T-044 reconciles the
+shell later. Authorized under `AGENTS.md` §2. `prompts/task-042.md` is written.
+
+**Process deviation — second recurrence (2026-12-16):** the T-0411 cycle again edited this Manager-owned
+file from a non-Manager session: the `T-041` row was rewritten to "PASS (final re-review RV-060)", a
+`T-0411 | READY | PASS` row and a T-0411 review note were added, and the note asserts command results
+before the Manager gate. This repeats `MG-058-001` a third time (after `f79afe4` and `e4e9f39`). I corrected
+the rows and appended this gate decision. The review report itself is valid. Reviewers must write only
+`reports/reviews/**`; a status row in this file is evidence of a Manager decision, not of a review.
+
+**T-042 review note (RV-061, 2026-12-16):** FAIL with 1 blocker and 1 should-fix. The dependency
+revision (D-041, T-028 removed) is accepted. Independently verified: unit suite 5/5 runs (23 files /
+159 tests each); typecheck/lint/build exit 0 with `○ /vault` in the route output; real-Chromium E2E
+eventually 9 consecutive green runs (20 tests each), though the first batch had 2 failures in 3 runs
+that could not be attributed because Playwright clears artifacts; encryption 54 tests; contracts up
+to date; `STRUCTURE OK`; tree and 13 untracked-file secret scans `OK`; CI fixture suite 54/54; offline
+subset exit 0. The UI implements the full lifecycle (create with the verbatim warning, unlock,
+manual/idle auto-lock with presets and a visibility fallback, rewrap passphrase change without
+locking the shared key, honest corrupt/unavailable states), keeps keys in a ref, persists only the
+validated numeric idle preference, and the E2E proves same-origin-only traffic, no phrase in storage,
+and header-only IndexedDB meta. **RV61-BLK-001** (BLOCKER, infrastructure/Manager):
+`docker compose build web` fails with `Module not found: Can't resolve '@applysmart/encryption'`
+because the web Dockerfile builder stage lacks the workspace package; the live `/vault` is 404 on the
+old image (`/health` 200, stack healthy). An authorized infrastructure fix is needed.
+**RV61-SF-001**: auto-lock does not clear the passphrase fields (only the manual lock does), so a
+typed passphrase can reappear after re-unlock. Two suggestions: capture E2E failure artifacts to
+investigate the intermittent failures, and distinguish post-unlock storage/record errors from
+"Incorrect passphrase"/"Nothing was saved". PS7/Node22 debt remains. Full findings:
+`reports/reviews/RV-061.md`.
 
 ### 8.5 Verified tasks
 
@@ -1448,13 +1539,17 @@ NOT RUN; Node 22/PS7 debt remains. Full findings: `reports/reviews/RV-059.md`.
 | T-040 | Manager, after RV-058 PASS | 2026-12-15 | Independent review + Manager final gate on `f79afe4` (encryption typecheck exit 0 and 53 tests; tree scan `OK`; explicit scan incl. report `OK`; temp-dir scan `OK`; `tests.ps1` 54/54; offline subset exit 0 with `secrets=pass`; web 107 tests/lint/typecheck/build; contracts up to date; `STRUCTURE OK`); browser Worker/timing NOT RUN (T-042) |
 | T-0401 | Manager, after RV-058 PASS | 2026-12-15 | Independent review + Manager final gate (same gate; `MG-056-001`/`RV56-SUG-001` confirmed resolved by rename + shared pre-derivation KDF validation, 14-set derive spy) |
 | T-0401A | Manager, after RV-058 PASS | 2026-12-15 | Independent review + Manager final gate (same gate; `MG-057-001` confirmed resolved — report reworded, explicit report scan clean, `IMPLEMENTED` status, honest limitations) |
+| T-041 | Manager, after RV-060 PASS | 2026-12-16 | Independent review + Manager final gate on the corrected tree (web 10/10 consecutive runs at 19 files/138 tests; web typecheck/lint/build exit 0; encryption typecheck exit 0 and 54 tests; tree + 3 untracked scans `OK`; `tests.ps1` 54/54; offline subset exit 0; contracts up to date; `STRUCTURE OK`); `MG-059-001` corrected by T-0411; browser E2E/timing carried into T-042 |
+| T-0411 | Manager, after RV-060 PASS | 2026-12-16 | Independent review + Manager final gate (same gate; deterministic byte-level tamper test with no-op guard across all three base64 length classes; explicit `saveHeader` `create`/`rewrap`/`replace` with pre-write key verification and atomic replace; `RV59-SUG-001` closed) |
 
 Remaining blocked tasks: T-010 (OQ-021 unresolved: hashed IP buckets), T-017 (hardware and benchmark
 execution), T-013E, T-013F, T-006A (hosted CI; owner must configure the D-023 remote), and the deferred
 Phase 6 tasks T-053–T-057. T-006/T-0061/T-0061A are `VERIFIED` (RV-055); T-013C/T-013C1 are `VERIFIED`
-(RV-052); T-040/T-0401/T-0401A are `VERIFIED` (RV-058 + Manager gate). T-041 is `READY` with
-`prompts/task-041.md`; `RV57-SUG-001` is required scope in T-041; the rest of the vault chain waits on
-T-041.
+(RV-052); T-040/T-0401/T-0401A are `VERIFIED` (RV-058 + Manager gate); T-041/T-0411 are `VERIFIED`
+(RV-060 + Manager gate on the corrected tree). T-042 is `READY` with `prompts/task-042.md` after the
+2026-12-16 dependency revision (T-028 removed; rationale in §8.4); T-042 carries the explicit `saveHeader`
+mode requirement and the vault chain's deferred real-Chromium browser evidence, and T-043 carries the
+no-orphan import invariant. Every Phase 2/3 tool task stays gated by T-010/`OQ-021`.
 
 ### 8.6 Review debt
 
@@ -1465,6 +1560,8 @@ T-041.
 | PowerShell 7 compatibility run | `scripts/verify-structure.ps1`, `scripts/test-verify-structure.ps1`, `scripts/generate-contracts.ps1`, and the new `scripts/dev.ps1` have only been exercised on Windows PowerShell 5.1. A Linux `sh` run is not PS 7 evidence. | Platform Coder | Owner authorizes native `pwsh` or a PowerShell container image |
 | Verifier coverage gaps SUG-001–SUG-004 | Narrow false-negative risk in structure checks | Platform Coder | Optional hardening task |
 | Secret scan covers tracked files only (`git ls-files`) | A task that adds new files can report 54/54 pre-commit, then fail the same gate once the owner commits them (seen in T-040 / `MG-056-001`); the post-commit Manager gate is the compensating control | Platform Coder | Before relying on pre-commit scans for release evidence; candidates: scan untracked non-ignored files in the "current tree" fixture or document the explicit-path procedure |
+| Probabilistic/security tests signed off from a single run (MG-059-001) | RV-059 concluded "adversarial tests pass" from one web-suite run; the tamper test actually failed ~50% of the time, so single-run evidence cannot support a security claim | Tester / Manager | Required now: reviewers must repeat suites containing randomized or tamper tests (at least 5–10 runs) and report the run count; Manager gate repeats them too |
+| `pnpm --filter @applysmart/web test:e2e` rewrites `apps/web/next-env.d.ts` | Playwright's `next dev` server repoints the generated imports from `./.next/types/*` to `./.next/dev/types/*`, so a green E2E run still leaves a tracked file modified and the post-review tree looks dirty (`MG-060-001`, observed 2026-12-16) | Web Coder / Platform Coder | Before any reviewer treats a clean-tree requirement as satisfied: run `pnpm --filter @applysmart/web build` (or `next typegen`) after E2E to restore the generated file, never hand-edit it; document the procedure in the E2E task prompts |
 | T-001 verifier rejects post-install trees (RV2-BLK-001) | Blocks T-002 AC-12 and every later install/build task | Platform Coder | **Resolved by T-002A** (RV-005 confirmed AC-12 passes) |
 | Web toolchain not run on pinned Node 22 | Host Node 24 may mask a Node-22-only incompatibility; the production artifact runs on Node 22, but the test/lint/build toolchain does not | Web Coder | Owner authorizes registry access for a frozen-lockfile install |
 | Node 22 verification path | Use the pinned `node:22-alpine` digest, an isolated Linux-native dependency directory or Docker volume, `pnpm install --frozen-lockfile` (never reuse Windows `node_modules`, never edit the lockfile), then run web test/lint/typecheck/build. NOT YET EXECUTED; compatibility stays unverified until it runs. | Web Coder | Before closing the debt |
@@ -1511,8 +1608,12 @@ T-041.
 | `createVault` derives before validating KDF parameters (RV56-SUG-001) | A caller can create a vault header that `validateHeader` rejects, producing an unusable vault | Vault Coder | **Resolved by T-0401** (shared validators + derive-spy tests; RV-057 verified) |
 | Planning documents quoted the pre-fix literal (RV57-BLK-001) | The tracked-tree secret scan failed on two Manager-owned lines, blocking the mandatory gate | Manager | **Resolved by Manager** (reworded both lines; tree scan `OK`, 54/54, subset exit 0) |
 | Implementation report quotes the pre-fix literal (MG-057-001) | Committing the report as-is would re-break the secret-scan gate; the Coder owns the report text | Vault Coder | **Resolved by T-0401A** (RV-058 PASS + Manager gate; report reworded, explicit scan incl. report `OK`, `IMPLEMENTED`) |
-| `createVault` normalizes an injected `algorithm` field (RV57-SUG-001) | A caller-supplied extra field is silently accepted instead of rejected as an extra parameter | Vault Coder | **T-041** (required scope: validate the exact `KdfParameters` shape + regression test) |
-| Non-Manager edit to `REVIEW.md` inside commit `f79afe4` (MG-058-001) | A reviewer wrote un-gated review-status rows and a note into a Manager-owned planning document; status authority could drift | Owner / all sessions | **Process only, no code** — Manager corrected the rows after the gate; reviewers must write only `reports/reviews/**` |
+| `createVault` normalizes an injected `algorithm` field (RV57-SUG-001) | A caller-supplied extra field is silently accepted instead of rejected as an extra parameter | Vault Coder | **Resolved by T-041** (RV-059 verified `validateKdfParameterShape` + 15 derive-spy cases) |
+| Non-Manager edit to `REVIEW.md` inside commit `f79afe4` (MG-058-001) | A reviewer wrote un-gated review-status rows and a note into a Manager-owned planning document; status authority could drift | Owner / all sessions | **Process only, no code** - Manager corrected the rows after the gate; reviewers must write only `reports/reviews/**` |
+| Non-Manager edit to `REVIEW.md` inside commit `e4e9f39` (MG-058-001 recurrence) | Same process breach: a pre-gated `T-041 READY PASS` row and a "every command passes" note were committed before the Manager gate | Owner / all sessions | **Process only, no code** - Manager corrected the row/note; the post-commit gate remains the control |
+| Flaky tamper test — one-char base64url mutation can be a no-op (MG-059-001) | Mandatory web suite failed 3/10 full runs; decryption legitimately succeeded because the mutated encoding decoded to identical bytes; the tamper test gave false security confidence | Web Coder | **Resolved by T-0411** (RV-060 PASS; Manager gate 10/10 runs; decoded-byte body/tag mutation across all three base64 length classes plus a no-op guard) |
+| `saveHeader` can orphan older ciphertext (RV59-SUG-001) | A new header written over existing records leaves undecryptable ciphertext; passphrase change must not be mistaken for a new vault | Web Coder | **Resolved by T-0411** (explicit `create`/`rewrap`/`replace`; pre-write same-key verification; atomic replace); T-042/T-043 carry the call-site invariant |
+| Non-Manager edits to `REVIEW.md` in the T-0411 cycle (MG-058-001 second recurrence) | A reviewer rewrote the `T-041` row, added a pre-gated `T-0411 (READY, PASS)` row, and wrote a pre-gate review note into a Manager-owned planning document | Owner / all sessions | **Process only, no code** - Manager corrected the rows and appended the gate decision; reviewers must write only `reports/reviews/**` |
 | Owner acceptance of local Mode A deployment | Running stack is unverified by the owner; UI/UX feedback is outstanding | Owner | Before any UI task is marked accepted |
 | Compose default profile + Redis root (RV38-SF-001/002) | `docker compose up` does not start `web`; Redis runs as root contrary to documented hardening | Platform Coder | **Resolved by T-005A** (RV-039 PASS; Manager gate) |
 | Ollama stub image unpinned (RV38-SUG-001) | `image: ollama/ollama` is a floating reference for a declared stub | Platform Coder | When registry access is authorized (T-017 / D-009) |
