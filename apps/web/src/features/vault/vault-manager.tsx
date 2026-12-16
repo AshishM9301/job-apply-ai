@@ -41,6 +41,19 @@ export function VaultManager({ options }: { options?: VaultSessionOptions } = {}
     setNextConfirmation("");
   }
 
+  const previousStatusRef = useRef<VaultUiState>(session.status);
+
+  useEffect(() => {
+    const previous = previousStatusRef.current;
+    previousStatusRef.current = session.status;
+    // A lock transition from an active session (manual, idle, or pagehide)
+    // drops the fields. The initial loading -> locked read is not a lock event:
+    // clearing there can race with the first phrase typed after render.
+    if (previous === "unlocked" && session.status === "locked") {
+      clearFields();
+    }
+  }, [session.status]);
+
   useEffect(() => {
     statusRef.current?.focus();
   }, [session.status]);
@@ -138,17 +151,17 @@ export function VaultManager({ options }: { options?: VaultSessionOptions } = {}
         </form>
       )}
 
-      {session.status === "unlocked" && session.summary !== null && (
+      {session.status === "unlocked" && (
         <>
           <dl className="grid grid-cols-2 gap-1 rounded border px-3 py-2 text-sm">
             <dt>Created</dt>
-            <dd>{session.summary.createdAt}</dd>
+            <dd>{session.summary?.createdAt ?? "unavailable"}</dd>
             <dt>Format version</dt>
-            <dd>{session.summary.formatVersion}</dd>
+            <dd>{session.summary?.formatVersion ?? "unavailable"}</dd>
             <dt>Key derivation</dt>
-            <dd>{session.summary.kdfSummary}</dd>
+            <dd>{session.summary?.kdfSummary ?? "unavailable"}</dd>
             <dt>Encrypted records</dt>
-            <dd>{session.summary.recordCount}</dd>
+            <dd>{session.summary?.recordCount ?? "unavailable"}</dd>
           </dl>
 
           <label htmlFor="vault-idle">Auto-lock after</label>

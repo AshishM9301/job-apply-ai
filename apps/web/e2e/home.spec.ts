@@ -1,6 +1,18 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 
 const ORIGIN = "http://127.0.0.1:3100";
+
+/** Cold `next dev` compiles the tRPC health route on first use. Wait for that
+ * specific response instead of a fixed UI duration (RV61-SUG-001 attribution). */
+function waitForHealthResponse(page: Page) {
+  return page.waitForResponse(
+    (response) =>
+      response.url().includes("/api/trpc/") &&
+      response.url().includes("health") &&
+      response.ok(),
+    { timeout: 60_000 },
+  );
+}
 
 test("home page loads with a visible heading and no console errors", async ({
   page,
@@ -12,7 +24,9 @@ test("home page loads with a visible heading and no console errors", async ({
     }
   });
 
+  const health = waitForHealthResponse(page);
   await page.goto("/");
+  await health;
   await expect(
     page.getByRole("heading", { level: 1, name: "ApplySmart" }),
   ).toBeVisible();
@@ -74,7 +88,9 @@ test("all network requests are same-origin", async ({ page }) => {
     }
   });
 
+  const health = waitForHealthResponse(page);
   await page.goto("/");
+  await health;
   await expect(page.getByText(/service status: ok/i)).toBeVisible();
 
   expect(externalRequests).toEqual([]);

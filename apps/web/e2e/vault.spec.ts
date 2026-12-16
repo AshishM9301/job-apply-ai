@@ -166,6 +166,29 @@ test("passphrase change rewraps the header and replaces the old phrase", async (
   await unlockInUi(page, PHRASE_B);
 });
 
+test("idle auto-lock clears passphrase fields from the earlier session", async ({ page }) => {
+  await page.goto("/vault");
+  await page.clock.install();
+  await expect(page.getByRole("heading", { name: "Create your vault" })).toBeVisible();
+  await page.getByLabel("New passphrase").fill(PHRASE_A);
+  await page.getByLabel("Confirm passphrase").fill(PHRASE_A);
+  await page.getByRole("button", { name: "Create vault" }).click();
+  await expect(page.getByRole("heading", { name: "Vault unlocked" })).toBeVisible({
+    timeout: 30_000,
+  });
+
+  await page.getByLabel("New passphrase", { exact: true }).fill(PHRASE_B);
+  await page.getByLabel("Confirm new passphrase", { exact: true }).fill(PHRASE_B);
+  await page.clock.fastForward(10 * 60_000);
+  await expect(page.getByRole("heading", { name: "Unlock your vault" })).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText("Vault locked after inactivity.");
+  expect(await page.getByLabel("Passphrase").inputValue()).toBe("");
+
+  await unlockInUi(page, PHRASE_A);
+  expect(await page.getByLabel("New passphrase", { exact: true }).inputValue()).toBe("");
+  expect(await page.getByLabel("Confirm new passphrase", { exact: true }).inputValue()).toBe("");
+});
+
 test("no destructive vault control is exposed in T-042", async ({ page }) => {
   await createVaultInUi(page);
   for (const pattern of [/delete/i, /replace/i, /import/i, /export/i, /clear/i]) {

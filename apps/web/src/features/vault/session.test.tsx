@@ -46,6 +46,13 @@ function submit(buttonName: string): void {
   fireEvent.submit(button.closest("form")!);
 }
 
+/** Flush pending passive effects (e.g. auto-lock listener attachment). */
+async function flushEffects(): Promise<void> {
+  await act(async () => {
+    await Promise.resolve();
+  });
+}
+
 async function seedRawHeader(name: string, value: unknown): Promise<void> {
   const adapter = createVaultAdapter(name);
   await adapter.listRecords(); // initialize the v1 stores
@@ -237,6 +244,7 @@ describe("vault lifecycle UI", () => {
     fillCreate();
     submit("Create vault");
     await screen.findByRole("heading", { name: "Vault unlocked" });
+    await flushEffects(); // ensure auto-lock listeners are attached
     vi.useFakeTimers();
     act(() => {
       fireEvent.pointerDown(document); // schedule the timeout under fake timers
@@ -269,6 +277,7 @@ describe("vault lifecycle UI", () => {
     await screen.findByRole("heading", { name: "Vault unlocked" });
 
     fireEvent.change(screen.getByLabelText("Auto-lock after"), { target: { value: "1" } });
+    await flushEffects(); // ensure auto-lock listeners are attached
     vi.useFakeTimers();
     act(() => {
       fireEvent.pointerDown(document); // reschedule at 1 minute under fake timers
@@ -291,6 +300,7 @@ describe("vault lifecycle UI", () => {
     fillCreate();
     submit("Create vault");
     await screen.findByRole("heading", { name: "Vault unlocked" });
+    await flushEffects(); // ensure auto-lock listeners are attached
     vi.useFakeTimers();
     act(() => {
       fireEvent.pointerDown(document);
@@ -312,6 +322,7 @@ describe("vault lifecycle UI", () => {
     fillCreate();
     submit("Create vault");
     await screen.findByRole("heading", { name: "Vault unlocked" });
+    await flushEffects(); // ensure auto-lock listeners are attached
     vi.useFakeTimers();
     act(() => {
       fireEvent.pointerDown(document); // schedule a fake timer before unmount
@@ -405,4 +416,67 @@ describe("vault lifecycle UI", () => {
     fireEvent.click(screen.getByRole("button", { name: "Lock vault" }));
     expect(await screen.findByRole("status")).toHaveTextContent("Vault locked.");
   });
+
+  it("idle auto-lock clears the change form and the unlock field", async () => {
+    const name = uniqueName("idle-clear");
+    renderVault(name);
+    await screen.findByRole("heading", { name: "Create your vault" });
+    fillCreate();
+    submit("Create vault");
+    await screen.findByRole("heading", { name: "Vault unlocked" });
+
+    fireEvent.change(screen.getByLabelText("New passphrase", { exact: true }), {
+      target: { value: PHRASE_B },
+    });
+    fireEvent.change(screen.getByLabelText("Confirm new passphrase"), {
+      target: { value: PHRASE_B },
+    });
+    await flushEffects(); // ensure auto-lock listeners are attached
+    vi.useFakeTimers();
+    act(() => {
+      fireEvent.pointerDown(document);
+    });
+    act(() => {
+      vi.advanceTimersByTime(10 * 60_000);
+    });
+    expect(screen.getByRole("heading", { name: "Unlock your vault" })).toBeTruthy();
+    expect((screen.getByLabelText("Passphrase") as HTMLInputElement).value).toBe("");
+
+    vi.useRealTimers();
+    fireEvent.change(screen.getByLabelText("Passphrase"), {
+      target: { value: PHRASE_A },
+    });
+    submit("Unlock vault");
+    await screen.findByRole("heading", { name: "Vault unlocked" });
+    expect(
+      (screen.getByLabelText("New passphrase", { exact: true }) as HTMLInputElement).value,
+    ).toBe("");
+    expect((screen.getByLabelText("Confirm new passphrase") as HTMLInputElement).value).toBe(
+      "",
+    );
+  });
+
+  it("manual lock clears passphrase fields typed into the change form", async () => {
+    const name = uniqueName("manual-clear");
+    renderVault(name);
+    await screen.findByRole("heading", { name: "Create your vault" });
+    fillCreate();
+    submit("Create vault");
+    await screen.findByRole("heading", { name: "Vault unlocked" });
+
+    fireEvent.change(screen.getByLabelText("New passphrase", { exact: true }), {
+      target: { value: PHRASE_B },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Lock vault" }));
+    await screen.findByRole("heading", { name: "Unlock your vault" });
+    fireEvent.change(screen.getByLabelText("Passphrase"), {
+      target: { value: PHRASE_A },
+    });
+    submit("Unlock vault");
+    await screen.findByRole("heading", { name: "Vault unlocked" });
+    expect(
+      (screen.getByLabelText("New passphrase", { exact: true }) as HTMLInputElement).value,
+    ).toBe("");
+  });
+
 });

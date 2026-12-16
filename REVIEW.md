@@ -371,7 +371,9 @@ proposal until a reproducible baseline exists and the owner approves the gate.
 | T-0401A | VERIFIED | Independent QA + Manager gate | PASS (RV-058; gate on `f79afe4`) | 2026-12-15 | `reports/reviews/RV-058.md` |
 | T-041 | VERIFIED | Independent QA + Manager gate | PASS (RV-060 after T-0411; gate on corrected tree) | 2026-12-16 | `reports/reviews/RV-060.md` (prior: `RV-059.md`; gate FAIL `MG-059-001`) |
 | T-0411 | VERIFIED | Independent QA + Manager gate | PASS (RV-060; gate on corrected tree) | 2026-12-16 | `reports/reviews/RV-060.md` |
-| T-042 | READY | Independent QA | FAIL (RV61-BLK-001 deployment; RV61-SF-001) | 2026-12-16 | `reports/reviews/RV-061.md` |
+| T-042 | BLOCKED | Independent QA | FAIL (RV-061: 1 blocker, 1 should-fix, 2 suggestions) | 2026-12-16 | `reports/reviews/RV-061.md` |
+| T-005B | READY | - | - (`RV61-BLK-001`: web image build context) | 2026-12-16 | `prompts/task-005B.md` |
+| T-0421 | READY | Independent QA | PASS | 2026-12-16 | `reports/reviews/RV-062.md` |
 | T-024-T-057 | TODO/BLOCKED | - | - | - | - |
 
 **T-001 review note (RV-001, 2026-12-13):** PASS with 5 non-blocking suggestions
@@ -1488,6 +1490,50 @@ investigate the intermittent failures, and distinguish post-unlock storage/recor
 "Incorrect passphrase"/"Nothing was saved". PS7/Node22 debt remains. Full findings:
 `reports/reviews/RV-061.md`.
 
+**Manager decision (2026-12-16, after RV-061 FAIL, HEAD `d7cac3e`): T-042 is `BLOCKED`; the work splits into
+two narrow tasks, both `READY`.** My own gate on `d7cac3e` reproduced the code/test evidence: web unit
+5/5 consecutive runs at 23 files / 159 tests, typecheck/lint/build exit 0 (`○ /vault` in the route table),
+real-Chromium E2E 3/3 runs at 20 tests each (RV-061's earlier batch had 2 unattributed failures, kept in
+T-0421), encryption 54 tests, tree and explicit untracked secret scans `OK`, CI 54/54, offline subset exit
+0, contracts up to date, `STRUCTURE OK`. The deployment gate failed, and I reproduced it rather than trusting the
+review: `docker compose build web` exits 1 with `Turbopack build failed with 2 errors: Module not found:
+Can't resolve '@applysmart/encryption'`, because `apps/web/Dockerfile` copies only `apps/web/package.json`
+in the deps stage and only `apps/web` plus `tsconfig.base.json` in the builder stage; the workspace package
+is TypeScript source (`"exports": "./src/index.ts"`), so it must be present in both stages, together with
+its `hash-wasm` dependency resolution. That file is outside T-042's allowed paths, so it becomes **T-005B**
+(Platform Coder, `prompts/task-005B.md`): fix the build context without touching Compose, the base image,
+the non-root runner, the healthcheck, or the published port, and prove `/health` 200 + `/vault` 200 from a
+rebuilt image. The code findings become **T-0421** (Web Coder, `prompts/fix-T-042-01.md`): `RV61-SF-001`
+(auto-lock must clear every passphrase field, not only the manual button), `RV61-SUG-002` (a persisted
+create followed by a failed summary must not say "Nothing was saved" and must not zeroize the key; a
+correct unlock with a failed summary must not say "Incorrect passphrase"), and `RV61-SUG-001` (E2E failures
+must be attributable — preserve artifacts across runs and run ten consecutive times). T-042 stays `BLOCKED`
+until T-005B and T-0421 land, the stack is redeployed with `/vault` 200, and a new independent review
+confirms the corrections. No gate is waived, no retry is added, and no acceptance criterion is weakened.
+
+**Process deviation — third recurrence (2026-12-16):** the T-042 cycle again wrote this Manager-owned file
+from a non-Manager session (a `T-042 | READY | FAIL` row contradicting itself, plus a review note placed
+before the Manager decision). This repeats `MG-058-001` for the third time (after `f79afe4` and
+`e4e9f39`). I corrected the row and appended this decision. Reviewers must write only
+`reports/reviews/**`; a status row here is evidence of a Manager decision, not of a review.
+
+**T-0421 review note (RV-062, 2026-12-16):** PASS (0 blockers, 0 should-fix, 0 suggestions).
+RV61-SF-001, RV61-SUG-001, and RV61-SUG-002 are independently confirmed fixed. Lock transitions
+(`unlocked -> locked`) from manual, idle, and pagehide now clear every passphrase field (unit +
+browser), while the initial `loading -> locked` read is excluded with a documented race rationale.
+Create/unlock/changePhrase now separate persistence from summary reading: a summary-only failure
+keeps the key and `unlocked` status with a distinct notice, a persist failure reports honestly, and
+unlock maps `E_VAULT_BAD_PASSPHRASE` -> "Incorrect passphrase.", `E_VAULT_FORMAT` -> corrupt, other ->
+generic. E2E artifacts are preserved per run outside the repo, the previously unattributed failure
+was attributed to a cold-start race in the pre-existing home spec and fixed by waiting for the
+specific tRPC health response (no retries or blind timeouts), and I ran ten consecutive E2E runs
+green (21 tests each, 21.3-22.0 s) plus five consecutive unit runs (24 files / 166 tests each);
+typecheck/lint/build exit 0 with `next-env.d.ts` clean; encryption 54, contracts, structure, secret
+scans, CI 54/54, and the offline subset all pass. **RV61-BLK-001 remains open for T-042 as a whole**:
+the web Docker image cannot resolve `@applysmart/encryption` in its builder stage, so `/vault` stays
+404 on the running stack until the authorized T-005B infrastructure fix. Full findings:
+`reports/reviews/RV-062.md`.
+
 ### 8.5 Verified tasks
 
 | Task | Verified by | Date | Basis |
@@ -1543,13 +1589,15 @@ investigate the intermittent failures, and distinguish post-unlock storage/recor
 | T-0411 | Manager, after RV-060 PASS | 2026-12-16 | Independent review + Manager final gate (same gate; deterministic byte-level tamper test with no-op guard across all three base64 length classes; explicit `saveHeader` `create`/`rewrap`/`replace` with pre-write key verification and atomic replace; `RV59-SUG-001` closed) |
 
 Remaining blocked tasks: T-010 (OQ-021 unresolved: hashed IP buckets), T-017 (hardware and benchmark
-execution), T-013E, T-013F, T-006A (hosted CI; owner must configure the D-023 remote), and the deferred
+execution), T-013E, T-013F, T-006A (hosted CI; owner must configure the D-023 remote), T-042 (RV-061 FAIL:
+`RV61-BLK-001` web-image build context + `RV61-SF-001`; corrections T-005B and T-0421), and the deferred
 Phase 6 tasks T-053–T-057. T-006/T-0061/T-0061A are `VERIFIED` (RV-055); T-013C/T-013C1 are `VERIFIED`
 (RV-052); T-040/T-0401/T-0401A are `VERIFIED` (RV-058 + Manager gate); T-041/T-0411 are `VERIFIED`
-(RV-060 + Manager gate on the corrected tree). T-042 is `READY` with `prompts/task-042.md` after the
-2026-12-16 dependency revision (T-028 removed; rationale in §8.4); T-042 carries the explicit `saveHeader`
-mode requirement and the vault chain's deferred real-Chromium browser evidence, and T-043 carries the
-no-orphan import invariant. Every Phase 2/3 tool task stays gated by T-010/`OQ-021`.
+(RV-060 + Manager gate on the corrected tree). T-005B and T-0421 are `READY` with `prompts/task-005B.md`
+and `prompts/fix-T-042-01.md`; both must land, the stack must be redeployed with `/vault` 200, and a new
+independent review must confirm the corrections before T-042 can be accepted. T-042 carries the vault
+chain's browser evidence and T-043 carries the no-orphan import invariant. Every Phase 2/3 tool task stays
+gated by T-010/`OQ-021`.
 
 ### 8.6 Review debt
 
@@ -1562,6 +1610,8 @@ no-orphan import invariant. Every Phase 2/3 tool task stays gated by T-010/`OQ-0
 | Secret scan covers tracked files only (`git ls-files`) | A task that adds new files can report 54/54 pre-commit, then fail the same gate once the owner commits them (seen in T-040 / `MG-056-001`); the post-commit Manager gate is the compensating control | Platform Coder | Before relying on pre-commit scans for release evidence; candidates: scan untracked non-ignored files in the "current tree" fixture or document the explicit-path procedure |
 | Probabilistic/security tests signed off from a single run (MG-059-001) | RV-059 concluded "adversarial tests pass" from one web-suite run; the tamper test actually failed ~50% of the time, so single-run evidence cannot support a security claim | Tester / Manager | Required now: reviewers must repeat suites containing randomized or tamper tests (at least 5–10 runs) and report the run count; Manager gate repeats them too |
 | `pnpm --filter @applysmart/web test:e2e` rewrites `apps/web/next-env.d.ts` | Playwright's `next dev` server repoints the generated imports from `./.next/types/*` to `./.next/dev/types/*`, so a green E2E run still leaves a tracked file modified and the post-review tree looks dirty (`MG-060-001`, observed 2026-12-16) | Web Coder / Platform Coder | Before any reviewer treats a clean-tree requirement as satisfied: run `pnpm --filter @applysmart/web build` (or `next typegen`) after E2E to restore the generated file, never hand-edit it; document the procedure in the E2E task prompts |
+| Playwright deletes `test-results` at the start of every run | An intermittent failure cannot be attributed after the fact, so a flaky security/UX flow can be signed off as green on rerun (`RV61-SUG-001`) | Web Coder / Tester | Required in T-0421 and future E2E tasks: copy `test-results` to a stable external directory per run (or set a per-run `outputDir`) before the next run starts; report failing test names, traces, and durations |
+| Docker image build context is untested by the CI subset | The offline subset never builds the web image, so adding the first workspace dependency (`@applysmart/encryption`) silently broke `docker compose build web` until deployment (`RV61-BLK-001`) | Platform Coder | Candidate for T-006A/CI: a cached, network-free `docker build` smoke stage, or a static check that every `@applysmart/*` dependency of `apps/web` is copied by `apps/web/Dockerfile` |
 | T-001 verifier rejects post-install trees (RV2-BLK-001) | Blocks T-002 AC-12 and every later install/build task | Platform Coder | **Resolved by T-002A** (RV-005 confirmed AC-12 passes) |
 | Web toolchain not run on pinned Node 22 | Host Node 24 may mask a Node-22-only incompatibility; the production artifact runs on Node 22, but the test/lint/build toolchain does not | Web Coder | Owner authorizes registry access for a frozen-lockfile install |
 | Node 22 verification path | Use the pinned `node:22-alpine` digest, an isolated Linux-native dependency directory or Docker volume, `pnpm install --frozen-lockfile` (never reuse Windows `node_modules`, never edit the lockfile), then run web test/lint/typecheck/build. NOT YET EXECUTED; compatibility stays unverified until it runs. | Web Coder | Before closing the debt |
@@ -1615,6 +1665,10 @@ no-orphan import invariant. Every Phase 2/3 tool task stays gated by T-010/`OQ-0
 | `saveHeader` can orphan older ciphertext (RV59-SUG-001) | A new header written over existing records leaves undecryptable ciphertext; passphrase change must not be mistaken for a new vault | Web Coder | **Resolved by T-0411** (explicit `create`/`rewrap`/`replace`; pre-write same-key verification; atomic replace); T-042/T-043 carry the call-site invariant |
 | Non-Manager edits to `REVIEW.md` in the T-0411 cycle (MG-058-001 second recurrence) | A reviewer rewrote the `T-041` row, added a pre-gated `T-0411 (READY, PASS)` row, and wrote a pre-gate review note into a Manager-owned planning document | Owner / all sessions | **Process only, no code** - Manager corrected the rows and appended the gate decision; reviewers must write only `reports/reviews/**` |
 | Owner acceptance of local Mode A deployment | Running stack is unverified by the owner; UI/UX feedback is outstanding | Owner | Before any UI task is marked accepted |
+| Web production image omits workspace packages (RV61-BLK-001) | The image builder copies only `apps/web`, so any workspace dependency (`@applysmart/encryption` today) breaks `docker compose build web` and blocks deployment of features that already pass every code gate | Platform Coder | **T-005B** (`prompts/task-005B.md`; add workspace manifests/sources to the deps and builder stages; prove `/vault` 200 from a rebuilt image) |
+| Auto-lock leaves passphrase fields populated (RV61-SF-001) | A phrase typed before idle/pagehide auto-lock reappears in the inputs after re-unlock; UI state leaks into the next session | Web Coder | **T-0421** (`prompts/fix-T-042-01.md`; clear on every transition into `locked`; unit + browser regression) |
+| Post-persist/post-unlock errors are mislabelled (RV61-SUG-002) | A created-but-unloadable vault reports "Nothing was saved" and zeroizes a valid key; a correct unlock with a broken summary reports "Incorrect passphrase" | Web Coder | **T-0421** (required carry; split persist/summary failures with distinct safe messages and tests) |
+| E2E failures cannot be attributed (RV61-SUG-001) | Playwright clears `test-results` per run, so the reviewer saw 2 failures in 3 runs and 9 consecutive passes afterwards with no failing test name — a determinism claim that cannot be audited | Web Coder | **T-0421** (required carry; preserve artifacts across runs, ten consecutive runs, root-cause or evidenced environment explanation; no retries) |
 | Compose default profile + Redis root (RV38-SF-001/002) | `docker compose up` does not start `web`; Redis runs as root contrary to documented hardening | Platform Coder | **Resolved by T-005A** (RV-039 PASS; Manager gate) |
 | Ollama stub image unpinned (RV38-SUG-001) | `image: ollama/ollama` is a floating reference for a declared stub | Platform Coder | When registry access is authorized (T-017 / D-009) |
 | RV12-SUG-001–004 | Fixtures location (accepted), report wording, doc/field mismatch, image freshness | AI/Contracts Coder | **Resolved by T-007A** (RV-013 confirmed; SUG-001 accepted) |

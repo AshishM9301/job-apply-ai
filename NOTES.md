@@ -27,14 +27,14 @@ board remains unchanged until the Manager records it.
 
 | Status | Count |
 |---|---:|
-| `READY` | 1 |
+| `READY` | 2 |
 | `TODO` | 26 |
-| `BLOCKED` | 10 |
+| `BLOCKED` | 11 |
 | `IN_PROGRESS` | 0 |
 | `IMPLEMENTED` | 0 |
 | `IN_REVIEW` | 0 |
 | `VERIFIED` | 49 |
-| **Total** | **86** |
+| **Total** | **88** |
 
 ### Phase summary
 
@@ -76,33 +76,39 @@ gates model-dependent quality work. Tool tasks depend on the relevant evaluation
 the harness. T-014A (native Windows Ollama, D-040) precedes T-017 so real-model runs use the owner's
 existing engine and models.
 
-**Current bottleneck:** T-042 (vault lifecycle UI and auto-lock) is `READY` with `prompts/task-042.md`.
-T-041 and T-0411 closed on 2026-12-16: RV-060 PASS (0 blockers, 0 should-fix, 0 suggestions) after the
-T-0411 correction, and the Manager gate on the corrected tree passed every item — web suite **10/10
-consecutive runs** at 19 files / **138 tests**, web typecheck/lint/build exit 0, encryption typecheck exit 0
-and **54 tests**, tree secret scan `OK`, explicit scan of the 3 untracked files `OK`, `tests.ps1` 54/54,
-offline subset exit 0 with `secrets=pass`, contracts up to date, `STRUCTURE OK`. `MG-059-001` (the tamper
-test mutated only the final base64url character, which can be a no-op) and `RV59-SUG-001` (`saveHeader`
-could overwrite the header while older records remained) are both fixed: the tamper test now flips decoded
-ciphertext body/tag bytes across all three base64 length classes with a no-op guard, and `saveHeader`
-requires explicit `create`/`rewrap`/`replace` modes with pre-write key verification and an atomic replace.
+**Current bottleneck:** T-042 (vault lifecycle UI) is implemented at `d7cac3e` but `BLOCKED` by RV-061,
+and two corrections are now `READY`: **T-005B** (Platform: the web production image cannot build because
+`apps/web/Dockerfile` does not copy the `@applysmart/encryption` workspace package, so `/vault` cannot be
+deployed) and **T-0421** (Web: clear passphrase fields on every lock transition, report
+post-persist/post-unlock storage errors honestly, and make the browser suite attributable). The reviewer's
+code evidence is otherwise green (23 files / 159 unit tests ×5, `/vault` in the build route table, 20
+real-Chromium E2E tests, all repository gates), so this is a narrow correction cycle, not a redesign.
+T-041/T-0411 closed `VERIFIED` on 2026-12-16 (RV-060 PASS; gate: 10/10 web runs at 138 tests, encryption 54,
+scans `OK`, CI 54/54, offline subset exit 0, contracts up to date, `STRUCTURE OK`), and `MG-059-001` /
+`RV59-SUG-001` are fixed (decoded-byte tamper test with a no-op guard across all three base64 length
+classes; explicit `saveHeader` `create`/`rewrap`/`replace` with pre-write key verification and an atomic
+replace).
 
-**Manager sequencing decision (2026-12-16):** T-042 no longer depends on T-028. The vault lifecycle UI is
-client-only and has no job, progress, cancellation, or session-deletion surface (T-028's scope); it lives in
-an independent `(vault)` route group behind the existing root `AppShell`; and T-028 is itself gated behind
-T-025 → T-024 → T-010/`OQ-021`, so the dependency would stall the vault path with no technical benefit. No
-acceptance criterion is weakened: T-028 keeps its full scope for the tools, T-042's criteria and browser
-evidence are unchanged, and T-044 owns the later shell reconciliation. Authorized under `AGENTS.md` §2
-(Manager owns sequencing and may authorize a dependency in writing).
+**Manager sequencing decision (2026-12-16, D-041):** T-042 does not depend on T-028. The vault lifecycle UI
+is client-only and has no job, progress, cancellation, or session-deletion surface; it lives in an
+independent `(vault)` route group behind the existing root `AppShell`; and T-028 is itself gated behind
+T-025 → T-024 → T-010/`OQ-021`. No acceptance criterion is weakened: T-028 keeps its full scope for the
+tools, T-042's criteria and browser evidence are unchanged, and T-044 owns the later shell reconciliation.
 
-Every Phase 2/3 tool task remains gated by T-010 on `OQ-021`, so T-042 is the only executable task.
-T-040/T-0401/T-0401A are `VERIFIED` (RV-058; gate on `f79afe4`); T-013C/T-013C1 (RV-052), T-012 (RV-050),
-T-018 (RV-049), T-014A (RV-046), and T-006/T-0061/T-0061A (RV-055) are `VERIFIED`. Hosted CI (`T-006A`)
-stays `BLOCKED` on the D-023 remote and OQ-013. The first complete mock slice remains gated by T-010 →
-T-024 → T-026 → T-030, then T-025/T-028/T-029 → T-039.
+Every Phase 2/3 tool task remains gated by T-010 on `OQ-021`, so T-005B and T-0421 are the only executable
+tasks. T-040/T-0401/T-0401A are `VERIFIED` (RV-058; gate on `f79afe4`); T-013C/T-013C1 (RV-052),
+T-012 (RV-050), T-018 (RV-049), T-014A (RV-046), and T-006/T-0061/T-0061A (RV-055) are `VERIFIED`. Hosted CI
+(`T-006A`) stays `BLOCKED` on the D-023 remote and OQ-013. The first complete mock slice remains gated by
+T-010 → T-024 → T-026 → T-030, then T-025/T-028/T-029 → T-039.
 
-### Local deployment status (2026-12-15)
+### Local deployment status (2026-12-15; T-042 redeploy blocked 2026-12-16)
 
+- **2026-12-16 (T-042 cycle):** no redeploy happened. The running Mode A stack is still healthy
+  (`web`, `ai`, `redis`; `/health` 200) but serves the pre-T-042 image: `/vault` returns 404.
+  `docker compose config --quiet` exits 0; `docker compose build web` exits 1 with
+  `Module not found: Can't resolve '@applysmart/encryption'` because the Dockerfile does not copy the
+  workspace package (RV61-BLK-001). Fix task **T-005B** (`prompts/task-005B.md`) owns the build context
+  and the redeploy; T-042 stays `BLOCKED` until then.
 - **Mode A (mock)** is running for owner testing: `web`, `ai`, `redis` healthy; web
   `http://127.0.0.1:3000` (`/health` 200, `/intake` 200); AI internal health 200; Redis authenticated
   `PONG`; only host port 3000 published; restart counts all 0.
@@ -539,6 +545,40 @@ implement the evaluation infrastructure itself and are verified by their own met
   no Docker socket, no real secret, no payload logs.
 - **Performance:** Record startup time; no product claim.
 - **Deliverables:** Corrected Compose/README, `reports/implementation/T-005A.md`.
+
+#### T-005B — Web production image build context includes workspace packages
+
+- **Status:** `READY`
+- **Prompt:** `prompts/task-005B.md`
+- **Source finding:** `RV61-BLK-001` (BLOCKER — the web image cannot be built, so T-042 cannot be
+  deployed; out of T-042's allowed files)
+- **Dependencies:** T-005A (`VERIFIED`), T-042 implementation at `d7cac3e` (the first web consumer of a
+  workspace package)
+- **Implementation:** pending
+- **Review:** pending
+- **Objective:** Make `apps/web/Dockerfile` build a production image that includes the workspace package
+  `@applysmart/encryption`, so `docker compose up -d --build web` serves `/vault`.
+- **Requirements:** NFR-DEV-001/002, NFR-SEC-005, NFR-SEC-007; `ARCHITECTURE.md` §15.2
+- **Scope:** `apps/web/Dockerfile` (copy workspace manifests and sources; keep the digest-pinned base
+  image, non-root runner, standalone output, healthcheck); optional `.dockerignore` limited to build
+  performance; `reports/implementation/T-005B.md`.
+- **Allowed paths:** `apps/web/Dockerfile`, `.dockerignore` (create only if needed),
+  `reports/implementation/T-005B.md`
+- **Out of scope:** `docker-compose.yml` and all other Compose/override files, base-image or dependency
+  changes, `--no-frozen-lockfile`, publishing any additional port, `USER root`, healthcheck weakening,
+  application code, lockfile changes, planning documents.
+- **Acceptance criteria:** `docker compose config --quiet` exit 0; `docker compose build web` exit 0 with
+  no registry pull beyond already-cached layers; `docker compose up -d web` leaves `web` healthy with
+  restart count 0 and only `127.0.0.1:3000` published; `/health` 200 and `/vault` 200; the standalone
+  bundle resolves the encryption dependency chain (`hash-wasm` present in the runtime image); the
+  `web`/`ai`/`redis` stack stays healthy and unrelated services are not rebuilt unnecessarily.
+- **Required tests:** compose config; image build; container health; `/health` and `/vault` status;
+  runtime dependency presence check; `scripts/ci/secret-scan.ps1` (tree + untracked);
+  `scripts/ci/tests.ps1` 54/54; offline subset; `STRUCTURE OK`.
+- **Privacy/security:** No secrets in build args/layers; keep non-root, digest-pinned base, single
+  published loopback port, unchanged healthcheck; no debug tooling left in the image.
+- **Performance:** Record build time and image size delta; no benchmark requirement.
+- **Deliverables:** Corrected Dockerfile (and optional `.dockerignore`), `reports/implementation/T-005B.md`.
 
 #### T-006 — CI baseline and dependency/security scanning
 
@@ -2236,10 +2276,26 @@ implement the evaluation infrastructure itself and are verified by their own met
 
 #### T-042 — Vault lifecycle UI and auto-lock
 
-- **Status:** `READY` (activated 2026-12-16 after T-041/T-0411 closed `VERIFIED`)
-- **Prompt:** `prompts/task-042.md`
-- **Implementation:** pending
-- **Review:** pending
+- **Status:** `BLOCKED` (RV-061 FAIL: `RV61-BLK-001` deployment blocker + `RV61-SF-001`; corrections
+  T-005B for the image build context and T-0421 for the UI/E2E findings)
+- **Prompt:** `prompts/task-042.md`; corrections `prompts/task-005B.md` and `prompts/fix-T-042-01.md`
+- **Implementation:** `reports/implementation/T-042.md` (commit `d7cac3e`; status PARTIAL)
+- **Review:** `reports/reviews/RV-061.md` (FAIL; 1 blocker, 1 should-fix, 2 suggestions)
+- **Manager gate note (2026-12-16):** independently reproduced the code/test gates on HEAD `d7cac3e`:
+  web unit suite 5/5 consecutive runs at 23 files / **159 tests**; web typecheck/lint/build exit 0 with
+  `○ /vault` in the route table; real-Chromium E2E 3/3 consecutive runs at **20 tests** each (my batch
+  was green; RV-061's earlier batch had 2 unattributed failures and 9 green runs afterwards — kept as
+  T-0421 required scope); encryption typecheck exit 0 and **54 tests**; tree and explicit untracked
+  secret scans `OK`; CI fixtures **54/54**; offline subset exit 0 (`secrets=pass`); contracts up to
+  date; `STRUCTURE OK`. The mandatory deployment gate fails: `docker compose build web` exits 1 with
+  `Turbopack build failed with 2 errors: Module not found: Can't resolve '@applysmart/encryption'`
+  because `apps/web/Dockerfile` copies only `apps/web` in the deps and builder stages, so the
+  `@applysmart/encryption` workspace package (TS source via `exports`) is absent from the image build
+  context. The running Mode A stack is healthy but serves the pre-T-042 image (`/health` 200,
+  `/vault` 404). This is an infrastructure gap, not a T-042 code defect, so it is split into **T-005B**
+  (Platform: web image build context). The code findings are split into **T-0421** (auto-lock must clear
+  passphrase fields; honest post-persist/post-unlock error states; E2E failure attribution). T-042 is not
+  `VERIFIED`.
 - **Dependency revision (2026-12-16, Manager):** T-028 is removed from this task's dependencies. Rationale:
   the vault lifecycle UI is client-only and has no job, progress, cancellation, or session-deletion surface
   (T-028's scope); it lives in an independent `(vault)` route group behind the existing root `AppShell`;
@@ -2276,6 +2332,42 @@ implement the evaluation infrastructure itself and are verified by their own met
 - **Performance:** No target; KDF time surfaced.
 - **Deliverables:** Vault UI, tests,
   `reports/implementation/T-042.md`.
+
+#### T-0421 — Vault lifecycle corrections: lock clearing, honest errors, E2E attribution
+
+- **Status:** `READY`
+- **Prompt:** `prompts/fix-T-042-01.md`
+- **Parent:** T-042 (`BLOCKED`; RV-061 FAIL)
+- **Source findings:** `RV61-SF-001` (SHOULD FIX — idle/pagehide auto-lock leaves passphrase fields
+  populated), `RV61-SUG-002` (required carry — post-persist/post-unlock storage errors are reported as
+  "Nothing was saved"/"Incorrect passphrase"), `RV61-SUG-001` (required carry — E2E failures could not be
+  attributed because artifacts are lost between runs)
+- **Implementation:** pending
+- **Review:** pending (must include ten consecutive E2E runs with failure-artifact capture)
+- **Dependencies:** T-042 implementation at `d7cac3e`; T-0411/T-041 (`VERIFIED`)
+- **Objective:** Make auto-lock clear every passphrase field, report storage/summary failures honestly
+  instead of mislabelling them, and make the browser suite attributable and deterministic.
+- **Requirements:** FR-VAULT-003/008/009, NFR-A11Y-001-003, PRIVACY.md §5
+- **Scope:** `apps/web/src/features/vault/**` (session/UI/tests), `apps/web/e2e/vault.spec.ts`,
+  `apps/web/playwright.config.ts` (artifact/output settings only), `reports/implementation/T-0421.md`.
+  No crypto, adapter-mode, schema, dependency, lockfile, Dockerfile, or planning-document change.
+- **Allowed paths:** `apps/web/src/features/vault/**`, `apps/web/e2e/**`,
+  `apps/web/playwright.config.ts`, `reports/implementation/T-0421.md`
+- **Out of scope:** `apps/web/Dockerfile` and deployment (T-005B), `packages/encryption/**`, new features,
+  retries or weakened assertions.
+- **Acceptance criteria:** Idle and pagehide auto-lock clear all phrase/confirmation fields (unit +
+  browser); create after a successful persist but failed summary keeps the vault unlocked and says so;
+  create with a failed persist still says nothing was saved and zeroizes the fresh key; unlock with a
+  correct phrase but failed summary does not claim "Incorrect passphrase"; change-phrase failures are
+  mapped the same way; ten consecutive real-Chromium runs pass with artifacts preserved on any failure;
+  all baselines unchanged.
+- **Required tests:** web unit 5 consecutive runs; web typecheck/lint/build; E2E 10 consecutive runs with
+  failure artifacts kept; encryption 54; CI fixtures 54/54; offline subset; tree + explicit untracked
+  secret scans; contracts; structure; final `next build` to restore `next-env.d.ts` (`MG-060-001`).
+- **Privacy/security:** No phrase/key/plaintext in storage, logs, artifacts, or network; failure artifacts
+  must contain no real data and be stored outside the repository.
+- **Performance:** Informational only.
+- **Deliverables:** Corrected session/UI/tests/config, `reports/implementation/T-0421.md`.
 
 #### T-043 — Vault encrypted import/export and deletion
 

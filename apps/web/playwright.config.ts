@@ -1,6 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const BASE_URL = "http://127.0.0.1:3100";
+// Per-run artifacts: set APPLYSMART_E2E_OUTPUT to an absolute path outside the
+// repository so failures remain attributable between consecutive runs.
+const OUTPUT_DIR = process.env.APPLYSMART_E2E_OUTPUT ?? "test-results";
 
 export default defineConfig({
   testDir: "./e2e",
@@ -12,9 +15,11 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: 0,
   reporter: "list",
+  outputDir: OUTPUT_DIR,
   use: {
     baseURL: BASE_URL,
     trace: "retain-on-failure",
+    screenshot: "only-on-failure",
   },
   projects: [
     {

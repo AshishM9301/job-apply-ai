@@ -195,22 +195,32 @@ export function useVaultSession(options: VaultSessionOptions = {}): VaultSession
       setNotice("Creating your vault…");
       let fresh: VaultState | null = null;
       try {
-        const state = await createVault(phrase, getDerive());
-        fresh = state;
-        await adapter.saveHeader(state.header, { mode: "create" });
-        stateRef.current = state;
-        headerRef.current = state.header;
-        await refreshSummary(state);
-        if (mountedRef.current) {
-          setStatus("unlocked");
-          setNotice("Vault created. It locks again when you leave.");
-        }
-      } catch {
-        // Nothing may be reported as saved unless the header was persisted.
-        if (fresh !== null) lockVault(fresh);
-        if (mountedRef.current) {
-          setError("The vault could not be created. Nothing was saved.");
-          setNotice("");
+        try {
+          const state = await createVault(phrase, getDerive());
+          fresh = state;
+          await adapter.saveHeader(state.header, { mode: "create" });
+          // Persist succeeded: the live key belongs to a stored header and must
+          // never be zeroized, even if reading the summary now fails.
+          stateRef.current = state;
+          headerRef.current = state.header;
+          if (mountedRef.current) {
+            setStatus("unlocked");
+            setNotice("Vault created. It locks again when you leave.");
+          }
+          try {
+            await refreshSummary(state);
+          } catch {
+            if (mountedRef.current) {
+              setNotice("Vault created. The summary could not be read.");
+            }
+          }
+        } catch {
+          // Derivation or persistence failed: nothing was saved.
+          if (fresh !== null) lockVault(fresh);
+          if (mountedRef.current) {
+            setError("The vault could not be created. Nothing was saved.");
+            setNotice("");
+          }
         }
       } finally {
         if (mountedRef.current) setBusy(false);
@@ -237,18 +247,29 @@ export function useVaultSession(options: VaultSessionOptions = {}): VaultSession
       try {
         const state = await unlockVault(phrase, header, getDerive());
         stateRef.current = state;
-        await refreshSummary(state);
         if (mountedRef.current) {
           setStatus("unlocked");
           setNotice("Vault unlocked.");
+        }
+        try {
+          await refreshSummary(state);
+        } catch {
+          if (mountedRef.current) {
+            setNotice("Vault unlocked. The summary could not be read.");
+          }
         }
       } catch (reason) {
         if (mountedRef.current) {
           if (isVaultError(reason) && reason.code === "E_VAULT_FORMAT") {
             setStatus("corrupt");
             setError("The stored vault header could not be read.");
-          } else {
+          } else if (
+            isVaultError(reason) &&
+            reason.code === "E_VAULT_BAD_PASSPHRASE"
+          ) {
             setError("Incorrect passphrase.");
+          } else {
+            setError("The vault could not be unlocked.");
           }
           setNotice("");
         }
@@ -297,25 +318,34 @@ export function useVaultSession(options: VaultSessionOptions = {}): VaultSession
       setError(null);
       setNotice("Changing your passphrase…");
       try {
-        const nextState = await changePassphrase(current, next, getDerive());
-        await adapter.saveHeader(nextState.header, {
-          mode: "rewrap",
-          state: nextState,
-        });
-        // changePassphrase shares the live vaultKey buffer with `current`.
-        // Never lock either state here; just drop the old reference.
-        stateRef.current = nextState;
-        headerRef.current = nextState.header;
-        await refreshSummary(nextState);
-        if (mountedRef.current) {
-          setStatus("unlocked");
-          setNotice("Passphrase changed. Your records are unchanged.");
-        }
-      } catch {
-        // Do not zeroize nextState: it shares the live key with `current`.
-        if (mountedRef.current) {
-          setError("The passphrase could not be changed. The vault is unchanged.");
-          setNotice("");
+        try {
+          const nextState = await changePassphrase(current, next, getDerive());
+          await adapter.saveHeader(nextState.header, {
+            mode: "rewrap",
+            state: nextState,
+          });
+          // changePassphrase shares the live vaultKey buffer with `current`.
+          // Never lock either state here; just drop the old reference.
+          stateRef.current = nextState;
+          headerRef.current = nextState.header;
+          if (mountedRef.current) {
+            setStatus("unlocked");
+            setNotice("Passphrase changed. Your records are unchanged.");
+          }
+          try {
+            await refreshSummary(nextState);
+          } catch {
+            if (mountedRef.current) {
+              setNotice("Passphrase changed. The summary could not be read.");
+            }
+          }
+        } catch {
+          // The re-wrap was not persisted: the previous header stays current.
+          // Do not zeroize nextState: it shares the live key with `current`.
+          if (mountedRef.current) {
+            setError("The passphrase could not be changed. The vault is unchanged.");
+            setNotice("");
+          }
         }
       } finally {
         if (mountedRef.current) setBusy(false);
