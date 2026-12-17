@@ -15,6 +15,9 @@ COPY src ./src
 FROM builder AS test
 RUN uv sync --frozen --no-install-project
 COPY tests ./tests
+# Dataset-dependent tests need the tracked evaluation corpus in the test stage
+# only; the runtime stage below never receives it.
+COPY evals ./evals
 RUN .venv/bin/pytest
 CMD [".venv/bin/pytest"]
 

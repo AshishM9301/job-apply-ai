@@ -7,6 +7,7 @@ x-app-env: &app-env
   APPLYSMART_LOG_LEVEL: ${APPLYSMART_LOG_LEVEL:-INFO}
   APPLYSMART_REDIS_URL: redis://:dev-only-local-redis-password@redis:6379/0
   APPLYSMART_RESULT_RETENTION: ${APPLYSMART_RESULT_RETENTION:-30m}
+  APPLYSMART_INTERNAL_HMAC_SECRET: ${APPLYSMART_INTERNAL_HMAC_SECRET:-}
 
 services:
   web:
@@ -19,6 +20,7 @@ services:
     environment:
       <<: *app-env
       APPLYSMART_PUBLIC_ORIGIN: ${APPLYSMART_PUBLIC_ORIGIN:-http://127.0.0.1:3000}
+      APPLYSMART_AI_INTERNAL_URL: ${APPLYSMART_AI_INTERNAL_URL:-http://ai:8000}
     ports:
       - "127.0.0.1:3000:3000"
     networks:
@@ -78,6 +80,39 @@ services:
         limits:
           cpus: "1.0"
           memory: 512M
+
+  worker:
+    build:
+      context: services/ai
+      dockerfile: Dockerfile
+      target: runtime
+    image: applysmart-ai:compose-dev
+    # No host ports: the worker is private like the AI control plane.
+    command: ["python", "-m", "workers.runner"]
+    networks:
+      - backend
+      - inference
+    environment:
+      <<: *app-env
+      APPLYSMART_AI_INFERENCE_PROVIDER: mock
+    depends_on:
+      redis:
+        condition: service_healthy
+    # The runtime image's HTTP healthcheck targets the API; the worker is not
+    # an HTTP service, so disable that inherited probe.
+    healthcheck:
+      disable: true
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
 
   redis:
     image: redis:7.2

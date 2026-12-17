@@ -6,12 +6,28 @@ from typing import Any
 LABELS: dict[str, dict[str, tuple[str, ...]]] = {
     "http_requests_total": {
         "service": ("web", "ai"),
-        "route": ("health", "trpc", "internal_health", "ready", "other"),
+        "route": (
+            "health",
+            "trpc",
+            "internal_health",
+            "internal_jobs",
+            "metrics",
+            "ready",
+            "other",
+        ),
         "status": ("2xx", "3xx", "4xx", "5xx"),
     },
     "http_request_duration_ms": {
         "service": ("web", "ai"),
-        "route": ("health", "trpc", "internal_health", "ready", "other"),
+        "route": (
+            "health",
+            "trpc",
+            "internal_health",
+            "internal_jobs",
+            "metrics",
+            "ready",
+            "other",
+        ),
     },
     "ai_calls_total": {
         "provider": ("mock", "ollama"),

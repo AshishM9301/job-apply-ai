@@ -7,6 +7,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from api.middleware import REQUEST_ID_HEADER, generate_request_id
 from schemas.errors import ErrorBody, ErrorResponse
+from storage.jobs import JobRateLimitedError
 
 _HTTP_ERRORS: dict[int, tuple[str, str]] = {
     400: ("E_INPUT_INVALID", "The request was invalid."),
@@ -34,6 +35,7 @@ def make_error_response(
     message: str,
     request_id: str,
     fields: list[str] | None = None,
+    headers: dict[str, str] | None = None,
 ) -> JSONResponse:
     """Build a sanitized error response with the given request ID.
 
@@ -43,10 +45,13 @@ def make_error_response(
     body = ErrorResponse(
         error=ErrorBody(code=code, message=message, requestId=request_id, fields=fields)
     )
+    response_headers = {REQUEST_ID_HEADER: request_id}
+    if headers:
+        response_headers.update(headers)
     return JSONResponse(
         status_code=status_code,
         content=body.model_dump(exclude_none=True),
-        headers={REQUEST_ID_HEADER: request_id},
+        headers=response_headers,
     )
 
 
@@ -89,3 +94,32 @@ async def validation_exception_handler(request: Request, exc: Exception) -> JSON
 async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     """Return a generic 500 without exception text or a traceback."""
     return _error_response(request, 500, "E_INTERNAL", "An internal error occurred.")
+
+
+async def job_not_found_handler(request: Request, exc: Exception) -> JSONResponse:
+    return _error_response(
+        request, 404, "E_NOT_FOUND", "The requested resource was not found."
+    )
+
+
+async def job_input_invalid_handler(request: Request, exc: Exception) -> JSONResponse:
+    return _error_response(request, 400, "E_INPUT_INVALID", "The request was invalid.")
+
+
+async def job_rate_limited_handler(request: Request, exc: Exception) -> JSONResponse:
+    retry_after = (
+        exc.retry_after_seconds if isinstance(exc, JobRateLimitedError) else 1
+    )
+    return make_error_response(
+        429,
+        "E_RATE_LIMITED",
+        "Too many requests. Try again shortly.",
+        _request_id(request),
+        headers={"Retry-After": str(max(1, int(retry_after)))},
+    )
+
+
+async def job_unavailable_handler(request: Request, exc: Exception) -> JSONResponse:
+    return _error_response(
+        request, 503, "E_UNAVAILABLE", "The service is unavailable. Try again shortly."
+    )

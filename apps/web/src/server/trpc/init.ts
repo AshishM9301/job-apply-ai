@@ -2,7 +2,7 @@ import { initTRPC, TRPCError } from "@trpc/server";
 import { getServerEnv, type ServerEnv } from "@/server/config/env";
 import { systemClock } from "@/server/session/clock";
 import { DEV_COOKIE_SIGNING_KEY } from "@/server/session/crypto";
-import { LocalNoopPurgeClient } from "@/server/session/purge";
+import { InternalSessionPurgeClient } from "@/server/session/purge";
 import type { SessionDeps } from "@/server/session/service";
 import { getRedisSessionStore } from "@/server/session/store";
 import type { Clock, SessionPurgeClient, SessionStore } from "@/server/session/types";
@@ -17,8 +17,9 @@ import {
 import {
   MemoryRateLimitStore,
   RedisRateLimitStore,
-  createRedisRateLimitClient,
+  getSharedRedisRateLimitConnection,
   type RateLimitStore,
+  type RedisRateLimitConnection,
 } from "@/server/rate-limit/limiter";
 import {
   UNKNOWN_GROUP,
@@ -43,6 +44,8 @@ export interface ContextInput {
   clock?: Clock;
   purge?: SessionPurgeClient;
   rateLimitStore?: RateLimitStore;
+  /** Injectable shared limiter connection provider for offline tests. */
+  rateLimitConnectionProvider?: (url: string) => RedisRateLimitConnection;
   /** Server-verified ingress. Never populated from request headers here. */
   ingress?: IngressIdentity;
 }
@@ -92,7 +95,8 @@ export async function createTRPCContext(input: ContextInput = {}): Promise<Conte
             publicOrigin: env.publicOrigin,
             idleTtl: env.sessionIdleTtl,
             absoluteTtl: env.sessionAbsoluteTtl,
-            purge: input.purge ?? new LocalNoopPurgeClient(),
+            purge: input.purge ?? new InternalSessionPurgeClient(),
+            requestId,
           },
         };
       }
@@ -102,16 +106,20 @@ export async function createTRPCContext(input: ContextInput = {}): Promise<Conte
       if (rateRuntime === undefined) {
         const env = input.env ?? getServerEnv();
         const clock = input.clock ?? systemClock;
-        const store =
-          input.rateLimitStore ??
-          (env.redisUrl === null
-            ? // Development without Redis: per-process in-memory counters.
-              // Production always requires Redis and uses the atomic Lua path.
-              new MemoryRateLimitStore(clock)
-            : new RedisRateLimitStore(
-                () => createRedisRateLimitClient(env.redisUrl?.reveal() ?? ""),
-                clock,
-              ));
+        let store = input.rateLimitStore;
+        if (store === undefined) {
+          if (env.redisUrl === null) {
+            // Development without Redis: per-process in-memory counters.
+            // Production always requires Redis and uses the atomic Lua path.
+            store = new MemoryRateLimitStore(clock);
+          } else {
+            const url = env.redisUrl.reveal();
+            const provider =
+              input.rateLimitConnectionProvider ?? getSharedRedisRateLimitConnection;
+            const connection = provider(url);
+            store = new RedisRateLimitStore(async () => connection, clock);
+          }
+        }
         rateRuntime = { env, clock, store };
       }
       return rateRuntime;

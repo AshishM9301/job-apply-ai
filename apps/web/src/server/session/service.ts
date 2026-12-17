@@ -32,6 +32,7 @@ export interface SessionDeps {
   idleTtl: number;
   absoluteTtl: number;
   purge: SessionPurgeClient;
+  requestId?: string;
 }
 
 export interface EnsureResult {
@@ -102,6 +103,7 @@ export async function ensureSession(
 export async function deleteSession(
   deps: SessionDeps,
   cookieValue: string | null,
+  requestId?: string,
 ): Promise<DeleteResult> {
   const sid = cookieValue === null ? null : verifySignedCookie(cookieValue, deps.cookieSecret);
   let status: "deleted" | "partial" = "deleted";
@@ -111,13 +113,17 @@ export async function deleteSession(
     const record = await safeStoreCall(() => deps.store.get(sid as string));
     if (record !== null) {
       await safeStoreCall(() => deps.store.delete(sid as string));
-      const binding = deriveSessionBinding(sid, deps.internalHmacSecret);
-      try {
-        await deps.purge.purgeSessionBinding(binding);
-      } catch {
-        status = "partial";
-        retryAfter = 30;
-      }
+    }
+    // RV41-SUG-001: a valid signed cookie triggers purge even when the session
+    // record already expired or was removed; the binding is derived from sid.
+    const binding = deriveSessionBinding(sid, deps.internalHmacSecret);
+    try {
+      await deps.purge.purgeSessionBinding(binding, {
+        requestId: requestId ?? deps.requestId,
+      });
+    } catch {
+      status = "partial";
+      retryAfter = 30;
     }
   }
 

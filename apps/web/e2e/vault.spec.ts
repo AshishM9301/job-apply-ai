@@ -39,7 +39,7 @@ async function addRecord(page: Page, content: string): Promise<void> {
   await page.getByLabel("Record type").selectOption("resume");
   await page.getByLabel("Record content").fill(content);
   await page.getByRole("button", { name: "Add encrypted record" }).click();
-  await expect(page.getByRole("status")).toContainText("Encrypted record added.");
+  await expect(page.getByRole("main").getByRole("status")).toContainText("Encrypted record added.");
 }
 
 async function exportBundle(page: Page): Promise<string> {
@@ -105,7 +105,7 @@ test("/vault loads with opt-in copy, the verbatim warning, and keyboard access",
   const input = page.getByLabel("New passphrase");
   await input.focus();
   await expect(input).toBeFocused();
-  await expect(page.getByRole("status")).toBeAttached();
+  await expect(page.getByRole("main").getByRole("status")).toBeAttached();
   await expect(page.getByRole("link", { name: "Vault" })).toBeVisible();
 });
 
@@ -160,7 +160,7 @@ test("manual lock returns to locked and unlocking again works", async ({ page })
   await createVaultInUi(page);
   await page.getByRole("button", { name: "Lock vault" }).click();
   await expect(page.getByRole("heading", { name: "Unlock your vault" })).toBeVisible();
-  await expect(page.getByRole("status")).toHaveText("Vault locked.");
+  await expect(page.getByRole("main").getByRole("status")).toHaveText("Vault locked.");
   expect((await page.getByLabel("Passphrase").inputValue()) === "").toBe(true);
   await unlockInUi(page, PHRASE_A);
 });
@@ -181,7 +181,7 @@ test("idle auto-lock fires at the 1-minute preset and announces the transition",
   await page.getByLabel("Auto-lock after").selectOption("1");
   await page.clock.fastForward(60_000);
   await expect(page.getByRole("heading", { name: "Unlock your vault" })).toBeVisible();
-  await expect(page.getByRole("status")).toHaveText("Vault locked after inactivity.");
+  await expect(page.getByRole("main").getByRole("status")).toHaveText("Vault locked after inactivity.");
   await unlockInUi(page, PHRASE_A);
 });
 
@@ -227,7 +227,7 @@ test("idle auto-lock clears passphrase fields from the earlier session", async (
   await page.getByLabel("Record content").fill(RECORD_A);
   await page.clock.fastForward(10 * 60_000);
   await expect(page.getByRole("heading", { name: "Unlock your vault" })).toBeVisible();
-  await expect(page.getByRole("status")).toHaveText("Vault locked after inactivity.");
+  await expect(page.getByRole("main").getByRole("status")).toHaveText("Vault locked after inactivity.");
   expect(await page.getByLabel("Passphrase").inputValue()).toBe("");
 
   await unlockInUi(page, PHRASE_A);
@@ -270,7 +270,7 @@ test("export downloads a versioned encrypted bundle with no plaintext", async ({
   expect(bundle.checksum.algorithm).toBe("SHA-256");
   expect(text).not.toContain(RECORD_A);
   expect(text).not.toContain(PHRASE_A);
-  await expect(page.getByRole("status")).toContainText("Encrypted bundle exported.");
+  await expect(page.getByRole("main").getByRole("status")).toContainText("Encrypted bundle exported.");
   for (const url of requests) {
     if (/^https?:/i.test(url)) expect(new URL(url).origin).toBe(ORIGIN);
   }
@@ -290,7 +290,7 @@ test("record deletion is confirmation-gated and survives reload", async ({ page 
   await page.getByRole("button", { name: "Delete record" }).click();
   await page.getByRole("button", { name: "Confirm delete" }).click();
   await expect(list.locator("li")).toHaveCount(0);
-  await expect(page.getByRole("status")).toContainText("Encrypted record deleted.");
+  await expect(page.getByRole("main").getByRole("status")).toContainText("Encrypted record deleted.");
 
   await page.reload();
   await unlockInUi(page, PHRASE_A);
@@ -314,7 +314,7 @@ test("whole-vault deletion is confirmation-gated and removes the database", asyn
   await page.getByRole("button", { name: "Delete vault" }).click();
   await page.getByRole("button", { name: "Confirm" }).click();
   await expect(page.getByRole("heading", { name: "Create your vault" })).toBeVisible();
-  await expect(page.getByRole("status")).toHaveText("Vault deleted.");
+  await expect(page.getByRole("main").getByRole("status")).toHaveText("Vault deleted.");
   expect(await vaultDatabaseAbsent(page)).toBe(true);
   const storage = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
   expect(storage).not.toContain(RECORD_A);
@@ -374,7 +374,7 @@ test("merge import re-encrypts records under the current vault key", async ({ pa
   await addRecord(page, RECORD_B);
 
   await importBundle(page, bundle, PHRASE_A, "merge");
-  await expect(page.getByRole("status")).toContainText("Imported 1 encrypted record(s).");
+  await expect(page.getByRole("main").getByRole("status")).toContainText("Imported 1 encrypted record(s).");
   const list = page.getByRole("list", { name: "Encrypted records" });
   await expect(list.locator("li")).toHaveCount(2);
 

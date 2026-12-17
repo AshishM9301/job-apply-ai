@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { parseServerEnv } from "@/server/config/env";
-import { MemoryRateLimitStore } from "@/server/rate-limit/limiter";
+import {
+  ManagedRedisRateLimitConnection,
+  MemoryRateLimitStore,
+  type RedisRateLimitNativeClient,
+} from "@/server/rate-limit/limiter";
 import { MemorySessionStore } from "@/server/session/store";
 import type { Clock } from "@/server/session/types";
 import { toLogErrorCode, toSafeErrorPayload } from "@/server/observability/errors";
@@ -188,6 +192,72 @@ describe("tRPC per-IP request enforcement", () => {
       expect(JSON.stringify(shape)).not.toContain("192.0.2.1");
     }
     await expect(caller.system.health()).resolves.toMatchObject({ status: "ok" });
+  });
+});
+
+class FakeRateLimitNativeClient implements RedisRateLimitNativeClient {
+  isOpen = false;
+  connectCalls = 0;
+  evalCalls = 0;
+  closed = false;
+
+  on(): unknown {
+    return this;
+  }
+
+  async connect(): Promise<unknown> {
+    this.connectCalls += 1;
+    this.isOpen = true;
+    return this;
+  }
+
+  async eval(): Promise<unknown> {
+    this.evalCalls += 1;
+    return [1];
+  }
+
+  async close(): Promise<void> {
+    this.isOpen = false;
+    this.closed = true;
+  }
+
+  destroy(): void {
+    this.isOpen = false;
+  }
+}
+
+describe("rate-limit Redis provider wiring", () => {
+  it("shares one managed Redis connection across request contexts and closes it", async () => {
+    const clock = new FakeClock();
+    const clients: FakeRateLimitNativeClient[] = [];
+    const manager = new ManagedRedisRateLimitConnection(() => {
+      const client = new FakeRateLimitNativeClient();
+      clients.push(client);
+      return client;
+    });
+    const env = makeEnv();
+    const connectionProvider = () => manager;
+    const makeCaller = () =>
+      createServerCaller({
+        headers: new Headers({ "sec-fetch-site": "same-origin" }),
+        responseHeaders: new Headers(),
+        env,
+        clock,
+        store: new MemorySessionStore(clock),
+        rateLimitConnectionProvider: connectionProvider,
+      });
+
+    const first = await makeCaller();
+    const second = await makeCaller();
+    await expect(first.session.ensure()).resolves.toHaveProperty("expiresAt");
+    await expect(second.session.ensure()).resolves.toHaveProperty("expiresAt");
+
+    expect(clients).toHaveLength(1);
+    expect(clients[0]!.connectCalls).toBe(1);
+    expect(clients[0]!.evalCalls).toBe(2);
+
+    await manager.close();
+    expect(clients[0]!.closed).toBe(true);
   });
 });
 

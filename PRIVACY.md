@@ -395,6 +395,11 @@ not create a persistent user record or cross-day tracking identifier:
   Redis has no persistence/volume, so counters disappear on restart.
 - **No permanent tracking:** no cookies or identifiers are added for rate limiting; daily key
   rotation prevents cross-day linkage; there is no advertising/analytics use.
+- **Job admission (D-046):** the existing private Redis holds a one-use admission descriptor for
+  at most 60 seconds and never past the relevant quota window. It holds pseudonymous counter
+  references and request/session bindings only, with no job input. Admission consumes it and
+  session purge invalidates outstanding descriptors. Only an opaque handle travels over the
+  signed internal API; the job service never receives raw addresses, headers or bucket IDs.
 
 Threats: TM-021, TM-049–TM-052. Requirements: NFR-SEC-004, FR-JOB-008, D-042. Tests must verify raw
 IP absence, rotation/boundary behavior, expiry, spoofed-header handling, and that bucket IDs are not

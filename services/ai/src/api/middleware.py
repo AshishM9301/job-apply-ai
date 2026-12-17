@@ -15,13 +15,32 @@ REQUEST_ID_HEADER = "X-Request-ID"
 _REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 
 _ERROR_CODES = {
+    400: "E_INPUT_INVALID",
     401: "E_UNAUTHORIZED",
     403: "E_FORBIDDEN",
     404: "E_NOT_FOUND",
+    405: "E_METHOD_NOT_ALLOWED",
     413: "E_INPUT_TOO_LARGE",
+    422: "E_VALIDATION",
     429: "E_RATE_LIMITED",
+    500: "E_INTERNAL",
     503: "E_UNAVAILABLE",
 }
+
+
+def route_class(path: str) -> str:
+    """Bounded route class only; never log or expose the raw path."""
+    if path == "/internal/v1/health":
+        return "internal_health"
+    if path == "/ready":
+        return "ready"
+    if path == "/health":
+        return "health"
+    if path == "/internal/v1/metrics":
+        return "metrics"
+    if path.startswith("/internal/v1/jobs") or path.startswith("/internal/v1/sessions"):
+        return "internal_jobs"
+    return "other"
 
 
 def generate_request_id() -> str:
@@ -48,22 +67,37 @@ class RequestIdMiddleware(BaseHTTPMiddleware):
         started = time.perf_counter()
         request_id = resolve_request_id(request.headers.get(REQUEST_ID_HEADER))
         request.state.request_id = request_id
-        response = await call_next(request)
-        response.headers[REQUEST_ID_HEADER] = request_id
-        duration_ms = max(0.0, round((time.perf_counter() - started) * 1000, 3))
-        bucket = status_bucket(response.status_code)
-        fields: dict[str, object] = {
-            "requestId": request_id,
-            "status": bucket,
-            "durationMs": duration_ms,
-        }
-        if response.status_code >= 400:
-            fields["errorCode"] = _ERROR_CODES.get(response.status_code, "E_INTERNAL")
-        log_event("INFO", "http.request", fields)
-        safe_record_metric(
-            "http_requests_total", {"service": "ai", "route": "other", "status": bucket}
-        )
-        safe_record_metric(
-            "http_request_duration_ms", {"service": "ai", "route": "other"}, duration_ms
-        )
+        status_code = 500
+        error_code: str | None = None
+        try:
+            response = await call_next(request)
+            status_code = response.status_code
+            response.headers[REQUEST_ID_HEADER] = request_id
+        except Exception:
+            status_code = 500
+            error_code = "E_INTERNAL"
+            raise
+        finally:
+            duration_ms = max(0.0, round((time.perf_counter() - started) * 1000, 3))
+            bucket = status_bucket(status_code)
+            route = route_class(str(request.scope.get("path", "")))
+            fields: dict[str, object] = {
+                "requestId": request_id,
+                "status": bucket,
+                "durationMs": duration_ms,
+            }
+            if status_code >= 400:
+                fields["errorCode"] = error_code or _ERROR_CODES.get(
+                    status_code, "E_INTERNAL"
+                )
+            log_event("INFO", "http.request", fields)
+            safe_record_metric(
+                "http_requests_total",
+                {"service": "ai", "route": route, "status": bucket},
+            )
+            safe_record_metric(
+                "http_request_duration_ms",
+                {"service": "ai", "route": route},
+                duration_ms,
+            )
         return response

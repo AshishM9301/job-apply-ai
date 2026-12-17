@@ -19,6 +19,17 @@ services:
       APPLYSMART_AI_INFERENCE_PROVIDER: ollama
       APPLYSMART_AI_INFERENCE_BASE_URL: http://host.docker.internal:11434
       APPLYSMART_AI_INFERENCE_MODEL: ${APPLYSMART_AI_INFERENCE_MODEL:-}
+  worker:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - backend
+      - inference
+      - host-inference
+    environment:
+      APPLYSMART_AI_INFERENCE_PROVIDER: ollama
+      APPLYSMART_AI_INFERENCE_BASE_URL: http://host.docker.internal:11434
+      APPLYSMART_AI_INFERENCE_MODEL: ${APPLYSMART_AI_INFERENCE_MODEL:-}
 
 networks:
   host-inference:

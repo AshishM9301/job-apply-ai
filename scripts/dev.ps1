@@ -4,7 +4,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('up', 'down', 'logs', 'status', 'native')]
+    [ValidateSet('up', 'down', 'logs', 'status', 'native', 'native-down')]
     [string]$Action
 )
 
@@ -54,6 +54,12 @@ switch ($Action) {
             exit 1
         }
         & docker compose -f docker-compose.yml -f infrastructure/compose/native-ollama.override.yml up -d
+        exit $LASTEXITCODE
+    }
+    'native-down' {
+        # Override-aware cleanup (RV46-SUG-001): includes the Mode B override so
+        # the applysmart-host-inference bridge is removed as well.
+        & docker compose -f docker-compose.yml -f infrastructure/compose/native-ollama.override.yml down --volumes --remove-orphans
         exit $LASTEXITCODE
     }
 }

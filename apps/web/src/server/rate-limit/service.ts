@@ -34,6 +34,20 @@ function dailyRule(
   return { scope, bucket, limit, windowStart, windowEnd: windowStart + DAY_SECONDS };
 }
 
+/** The three daily rules, built but never charged here (D-046 staging). */
+export function dailyRules(
+  sessionBinding: string,
+  ipBucket: string,
+  env: ServerEnv,
+  now: number,
+): LimitRule[] {
+  return [
+    dailyRule("session-daily", sessionBinding, env.rateLimitSessionDaily, now),
+    dailyRule("ip-daily", ipBucket, env.rateLimitIpDaily, now),
+    dailyRule("global-daily", globalBucket(), env.rateLimitGlobalDaily, now),
+  ];
+}
+
 /** Short request window aligned to the epoch; a crossing window keeps its epoch bucket. */
 export function ipRequestRule(bucket: string, env: ServerEnv, now: number): LimitRule {
   const width = env.rateLimitIpWindow;

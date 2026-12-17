@@ -73,6 +73,7 @@ changed in writing.
 | D-043 | Local development/evaluation hardware and native Ollama | Accepted (owner, 2026-12-16) | T-017, T-048 |
 | D-044 | Real-model baselines before final thresholds; calibration set and judge selection | Accepted (owner, 2026-12-16) | T-013E, T-013F, AI gates |
 | D-045 | First real-model vertical slice priority and T-039 split | Accepted (owner direction, Manager sequencing 2026-12-16) | T-039A, T-039 |
+| D-046 | Single atomic job admission and web-owned IP provenance | Accepted (Manager implementation decision under D-003/D-004/D-042, 2026-12-16) | T-024, T-025 |
 
 ---
 
@@ -1059,6 +1060,62 @@ T-039's former T-030 dependency moves behind T-039A. Mandatory security/privacy/
 
 **Revisit if:** owner priorities change, the slice exposes a blocking dependency, or a mandatory
 check cannot be met.
+
+---
+
+### D-046 — Single atomic job admission and web-owned IP provenance
+
+**Status:** Accepted (Manager, 2026-12-16); implements D-003, D-004 and D-042.
+
+The web boundary owns anonymous-session validation, the T-010 request-window limiter, and
+generation of T-010's three daily quota rules. The AI control plane owns the job lifecycle and
+active/queue capacity. Charging daily quotas in web and then separately admitting the job would
+leave charged-but-rejected requests and races on active slots.
+
+1. Web stages the daily rules, binding them to the validated session and exact submission identity
+   (canonical request hash and idempotency key), in the existing private Redis using a one-use
+   CSPRNG handle. Staging does not charge any counter. The descriptor contains only the approved
+   pseudonymous rule keys, bounded limits/window data and opaque binding/digests; it does not contain
+   the job payload. It expires within 60 seconds, no later than the earliest related quota window,
+   and is invalidated during session purge. The handle is sent only in the signed internal
+   request; never expose it to the browser, logs, or metrics. Neither raw IP/forwarding metadata
+   nor the IP bucket identifier is sent to AI over HTTP or returned from Redis to the AI process.
+2. One Redis admission operation, invoked by the AI control plane, checks idempotency and
+   evaluates the staged rules inside Redis together with live per-session active and queue capacity.
+   For a new accepted job it consumes the handle, charges the three counters exactly once, and
+   commits job state and the queue entry as one operation. Rejections, including invalid/expired
+   handles and capacity rejections, do not charge or leave a partial job. Exact retries require
+   current session ownership and return the existing job without charging again. Stop and escalate
+   if the atomicity and purge requirements cannot be met with the authorized Redis design.
+3. T-024 delivers the private API, worker, admission primitive, server-only staging/purge wiring
+   and its synthetic integration evidence; it exposes no public job RPC. T-025 connects the
+   public `job.create` to the staging/submit flow and maps safe retry hints; it does not separately
+   consume the daily counters. The active cap remains 2 by default. Set a configurable queued-job
+   cap (default 16; bounded positive integer) and use a short, bounded lifecycle-based active/queue
+   retry hint carried as a positive `Retry-After` interval. These defaults are operational settings.
+4. This authorizes only the new internal versioned job request/response contracts, the TTL-bound
+   staging descriptor and its cleanup metadata in existing private Redis, job/queue metadata
+   required by D-004, and the necessary web/AI private auth and worker wiring in the T-024 prompt.
+   Status/result uses the session-scoped signed GET path in `ARCHITECTURE.md` §6.3; use signed
+   request bodies for session binding where the path does not carry it. The signature format is unchanged.
+   Existing retention limits, public contracts, network trust boundaries, and cryptographic
+   parameters are preserved. No new dependency, service other than the planned worker, or public
+   port is authorized.
+
+**Manager sequencing amendment (2026-12-16):** The first implementation attempt reported that
+the full T-024 scope exceeded one session. Deliver it in independently reviewable tasks:
+T-024A defines internal contracts and validates configuration; T-024B implements storage-only
+atomic admission and web staging; T-024C implements worker lifecycle and cleanup against that
+storage interface; T-024 integrates the signed private API, web purge, observability and Compose.
+No precursor mounts a job route or adds a worker to the deployed stack. Each has its own acceptance
+gate; T-024 retains the complete live-Redis, regression and deployment gates. T-025, T-026 and T-027
+still depend on verified T-024. D-046's atomicity and privacy requirements are unchanged.
+
+**Manager corrective scope (2026-12-16, RV-068):** T-024A1 may change only the AI Dockerfile's
+test stage to include the existing versioned fixtures required by the full suite and correct
+the new internal job contracts against `ARCHITECTURE.md` §§6.3–6.4. Preserve the runtime-stage
+artifact boundary, existing public contracts, test assertions and pinned dependencies. No skip
+or mock replacement is authorized for the missing test corpus.
 
 ---
 

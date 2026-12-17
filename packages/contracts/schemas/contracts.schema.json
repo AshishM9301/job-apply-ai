@@ -531,6 +531,34 @@
       "title": "JdRequirement",
       "type": "object"
     },
+    "JobCancelRequest": {
+      "additionalProperties": false,
+      "description": "Explicit cancellation; no reason text is accepted or stored.",
+      "properties": {
+        "jobId": {
+          "pattern": "^job_[A-Za-z0-9_-]{16,54}$",
+          "title": "Jobid",
+          "type": "string"
+        },
+        "schemaVersion": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schemaversion",
+          "type": "string"
+        },
+        "sessionBinding": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sessionbinding",
+          "type": "string"
+        }
+      },
+      "required": [
+        "jobId",
+        "sessionBinding"
+      ],
+      "title": "JobCancelRequest",
+      "type": "object"
+    },
     "JobCreated": {
       "additionalProperties": false,
       "description": "Minimal acknowledgement returned when a job is accepted.",
@@ -617,6 +645,144 @@
         }
       },
       "title": "JobDescription",
+      "type": "object"
+    },
+    "JobLookupRequest": {
+      "additionalProperties": false,
+      "description": "Signed status/result body; ownership is bound to the one-way session ID.",
+      "properties": {
+        "jobId": {
+          "pattern": "^job_[A-Za-z0-9_-]{16,54}$",
+          "title": "Jobid",
+          "type": "string"
+        },
+        "schemaVersion": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schemaversion",
+          "type": "string"
+        },
+        "sessionBinding": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sessionbinding",
+          "type": "string"
+        }
+      },
+      "required": [
+        "jobId",
+        "sessionBinding"
+      ],
+      "title": "JobLookupRequest",
+      "type": "object"
+    },
+    "JobPurgeRequest": {
+      "additionalProperties": false,
+      "description": "Signed whole-session purge; no payload may accompany it.",
+      "properties": {
+        "schemaVersion": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schemaversion",
+          "type": "string"
+        },
+        "sessionBinding": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sessionbinding",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sessionBinding"
+      ],
+      "title": "JobPurgeRequest",
+      "type": "object"
+    },
+    "JobPurgeResponse": {
+      "additionalProperties": false,
+      "description": "Safe purge outcome; partial means a bounded pass left state for retry.",
+      "properties": {
+        "retryAfter": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Retryafter"
+        },
+        "schemaVersion": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schemaversion",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "deleted",
+            "partial"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "JobPurgeResponse",
+      "type": "object"
+    },
+    "JobResult": {
+      "additionalProperties": false,
+      "description": "Terminal envelope from ARCHITECTURE section 6.4; deterministic synthetic result.",
+      "properties": {
+        "jobId": {
+          "pattern": "^job_[A-Za-z0-9_-]{16,54}$",
+          "title": "Jobid",
+          "type": "string"
+        },
+        "result": {
+          "additionalProperties": true,
+          "title": "Result",
+          "type": "object"
+        },
+        "schemaVersion": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schemaversion",
+          "type": "string"
+        },
+        "tool": {
+          "enum": [
+            "resume_analyzer",
+            "jd_analyzer",
+            "gap_finder",
+            "questionnaire",
+            "resume_creator",
+            "cover_letter"
+          ],
+          "title": "Tool",
+          "type": "string"
+        },
+        "usage": {
+          "$ref": "#/$defs/Usage"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "jobId",
+        "tool"
+      ],
+      "title": "JobResult",
       "type": "object"
     },
     "JobState": {
@@ -724,6 +890,59 @@
         "updatedAt"
       ],
       "title": "JobStatus",
+      "type": "object"
+    },
+    "JobSubmitRequest": {
+      "additionalProperties": false,
+      "description": "Internal signed submission body (D-046); carries only the staged handle and identity.",
+      "properties": {
+        "digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Digest",
+          "type": "string"
+        },
+        "handle": {
+          "pattern": "^hdl_[0-9a-f]{64}$",
+          "title": "Handle",
+          "type": "string"
+        },
+        "idempotencyKey": {
+          "pattern": "^[A-Za-z0-9_-]{8,128}$",
+          "title": "Idempotencykey",
+          "type": "string"
+        },
+        "schemaVersion": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schemaversion",
+          "type": "string"
+        },
+        "sessionBinding": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sessionbinding",
+          "type": "string"
+        },
+        "tool": {
+          "enum": [
+            "resume_analyzer",
+            "jd_analyzer",
+            "gap_finder",
+            "questionnaire",
+            "resume_creator",
+            "cover_letter"
+          ],
+          "title": "Tool",
+          "type": "string"
+        }
+      },
+      "required": [
+        "handle",
+        "sessionBinding",
+        "idempotencyKey",
+        "digest",
+        "tool"
+      ],
+      "title": "JobSubmitRequest",
       "type": "object"
     },
     "NormalizedSkill": {
@@ -1038,6 +1257,44 @@
         }
       },
       "title": "SourceLocator",
+      "type": "object"
+    },
+    "Usage": {
+      "additionalProperties": false,
+      "description": "Aggregate-only counters; no prompt text and no token values are guessed.",
+      "properties": {
+        "durationMs": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Durationms",
+          "type": "integer"
+        },
+        "inputTokens": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Inputtokens",
+          "type": "integer"
+        },
+        "llmCalls": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Llmcalls",
+          "type": "integer"
+        },
+        "outputTokens": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Outputtokens",
+          "type": "integer"
+        },
+        "retries": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Retries",
+          "type": "integer"
+        }
+      },
+      "title": "Usage",
       "type": "object"
     }
   },

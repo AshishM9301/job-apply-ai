@@ -110,9 +110,25 @@ export class MemoryRateLimitStore implements RateLimitStore {
 export interface RedisEvalClient {
   eval(
     script: string,
-    options: { keys: string[]; arguments: Array<string | number> },
+    options: { keys: string[]; arguments: string[] },
   ): Promise<unknown>;
 }
+
+/** Minimal connection handle owned by the rate limiter lifecycle. */
+export interface RedisRateLimitNativeClient extends RedisEvalClient {
+  readonly isOpen: boolean;
+  connect(): Promise<unknown>;
+  close(): Promise<unknown>;
+  destroy(): void;
+  on(event: "error", listener: (error: unknown) => void): unknown;
+}
+
+/** Process-owned limiter connection; explicitly close it at a runtime boundary. */
+export interface RedisRateLimitConnection extends RedisEvalClient {
+  close(): Promise<void>;
+}
+
+export type RedisRateLimitClientFactory = () => RedisRateLimitNativeClient;
 
 /** Check all limits first, then increment all keys only if every check passed. */
 export const ATOMIC_CONSUME_LUA = `
@@ -145,9 +161,11 @@ export class RedisRateLimitStore implements RateLimitStore {
     if (rules.some((rule) => rule.windowEnd <= now)) {
       throw new RateLimitStoreUnavailableError();
     }
-    const args: Array<string | number> = [now];
+    // node-redis accepts only string | Buffer EVAL arguments; numeric values
+    // must be stringified before they cross the client boundary.
+    const args: string[] = [String(now)];
     for (const rule of rules) {
-      args.push(rule.limit, rule.windowEnd - now);
+      args.push(String(rule.limit), String(rule.windowEnd - now));
     }
     try {
       const client = await this.clientProvider();
@@ -166,15 +184,172 @@ export class RedisRateLimitStore implements RateLimitStore {
   }
 }
 
-/** Lazily connects a real Redis client; importing this module needs no Redis. */
-export function createRedisRateLimitClient(url: string): Promise<RedisEvalClient> {
-  const client = createClient({ url });
-  return client
-    .connect()
-    .then(() => client as unknown as RedisEvalClient)
-    .catch(() => {
+/**
+ * One lazily connected Redis client owned by the limiter. Sequential and
+ * concurrent callers share the connection; a failed initial connect is cleaned
+ * up and retried on the next call. Every error is mapped to the value-free
+ * unavailable error, and `close()` releases the owned connection.
+ */
+export class ManagedRedisRateLimitConnection implements RedisRateLimitConnection {
+  private connectionPromise: Promise<RedisRateLimitNativeClient> | null = null;
+  private activeClient: RedisRateLimitNativeClient | null = null;
+  private closed = false;
+  private closing: Promise<void> | null = null;
+
+  constructor(private readonly factory: RedisRateLimitClientFactory) {}
+
+  async eval(
+    script: string,
+    options: { keys: string[]; arguments: string[] },
+  ): Promise<unknown> {
+    let client: RedisRateLimitNativeClient | null = null;
+    try {
+      client = await this.client();
+      if (this.closed || !client.isOpen) {
+        if (!this.closed) await this.drop(client);
+        throw new RateLimitStoreUnavailableError();
+      }
+      return await client.eval(script, options);
+    } catch (error) {
+      if (client !== null && !client.isOpen && this.activeClient === client) {
+        await this.drop(client);
+      }
+      if (error instanceof RateLimitStoreUnavailableError) throw error;
+      throw new RateLimitStoreUnavailableError();
+    }
+  }
+
+  close(): Promise<void> {
+    if (this.closing !== null) return this.closing;
+    this.closed = true;
+    const pending = this.connectionPromise;
+    const active = this.activeClient;
+    this.connectionPromise = null;
+    this.activeClient = null;
+    this.closing = (async () => {
+      if (pending !== null) {
+        try {
+          const client = await pending;
+          await this.dispose(client);
+        } catch {
+          // Failed connects are already disposed; teardown stays caller-safe.
+        }
+      } else if (active !== null) {
+        await this.dispose(active);
+      }
+    })();
+    return this.closing;
+  }
+
+  private async client(): Promise<RedisRateLimitNativeClient> {
+    if (this.closed) throw new RateLimitStoreUnavailableError();
+    if (this.connectionPromise !== null) return this.connectionPromise;
+    let client: RedisRateLimitNativeClient;
+    try {
+      client = this.factory();
+    } catch {
+      throw new RateLimitStoreUnavailableError();
+    }
+    try {
+      // Consume background socket errors safely; driver text is never logged.
+      client.on("error", () => {});
+    } catch {
+      await this.dispose(client);
+      throw new RateLimitStoreUnavailableError();
+    }
+    const pending = this.connect(client).catch(() => {
+      this.connectionPromise = null;
+      this.activeClient = null;
       throw new RateLimitStoreUnavailableError();
     });
+    this.connectionPromise = pending;
+    return pending;
+  }
+
+  private async connect(
+    client: RedisRateLimitNativeClient,
+  ): Promise<RedisRateLimitNativeClient> {
+    try {
+      await client.connect();
+    } catch {
+      await this.dispose(client);
+      throw new RateLimitStoreUnavailableError();
+    }
+    if (this.closed) {
+      await this.dispose(client);
+      throw new RateLimitStoreUnavailableError();
+    }
+    this.activeClient = client;
+    return client;
+  }
+
+  private async drop(client: RedisRateLimitNativeClient): Promise<void> {
+    if (this.activeClient === client) {
+      this.activeClient = null;
+      this.connectionPromise = null;
+    }
+    await this.dispose(client);
+  }
+
+  private async dispose(client: RedisRateLimitNativeClient): Promise<void> {
+    let closedCleanly = false;
+    try {
+      if (client.isOpen) {
+        await client.close();
+        closedCleanly = true;
+      }
+    } catch {
+      // Fall through to destroy; teardown errors never escape.
+    }
+    if (!closedCleanly) {
+      try {
+        client.destroy();
+      } catch {
+        // Best effort only.
+      }
+    }
+  }
+}
+
+function createNativeRateLimitClient(url: string): RedisRateLimitNativeClient {
+  return createClient({
+    url,
+    // Fail closed instead of queueing commands while disconnected. A closed
+    // connection rejects the current consume; the next consume reconnects.
+    disableOfflineQueue: true,
+    socket: { reconnectStrategy: false },
+  }) as unknown as RedisRateLimitNativeClient;
+}
+
+/** Create a new managed connection; no I/O happens until the first consume. */
+export function createRedisRateLimitConnection(url: string): ManagedRedisRateLimitConnection {
+  return new ManagedRedisRateLimitConnection(() => createNativeRateLimitClient(url));
+}
+
+let sharedConnection: ManagedRedisRateLimitConnection | null = null;
+let sharedUrl: string | null = null;
+
+/**
+ * Process-wide lazy connection shared by all request contexts. If the resolved
+ * URL changes (tests or a hot reload), the previous owned connection is closed
+ * so at most one limiter connection is retained.
+ */
+export function getSharedRedisRateLimitConnection(url: string): RedisRateLimitConnection {
+  if (sharedConnection === null || sharedUrl !== url) {
+    const previous = sharedConnection;
+    sharedConnection = createRedisRateLimitConnection(url);
+    sharedUrl = url;
+    if (previous !== null) void previous.close();
+  }
+  return sharedConnection;
+}
+
+/** Close and forget the process-wide connection (runtime shutdown/tests). */
+export async function closeSharedRedisRateLimitConnection(): Promise<void> {
+  const current = sharedConnection;
+  sharedConnection = null;
+  sharedUrl = null;
+  if (current !== null) await current.close();
 }
 
 export function globalBucket(): string {

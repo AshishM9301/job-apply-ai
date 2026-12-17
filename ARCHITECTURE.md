@@ -171,12 +171,11 @@ sequenceDiagram
     participant I as Inference
 
     B->>W: POST job.create({tool, input, idempotencyKey})
-    W->>W: Ensure session; validate Zod input; check quotas
-    W->>R: Check idempotency and rate limits
-    W->>A: POST /internal/v1/jobs (HMAC + timestamp + nonce)
-    A->>A: Validate Pydantic input; create job record
-    A->>R: HSET job:{id}; SADD session_jobs:{binding}
-    A->>Q: XADD stream:jobs {job_id}
+    W->>W: Ensure session; validate Zod input; apply request-window limit
+    W->>R: Stage daily quota rules without charging (D-046)
+    W->>A: POST /internal/v1/jobs with opaque handle (signed)
+    A->>A: Validate Pydantic input and binding
+    A->>R: Atomically check idempotency and capacity, charge quotas, write job and enqueue
     A-->>W: 202 {jobId, status, expiresAt}
     W-->>B: {jobId, status: queued}
     K->>Q: XREADGROUP
@@ -284,7 +283,7 @@ X-Request-ID: <opaque request id>
 | `GET` | `/health` | Liveness; no secrets, no dependency details. |
 | `GET` | `/ready` | Readiness: Redis reachable; inference reachable if required. |
 | `POST` | `/jobs` | Validate and enqueue a job. |
-| `GET` | `/jobs/{jobId}` | Status/result for the web proxy. |
+| `GET` | `/sessions/{binding}/jobs/{jobId}` | Status/result; the session binding is included in the signed path (D-046). |
 | `POST` | `/jobs/{jobId}/cancel` | Request cancellation. |
 | `POST` | `/sessions/{binding}/purge` | Delete all jobs for a session binding. |
 | `GET` | `/metrics` | Internal metrics only; not exposed through the edge. |
@@ -295,6 +294,8 @@ Validation:
 - Nonce stored in Redis with a 60-second TTL; duplicate nonce = replay, reject.
 - Constant-time signature comparison.
 - Body hash covers the raw bytes; JSON canonicalization is not required.
+- Bind the session to the signed path or signed body for each job operation. Do not authorize a
+  job using a session binding in an unsigned header. Internal paths are never logged.
 - Service secret rotation is a deployment operation; old and new secrets may overlap briefly.
 
 ### 6.4 Job envelope
@@ -438,9 +439,10 @@ Cleanup mechanisms:
 
 ### 7.5 Idempotency
 
-- Key = HMAC(session binding, client idempotency key, tool, canonical input hash).
-- If a job exists for the key and is not expired, return it.
-- If the key exists but the input hash differs, return `E_INPUT_INVALID` (key reuse).
+- Index = HMAC(session binding, client idempotency key). Store the canonical tool-and-input hash
+  with the record so reuse of the same key with changed input is detectable (D-046).
+- If a job exists for the index, is not expired, and the canonical request hash matches, return it.
+- If the index exists but the request hash differs, return `E_INPUT_INVALID` (key reuse).
 - TTL: 10 minutes, shorter than result retention.
 - The AI service enforces the same idempotency on internal submission to survive web retries.
 
@@ -466,8 +468,9 @@ Cleanup mechanisms:
   prefix; shared NAT/CGNAT shares one bucket while per-session limits keep fairness.
 - Limiter keys are short-lived Redis counters with TTL at window end (short windows ≤1 h; daily
   quotas ≤24 h aligned to UTC day); Redis has no persistence. Store outage fails closed with a safe
-  retryable error. T-010 implements the limiter and public-path enforcement; T-024/T-025 consume job
-  quotas at submission.
+  retryable error. T-024's transaction alone charges job quotas on new admission. T-025 stages the
+  three daily rules from T-010 in Redis and submits only the opaque handle over the signed internal
+  API. See D-046 for the 60-second staging cap and purge behavior.
 - Inference request timeout: 90 seconds per call; job deadline: 240 seconds; maximum 8 LLM calls
   per job (tool-specific budgets override downward).
 

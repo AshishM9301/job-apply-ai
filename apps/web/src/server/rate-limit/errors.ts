@@ -16,3 +16,10 @@ export class RateLimitUnavailableError extends Error {
     this.name = "RateLimitUnavailableError";
   }
 }
+
+export class StagingUnavailableError extends Error {
+  constructor() {
+    super("Admission staging is temporarily unavailable.");
+    this.name = "StagingUnavailableError";
+  }
+}

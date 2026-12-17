@@ -19,6 +19,7 @@ logger = logging.getLogger("applysmart.ai.auth")
 MAX_BODY_BYTES = 1024 * 1024
 MAX_SKEW_SECONDS = 30
 EXEMPT_PATHS = frozenset({"/internal/v1/health", "/ready"})
+PROTECTED_ROOT = "/internal/v1"
 PROTECTED_PREFIX = "/internal/v1/"
 
 _TIMESTAMP_RE = re.compile(r"^[1-9][0-9]*$")
@@ -61,7 +62,9 @@ class InternalAuthMiddleware:
             await self.app(scope, receive, send)
             return
         path = str(scope.get("path", ""))
-        if path in EXEMPT_PATHS or not path.startswith(PROTECTED_PREFIX):
+        if path in EXEMPT_PATHS or not (
+            path == PROTECTED_ROOT or path.startswith(PROTECTED_PREFIX)
+        ):
             await self.app(scope, receive, send)
             return
 

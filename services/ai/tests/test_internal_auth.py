@@ -108,6 +108,24 @@ def test_health_and_ready_are_exempt() -> None:
         assert client.get("/ready").status_code == 200
 
 
+def test_exact_internal_root_is_protected() -> None:
+    app, _ = make_app()
+    reached: list[str] = []
+
+    @app.get("/internal/v1")
+    async def internal_root() -> JSONResponse:
+        reached.append("root")
+        return JSONResponse({"status": "ok"})
+
+    with client_for(app) as client:
+        assert client.get("/internal/v1").status_code == 401
+        signed = client.get(
+            "/internal/v1", headers=signed_headers(path="/internal/v1")
+        )
+        assert signed.status_code == 200
+        assert reached == ["root"]
+
+
 @pytest.mark.parametrize(
     "name",
     [

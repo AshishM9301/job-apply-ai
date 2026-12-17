@@ -48,6 +48,9 @@ _FIELD_ENV_NAMES: dict[str, str] = {
     "inference_health_timeout_seconds": "APPLYSMART_AI_INFERENCE_HEALTH_TIMEOUT",
     "inference_timeout_seconds": "APPLYSMART_AI_INFERENCE_TIMEOUT",
     "job_deadline_seconds": "APPLYSMART_AI_JOB_DEADLINE",
+    "active_jobs_cap": "APPLYSMART_RATE_LIMIT_SESSION_ACTIVE",
+    "queue_depth_cap": "APPLYSMART_AI_QUEUE_DEPTH_CAP",
+    "job_lease_seconds": "APPLYSMART_AI_JOB_LEASE_SECONDS",
 }
 
 
@@ -136,17 +139,54 @@ class Settings(BaseSettings):
             "APPLYSMART_AI_JOB_DEADLINE_SECONDS",
         ),
     )
+    active_jobs_cap: int = Field(
+        default=2,
+        gt=0,
+        le=100,
+        validation_alias=AliasChoices("APPLYSMART_RATE_LIMIT_SESSION_ACTIVE"),
+    )
+    queue_depth_cap: int = Field(
+        default=16,
+        gt=0,
+        le=10_000,
+        validation_alias=AliasChoices("APPLYSMART_AI_QUEUE_DEPTH_CAP"),
+    )
+    job_lease_seconds: int = Field(
+        default=30,
+        gt=0,
+        le=600,
+        validation_alias=AliasChoices("APPLYSMART_AI_JOB_LEASE_SECONDS"),
+    )
 
     @field_validator(
         "result_retention",
         "inference_timeout_seconds",
         "job_deadline_seconds",
+        "job_lease_seconds",
         mode="before",
     )
     @classmethod
     def _parse_duration_fields(cls, value: Any) -> Any:
         if isinstance(value, str | int) and not isinstance(value, bool):
             return parse_duration(value)
+        return value
+
+    @field_validator("active_jobs_cap", "queue_depth_cap", mode="before")
+    @classmethod
+    def _parse_count_fields(cls, value: Any) -> Any:
+        # Counts are bounded integers, never duration strings or coerced floats.
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, str) and value.strip().isdigit():
+            return int(value.strip())
+        return value
+
+    @field_validator("job_lease_seconds")
+    @classmethod
+    def _lease_within_deadline(cls, value: int, info: ValidationInfo) -> int:
+        deadline = info.data.get("job_deadline_seconds")
+        if deadline is not None and value > deadline:
+            raise ValueError("must not exceed job_deadline_seconds")
         return value
 
     @field_validator("redis_url", "internal_hmac_secret")
@@ -231,6 +271,9 @@ class Settings(BaseSettings):
             ),
             "inference_timeout_seconds": self.inference_timeout_seconds,
             "job_deadline_seconds": self.job_deadline_seconds,
+            "active_jobs_cap": self.active_jobs_cap,
+            "queue_depth_cap": self.queue_depth_cap,
+            "job_lease_seconds": self.job_lease_seconds,
             "result_retention": self.result_retention,
             "redis_url": REDACTED if self.redis_url is not None else None,
             "internal_hmac_secret": REDACTED if self.internal_hmac_secret is not None else None,

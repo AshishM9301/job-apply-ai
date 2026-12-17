@@ -44,7 +44,10 @@ export interface CookieDirective {
 
 /** Purge seam to the AI service. T-024 supplies the real implementation. */
 export interface SessionPurgeClient {
-  purgeSessionBinding(binding: string): Promise<void>;
+  purgeSessionBinding(
+    binding: string,
+    context?: { requestId?: string },
+  ): Promise<void>;
 }
 
 /**

@@ -13,7 +13,16 @@ from pydantic import BaseModel
 from schemas.errors import ErrorResponse
 from schemas.evidence import ClaimLedger
 from schemas.job_description import JobDescription
-from schemas.jobs import JobCreated, JobStatus
+from schemas.jobs import (
+    JobCancelRequest,
+    JobCreated,
+    JobLookupRequest,
+    JobPurgeRequest,
+    JobPurgeResponse,
+    JobResult,
+    JobStatus,
+    JobSubmitRequest,
+)
 from schemas.resume import ResumeProfile
 
 # Every top-level response envelope. The rule (Manager, 2026-12-13) is that
@@ -22,6 +31,12 @@ TOP_LEVEL_CONTRACTS: tuple[type[BaseModel], ...] = (
     ErrorResponse,
     JobCreated,
     JobStatus,
+    JobSubmitRequest,
+    JobLookupRequest,
+    JobCancelRequest,
+    JobPurgeRequest,
+    JobPurgeResponse,
+    JobResult,
     ClaimLedger,
     ResumeProfile,
     JobDescription,

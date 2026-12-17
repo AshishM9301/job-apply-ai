@@ -1806,10 +1806,310 @@ deviation identified; MG-058-001 history stands.
 | T-010 | BLOCKED | RV-066 PASS; Manager acceptance withheld on MG-066-001/002. |
 | T-010A | READY | `prompts/fix-T-010-01.md` → independent re-review → Manager gate for both tasks. |
 
+#### T-010A — Independent re-review intake
+
+`reports/reviews/RV-067.md` returned **PASS** at `28d501e`, independently confirming the correction
+of `MG-066-001` and `MG-066-002`. It reported 5 × 226 web unit tests, 10 × 28 Chromium cases,
+encryption 54, contract/structure/scan checks, CI fixtures 54/54, and the deployed Mode A health
+checks. This is independent evidence; final acceptance is recorded separately below. No new
+ownership deviation was identified in the corrective commit.
+
+| Finding | Review disposition | Manager carry |
+|---|---|---|
+| MG-066-001 | RV-067 verified the correction | Production ingress wiring and its independent verification remain T-050. |
+| MG-066-002 | RV-067 verified the correction | Check production key provisioning under T-050. |
+| RV67-SUG-001 | Non-blocking | T-050: document and verify CSPRNG generation; reject known weak templates without displaying values. |
+
+**Manager final gate (2026-12-16, `28d501e`): T-010 and T-010A are `VERIFIED`.**
+The Fetch adapter has no verified ingress input; with trust requested it still uses the unknown
+bucket. The separately tested verified path validates the complete bounded chain before hop selection
+and requires a configured master for real-address bucketing. Local fallback uses a process-local
+CSPRNG key. `MG-066-001` and `MG-066-002` are resolved within T-010 scope. `RV66-SUG-001` is carried
+to T-024. Production trusted ingress and key-provisioning checks, including `RV67-SUG-001`, remain
+with T-050; live Redis Lua was not independently exercised with job traffic in this gate.
+
+- `pnpm --filter @applysmart/web test`: five consecutive exit-0 runs, each 35 files / 226 tests.
+  Web typecheck, lint, and build passed. The first PowerShell wrapper stopped on pnpm's stderr
+  banner before recording a result; the gate was started with corrected output handling.
+- `pnpm --filter @applysmart/web test:e2e`: ten consecutive exit-0 runs, each 28 cases
+  (29.9–56.7 s); ten separate artifact directories and zero failure traces. Final web build passed;
+  `apps/web/next-env.d.ts` is clean.
+- Encryption typecheck and 54 tests passed. Contracts `-Check`, structure, tree secret scan,
+  CI fixtures 54/54, and `scripts/ci.ps1 -Only structure,contracts,web,secrets,lockfile -Offline`
+  passed. Explicit committed-file scan: 41 files passed; the existing allowlisted `.env.example`
+  line matched the baseline and its 40 added lines matched no scanner patterns without the allowlist.
+  Changed planning files and the new prompt passed explicit scan and `git diff --check`.
+- Gate artifacts are outside the repository in `Temp\opencode\manager-t010a-gate-20261216-181327`.
+  AI E2E, inference cost and ablation are N/A for these rate-limit tasks.
+- Compose config validation and `docker compose up -d --no-build --pull never --no-deps web` passed.
+  The running image `f4ef9e6a2cca…` matched the Coder's deployment; no new build was required.
+  Web, AI and Redis healthy, all restart counts 0, only loopback 3000 published. Public health,
+  intake and vault and container-to-AI health returned 200; authenticated Redis PING passed.
+  Live mock provider and proxy trust off confirmed; intake rendered with a file control and zero
+  console errors. Owner acceptance was not claimed.
+
+| Task | Status | Independent report and Manager disposition |
+|---|---|---|
+| T-010 | VERIFIED | RV-066 PASS and RV-067 corrections re-reviewed; final Manager gate accepted. |
+| T-010A | VERIFIED | RV-067 PASS and Manager gate accepted at `28d501e`. |
+| T-024 | READY | Now unblocked; D-046 scopes the private operation; `prompts/task-024.md` is next. |
+
+#### T-024 — Incomplete attempt and Manager resequencing
+
+**Manager decision (2026-12-16, HEAD `28d501e`):** The owner relayed an incomplete implementation
+attempt spanning contracts, admission and private routes. No T-024 implementation or independent
+review report is present. The only residual production-source edit visible in Git status is in
+`services/ai/src/config/settings.py`, adding draft active-job, queue-depth and lease settings.
+The Manager preserved it as unverified work. No implementation verdict is recorded.
+
+The D-046 amendment splits the work into T-024A (contracts/configuration), T-024B (atomic
+admission), T-024C (worker lifecycle) and T-024 (private API and deployment integration).
+T-024A is `READY`; the other three await their dependencies. The full T-024 gates remain
+mandatory and are **NOT RUN** on the partial tree. No local deployment of the attempted work
+was made, and downstream T-025/T-026/T-027 still require verified T-024.
+
+#### T-024A — RV-068 and Manager gate decision
+
+**Manager decision (2026-12-16, working tree on `28d501e`): T-024A is `BLOCKED`.**
+Independent review [`RV-068`](reports/reviews/RV-068.md) returned **FAIL** because the standard
+AI test target did not contain an evaluation dataset required by Pytest. Preserve the review
+and its passing component evidence. The Manager found two further wire-contract mismatches
+against the approved architecture during the acceptance check.
+
+| Finding | Status | Evidence / disposition |
+|---|---|---|
+| RV68-BLK-001 | Open → T-024A1 | RV-068 reached Pytest and found the tracked `adversarial.jsonl` absent from the test image. The Manager's `docker build --pull=false --network none --target test` failed earlier at the pinned `uv` installation (missing offline cache), so the build is still unverified; the missing-fixture failure was not independently reproduced. |
+| MG-068-001 | Open → T-024A1 | `jobs.py` excludes `resume_analyzer`, the documented identifier; generated `JobSubmitRequestSchema` accepts any bounded tool string rather than enforcing the Python allowlist. |
+| MG-068-002 | Open → T-024A1 | The new `JobResult` does not provide the documented `result`, `warnings` and aggregate `usage` envelope. |
+
+Manager mounted-source Pytest passed **400 tests** using the cached image for dependencies,
+with Ruff/mypy clean. Contracts build/typecheck and **7 tests** passed. Structure, diff check,
+tree and explicit secret scans, CI fixtures (54/54) and the offline subset passed. The
+`.env.example` placeholder line matched HEAD and none of its ten added lines matched the scanner.
+These checks do not
+establish test-image provenance or equivalent contract behavior. The post-fix mandatory gate
+will regenerate contracts and verify parity against the reproducibly rebuilt image.
+No new deployment applies: the current Mode A web/AI/Redis stack is healthy, zero restarts,
+mock inference, only loopback 3000 published; `/health`, `/intake`, `/vault` 200 and authenticated
+Redis PING passed. Owner acceptance was not claimed.
+
+T-024A1 is `READY` (`prompts/fix-T-024A-01.md`); T-024B/C and T-024 remain gated. The
+Manager did not remove or overwrite implementation work. The Coder report mentions a discarded
+out-of-scope draft and an ad hoc refreshed test image without a reproducible build command;
+no discarded file appears in the current diff, and that image is not accepted as build evidence.
+
+#### T-024A/T-024A1 — Independent re-review
+
+[`RV-069`](reports/reviews/RV-069.md) returned **PASS** for both tasks. Its test-target build
+and in-image test run verify that the missing evaluation fixtures are now available in the
+test image. It also confirmed `resume_analyzer` in the generated closed tool set and the
+documented `result`/`warnings`/aggregate `usage` fields. No new blocker or suggestion was
+reported; the original RV-068 verdict remains part of the history.
+
+**Manager final gate (2026-12-16, working tree at `28d501e`): T-024A and T-024A1 are `VERIFIED`.**
+RV68-BLK-001 and MG-068-001/002 are resolved. No ownership deviation was identified. The runtime
+Docker stage is unchanged; the corpus copy is in the test stage only.
+
+- `docker build --pull=false --progress=plain --target test -t applysmart-ai:t024a1-manager-gate -f services/ai/Dockerfile services/ai`
+  exited 0; dependency commands used cached layers. Image `sha256:3a5001a12422…`, 576,287,425 bytes.
+  The normal bare image suite passed 389 tests with one existing import skip. With in-image
+  `PYTHONPATH=/app/src:/app/evals` and no mount, all 402 passed, including the dataset module.
+  Mounted-source suite: 402 passed, Ruff clean, mypy clean (64 source files).
+- JSON Schema exported directly from the Manager's validation image matched byte-for-byte.
+  Standard `generate-contracts.ps1 -Check`, contracts build/typecheck and seven tests passed.
+  Structure, `git diff --check`, tree and explicit secret scans passed; `.env.example`'s existing
+  allowlisted line was unchanged and its ten changed lines matched no scanner patterns.
+  CI fixtures 54/54 and offline `structure,contracts,web,secrets,lockfile` passed.
+  Node 24 vs pinned Node 22 remains environment debt.
+- No runtime deployment applies. Existing Mode A remains healthy: web/AI/Redis up with zero
+  restarts and only loopback 3000 published; `/health`, `/intake`, `/vault`, and internal AI
+  health returned 200; Redis authenticated PING passed. Mock inference, no active model.
+  Owner acceptance remains pending. Live Redis job-admission, integrated workflow, and model
+  evaluations were not run for these component tasks.
+
+T-024B is `READY` with `prompts/task-024B.md`. T-024C and T-024 still require their separate gates.
+
+#### T-024B — RV-070 and Manager decision
+
+**2026-12-17, working tree at `28d501e`: T-024B is `BLOCKED`.**
+[`RV-070`](reports/reviews/RV-070.md) returned **FAIL**. The Manager confirmed the descriptor
+crosses the Redis-to-AI boundary by source inspection and treats that as a blocking violation
+of D-046. No deployed route or worker uses the slice.
+
+| Finding | Status | Disposition |
+|---|---|---|
+| RV70-SF-001 | Blocker → T-024B1 | The AI process reads and parses a descriptor containing the IP bucket. Keep the descriptor inside Redis and verify the application boundary. |
+| MG-070-001 | Blocker → T-024B1 | The admission commit has writes, including the stream append, whose preconditions are not established before mutation. Verify no partial state on rejection or failure. |
+| MG-070-002 | Blocker → T-024B1 | Replay compares job IDs rather than exact input identity; staged identity and distinct expiry policies are not fully enforced. |
+| MG-070-003 | Blocker → T-024B1 | Descriptor/index writes and purge are separate and partly unbounded. Verify bounded purge and race safety. |
+| RV70-SUG-001 | Required → T-024B1 | Correct memory contract parity for rejected handles and purged queue entries. |
+| RV70-SUG-002 | Required → T-024C | Bound Streams retention while preserving live jobs and reclaim semantics. |
+
+Reviewer evidence: five web runs of 231 tests, 409 mounted AI tests and core isolated Redis paths
+passed; independent live concurrency, expiry and purge were **NOT RUN**. The Manager final
+admission gate and live Redis traffic were **NOT RUN** after the blocking acceptance findings;
+full reproducible live evidence is mandatory on the corrected tree. No deployment applied.
+The existing Mode A stack passed quiet Compose validation, health, internal AI and authenticated
+Redis checks, with zero restarts and loopback-only web exposure. Owner acceptance remains pending.
+T-024B1 is `READY` (`prompts/fix-T-024B-01.md`); T-024C and T-024 remain gated.
+
+#### T-024B/T-024B1 — RV-071 and Manager final gate
+
+**2026-12-17, working tree at `28d501e`: T-024B and T-024B1 are `VERIFIED`.**
+[`RV-071`](reports/reviews/RV-071.md) independently passed both tasks. The Manager confirmed
+the application sends only bounded arguments and fixed key shapes to the admission operation and
+does not fetch the descriptor. RV70-SF-001, MG-070-001/002/003 and RV70-SUG-001 are resolved.
+RV70-SUG-002 remains a required T-024C deliverable before integrated deployment.
+
+- Five consecutive `pnpm --filter @applysmart/web test` runs each passed 234 tests in 36 files.
+  Web typecheck, lint and build passed. Mounted network-disabled AI suite: 416 passed; Ruff and
+  mypy passed (65 source files).
+- Independently ran `tests/redis_admission_integration.py` (10 passed) and
+  `staging.redis.integration.ts` (six passed) against Redis 7.2.17. Used cached images, an internal
+  network, tmpfs, no published port, and RDB/AOF disabled. Both invocation-owned resources
+  were removed. Coverage included the 29-case no-write matrix, concurrency, replay, expiry,
+  purge and boundary sentinels. Exact real-clock midnight rollover was not run; deterministic
+  rollover and live Redis expiration policy were checked.
+- Contract drift, structure, diff, tree and explicit scans, CI fixtures 54/54, and offline
+  `structure,contracts,web,secrets,lockfile` passed. Existing `.env.example` allowlisted line
+  matched HEAD; none of its ten added lines matched the scanner. Host Node version debt and
+  experimental loader warning remain. Browser/AI E2E do not apply to this isolated component.
+- No deployment applied. Running Mode A web, AI and Redis are healthy with zero restarts;
+  public health, intake, vault and internal AI health returned 200; Redis PING passed.
+  Only loopback 3000 is published. Mock inference; owner acceptance remains pending.
+
+T-024C is `READY` with `prompts/task-024C.md`. The full T-024 acceptance gate is unchanged.
+
+#### T-024C — RV-072 and Manager gate
+
+**2026-12-17, working tree at `28d501e`: T-024C is `BLOCKED`.** Independent
+[`RV-072`](reports/reviews/RV-072.md) returned **PASS**. The Manager reproduced the passing
+suites but found two acceptance gaps in bounded scan progress. The independent verdict stands
+as reported; it does not close the Manager gate.
+
+| Finding | Status | Evidence |
+|---|---|---|
+| MG-072-001 (AC-4; RV70-SUG-002) | Open → T-024C1 | `_CLEANUP_LUA` initializes its cursor at the stream head on each call and returns no continuation. A full budget of older live entries prevents subsequent calls from reaching eligible entries beyond that page. |
+| MG-072-002 (AC-2) | Open → T-024C1 | `RedisWorkerStore.auto_claim` passes `0-0` every time and ignores Redis's returned cursor, even when the current page finds no reclaimable work. Subsequent calls are not guaranteed to reach later eligible pending entries. |
+
+Manager gates: 430 mounted AI tests, Ruff, mypy (68 source files), contract drift, structure,
+diff, tree and explicit secret scans, CI fixtures 54/54, and offline subset passed. Isolated
+Redis 7.2.17 tests passed (10 admission + 7 worker) on an internal network with no published
+ports and persistence disabled. Invocation-owned test resources were removed. The existing
+tests do not establish progress across multiple bounded pages; both regressions are required.
+Observed stub-only processing: 20-sample median 2.326 ms, range 1.910–2.729 ms; no production
+performance or model-quality claim.
+
+No deployment applies. Existing Mode A still returns 200 on `/health`, `/intake`, and `/vault`;
+web/AI/Redis are healthy with only the loopback web port published. Owner acceptance remains
+pending. T-024C1 is `READY` (`prompts/fix-T-024C-01.md`); T-024 waits for worker re-review and
+Manager verification.
+
+#### T-024C/T-024C1 — RV-073 and Manager final gate
+
+**2026-12-17, working tree at `28d501e`: T-024C and T-024C1 are `VERIFIED`.**
+[`RV-073`](reports/reviews/RV-073.md) independently passed both tasks. The Manager confirmed
+that cleanup and reclaim carry a validated cursor across calls, including empty pages, and
+wrap at the end. MG-072-001, MG-072-002 and the carried RV70-SUG-002 cleanup requirement are
+resolved. Cursor state is per instance; restart starts a new bounded pass.
+
+- Mounted-source AI: 432 passed; Ruff and mypy passed (68 source files). Contract drift,
+  structure, diff, tree and explicit secret scans, CI fixtures 54/54 and offline CI passed.
+- Isolated Redis 7.2.17: 19 passed (10 admission and nine worker), including the two new
+  multi-page regressions. Internal network, no published ports, persistence disabled. The
+  first harness invocation checked readiness too early and ran no tests; the subsequent
+  invocation waited for `PING`. Both invocations' temporary resources were removed.
+  The 20-sample stub median was 10.695 ms (range 3.535–27.113 ms), an isolated observation.
+- No deployment applied. Existing Mode A passed Compose validation and `/health`, `/intake`,
+  `/vault` checks. No active model or new user-facing behavior. Owner acceptance remains pending.
+
+T-024 is `READY`. Use the existing updated `prompts/task-024.md` for private API, worker wiring
+and the integrated runtime/deployment gate.
+
+#### T-024 — RV-074 and Manager decision
+
+**2026-12-17, working tree at `28d501e`: T-024 is `BLOCKED`.** Independent
+[`RV-074`](reports/reviews/RV-074.md) returned **PASS**; the verdict and existing passing evidence
+are preserved. The Manager gate does not accept the active Redis client lifecycle or the
+incomplete independent Chromium repeat evidence.
+
+| Finding | Manager disposition |
+|---|---|
+| RV74-SUG-002 | Blocking → T-024D. `trpc/init.ts` supplies a provider that constructs a client on every limiter consume; `rate-limit/limiter.ts` connects it but does not reuse or close it. This is on the active Redis-backed session path. No load or exhaustion test was run against the deployed stack. |
+| RV74-SUG-001 | Required → T-024D. The unscoped vault status locator caused a documented cold-start failure. RV-074 independently recorded only 3 of the 10 required consecutive Chromium runs; the Coder's 10-run sequence is separate evidence. Require a cold-start regression and the complete independent repeat gate. |
+
+The Manager ran the mounted AI suite (444 passed), Ruff/mypy (71 source files), contract drift,
+structure, CI fixtures (54/54) and the offline subset; all passed.
+Diff check and tree secret scan passed. The explicit scan flagged three existing allowlisted
+lines, all unchanged at HEAD; none of the changed lines in those three files matched the
+scanner. The Manager's full acceptance suite and deployment smoke were **NOT RUN** after
+identifying the blockers. The current Coder-deployed Mode A images were inspected without
+rebuilding: web/AI/Redis healthy, worker running, zero restarts across all four services, only
+loopback 3000 exposed, mock provider, `/health`, `/intake`, `/vault` and internal AI health 200,
+and authenticated Redis PING passed. Both Compose configs validated quietly. These checks do
+not claim a new signed job lifecycle run or owner acceptance.
+
+T-024D is `READY` with `prompts/fix-T-024-01.md`. T-025/T-026/T-027 still require verified T-024.
+
+#### T-024/T-024D — Independent re-review intake
+
+[`RV-075`](reports/reviews/RV-075.md) returned **PASS** for T-024D. It independently verified
+the bounded limiter connection lifecycle and ten complete Chromium runs after the vault
+locator fix. The original RV-074 report remains unchanged. RV-075 explicitly did not repeat
+the signed lifecycle on the owner stack or the Mode B teardown; those are separate Manager
+deployment checks.
+
+The Manager verified that the owner's running web and AI/worker image IDs match the Coder's
+reported deployment. The same cached image IDs passed a separate no-port Mode A smoke using
+synthetic configuration: session creation 200, signed submit and replay 202 against the same
+job, worker success, stub result 200 with zero model calls, and web-triggered signed purge
+200, followed by status 404 and deletion of the job keys. All invocation-owned containers
+were removed. The owner's signing configuration was not read or changed.
+
+Mode A and Mode B configurations validated quietly. An isolated, non-started Mode B
+Compose project created four containers and four networks including the host-inference
+bridge; overlay-aware teardown removed all of them without a volume-removal flag.
+The owner stack was not recreated.
+
+**Manager final gate (2026-12-17, working tree at `28d501e`): T-024 and T-024D are `VERIFIED`.**
+RV74-SUG-001 and RV74-SUG-002 are resolved. RV-075's ten independent Chromium passes and the
+Coder's cold-cache regression are corroborated by the Manager's ten-run gate. Limiter
+connection reuse, failure recovery and cleanup passed both deterministic and real-Redis checks.
+
+- Five web unit runs passed, each 252 tests in 37 files. Web typecheck and lint passed;
+  ten full Chromium runs each passed 28 cases (31.1–34.1 s), ten separate external
+  artifact directories, zero failure traces; final web build passed and `next-env.d.ts`
+  was unchanged. Evidence: `Temp\opencode\manager-t024d-20261217-130332`.
+- Mounted AI suite 444 passed; Ruff and mypy passed (71 files). Isolated Redis 7.2.17:
+  21 AI admission/worker/API tests plus two limiter driver tests, all passed. The network
+  was internal, portless and non-persistent; invocation-owned resources were removed.
+- Contract drift, build/typecheck and seven tests passed; encryption typecheck and 54 tests,
+  structure, diff, scans, CI fixtures 54/54 and offline subset passed. The three existing
+  explicit-path allowlist matches were byte-identical to HEAD and none of their added lines
+  matched the scanner. Host Node version and the existing Starlette warning remain debt.
+- The inspected owner stack has web/AI/Redis healthy and worker running, all zero restarts,
+  only loopback 3000 published. `/health`, `/intake`, `/vault`, and internal AI health
+  returned 200; authenticated Redis PING passed. The independent same-image smoke above
+  supplies runtime verification without accessing the owner's credentials. No redeployment
+  was needed. Owner acceptance, real-model inference, and production ingress were not claimed.
+
+T-025 is `READY` (`prompts/task-025.md`). T-026's prerequisite statuses are satisfied, but
+its scoped evaluation gate is still needed; T-027 waits for T-025.
+
 ### 8.5 Verified tasks
 
 | Task | Verified by | Date | Basis |
 |---|---|---|---|
+| T-024 | Manager, after RV-074 and RV-075 PASS | 2026-12-17 | Integrated runtime, scoped corrections, signed same-image mock lifecycle/purge, and final Manager gates passed. |
+| T-024D | Manager, after RV-075 PASS | 2026-12-17 | Bounded limiter lifecycle, 5 × 252 web, 10 × 28 Chromium, 444 AI, 23 real-Redis tests, and repository gates passed. |
+| T-024C | Manager, after RV-073 PASS | 2026-12-17 | Worker lifecycle and stream-cleanup scope accepted after T-024C1; integrated runtime remains T-024. |
+| T-024C1 | Manager, after RV-073 PASS | 2026-12-17 | Bounded continuation, 432 mounted AI tests, 19 isolated Redis tests, lint/types, and CI/contract/scan gates passed. |
+| T-024B | Manager, after RV-071 PASS | 2026-12-17 | D-046 admission/staging storage gate passed after T-024B1, including both isolated real-Redis suites. |
+| T-024B1 | Manager, after RV-071 PASS | 2026-12-17 | Privacy, atomicity, identity/retention and purge/parity evidence; five × 234 web, 416 AI, 16 real-Redis cases and repository gates passed. |
+| T-024A | Manager, after RV-069 PASS | 2026-12-16 | Contracts and bounded settings accepted after the test-image and wire-contract corrections; full component gate passed. |
+| T-024A1 | Manager, after RV-069 PASS | 2026-12-16 | Current-source test build, 402 in-image and mounted tests, schema parity, seven contract tests, lint/type checks, scans, 54 CI fixtures, and offline subset passed. |
+| T-010 | Manager, after RV-066 and RV-067 PASS | 2026-12-16 | Final regression and Mode A deployment checks passed on `28d501e` after T-010A corrected both blockers. |
+| T-010A | Manager, after RV-067 PASS | 2026-12-16 | 5 × 226 unit, 10 × 28 browser, final build, encryption 54, CI fixtures 54/54, offline subset, and deployment gate on `28d501e`. |
 | T-001 | Manager, after RV-001 PASS | 2026-12-13 | Independent review + Manager final gate |
 | T-002 | Manager, after RV-007 PASS | 2026-12-13 | Independent review + Manager final gate (lint, typecheck, 6 Vitest tests, build, five consecutive E2E runs 5/5, structure verifier exit 0) |
 | T-002A | Manager, after RV-003 PASS | 2026-12-13 | Independent review + Manager final gate (harness 9/9, verifier exit 0 twice, `pnpm run verify:structure` exit 0) |

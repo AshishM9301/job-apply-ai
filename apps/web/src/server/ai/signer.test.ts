@@ -138,6 +138,15 @@ describe("internal request headers", () => {
     ).toThrow(InternalSigningError);
   });
 
+  it.each(["post", "Post", "POST ", ""])(
+    "rejects a non-canonical signing method %j (RV42-SUG-001)",
+    (method) => {
+      expect(() =>
+        createInternalHeaders(VECTOR.secret, method, VECTOR.path, body),
+      ).toThrow(InternalSigningError);
+    },
+  );
+
   it("never logs or throws the secret or signature material", () => {
     const logs: string[] = [];
     vi.spyOn(console, "info").mockImplementation((...args) => logs.push(args.join(" ")));

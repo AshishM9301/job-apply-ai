@@ -233,6 +233,55 @@ describe("deleteSession", () => {
     expect(result.cookie.maxAge).toBe(0);
     expect((deps.store as MemorySessionStore).writes).toEqual([]);
   });
+
+  it("purges AI data for a valid cookie even when the session record is already absent (RV41-SUG-001)", async () => {
+    const purged: Array<{ binding: string; requestId?: string }> = [];
+    const purge: SessionPurgeClient = {
+      async purgeSessionBinding(binding, context) {
+        purged.push({
+          binding,
+          ...(context?.requestId === undefined ? {} : { requestId: context.requestId }),
+        });
+      },
+    };
+    const { deps } = makeDeps({ purge });
+    const first = await ensureSession(deps, null);
+    await deps.store.delete(first.identity.sid);
+    const writesBefore = (deps.store as MemorySessionStore).writes.length;
+
+    const result = await deleteSession(
+      deps,
+      signSessionId(first.identity.sid, COOKIE_SECRET),
+      "req_delete_after_idle",
+    );
+    expect(result.status).toBe("deleted");
+    expect(result.cookie.maxAge).toBe(0);
+    expect(purged).toEqual([
+      {
+        binding: deriveSessionBinding(first.identity.sid, HMAC_SECRET),
+        requestId: "req_delete_after_idle",
+      },
+    ]);
+    expect((deps.store as MemorySessionStore).writes.length).toBe(writesBefore);
+  });
+
+  it("reports partial when a valid-cookie purge fails even if the record is absent", async () => {
+    const purge: SessionPurgeClient = {
+      async purgeSessionBinding() {
+        throw new Error("purge unavailable");
+      },
+    };
+    const { deps } = makeDeps({ purge });
+    const first = await ensureSession(deps, null);
+    await deps.store.delete(first.identity.sid);
+    const result = await deleteSession(
+      deps,
+      signSessionId(first.identity.sid, COOKIE_SECRET),
+    );
+    expect(result.status).toBe("partial");
+    expect(result.retryAfter).toBe(30);
+    expect(result.cookie.maxAge).toBe(0);
+  });
 });
 
 describe("binding and ownership", () => {

@@ -1,6 +1,6 @@
 # NOTES.md — ApplySmart Task Board
 
-**Status:** ACTIVE — owner decisions 2026-12-16 recorded in `DECISIONS.md` (D-042–D-045); only tasks marked `READY` are authorized
+**Status:** ACTIVE — see `DECISIONS.md` D-042–D-046; only tasks marked `READY` are authorized
 **Version:** 0.2.0
 **Date:** 2026-12-16
 **Owner:** Manager
@@ -28,13 +28,13 @@ board remains unchanged until the Manager records it.
 | Status | Count |
 |---|---:|
 | `READY` | 2 |
-| `TODO` | 26 |
-| `BLOCKED` | 9 |
+| `TODO` | 24 |
+| `BLOCKED` | 8 |
 | `IN_PROGRESS` | 0 |
 | `IMPLEMENTED` | 0 |
 | `IN_REVIEW` | 0 |
-| `VERIFIED` | 54 |
-| **Total** | **91** |
+| `VERIFIED` | 64 |
+| **Total** | **98** |
 
 ### Phase summary
 
@@ -42,7 +42,7 @@ board remains unchanged until the Manager records it.
 |---|---|---|
 | 0 — Foundations | T-001–T-012 + T-002A + T-002B (14) | Repository, web/AI bootstrap, verifier revision, E2E determinism, config, Compose, CI, contracts, sessions, internal auth, limits, cleanup, observability |
 | 1 — Contracts, evaluation, inference | T-013–T-019 + T-013A–T-013F (13) | Dataset governance, component/workflow/E2E/adversarial/judge/regression suites, provider abstraction, harness, structured outputs, benchmark and A–E ablation, prompts, evidence model |
-| 2 — Intake and job runtime | T-020–T-029 (10) | PDF extraction, resume/JD schemas, redaction, queue/worker, polling, LangGraph wrapper, cleanup, UI shell |
+| 2 — Intake and job runtime | T-020–T-029 plus T-024A/A1/B/B1/C/C1/D (17) | PDF extraction, resume/JD schemas, redaction, queue/worker, polling, LangGraph wrapper, cleanup, UI shell |
 | 3 — Core tools | T-030–T-039 + T-039A (11) | Resume/JD analyzers, retrieval, Gap Finder, Questionnaire, Resume Creator, verifier, Cover Letter, PDF, first-slice result view, remaining tool UI |
 | 4 — Vault | T-040–T-045 (6) | Crypto core, storage, lifecycle UI, import/export/deletion, tool integration, XSS/CSP hardening |
 | 5 — Hardening and release | T-046–T-052 (7) | Security suite, privacy audit, benchmarks, release gate, deployment, readiness, closure |
@@ -60,9 +60,13 @@ Already verified foundations: T-008/T-009 sessions+internal auth, T-014/T-014A p
 T-019 verifier, T-020 PDF extraction, T-021/T-023 schemas+redaction, T-013A/T-013C evaluation suites/harness,
 T-011/T-011A storage/cleanup.
 
- T-010A (READY; ingress and key corrections) → T-010 (BLOCKED pending re-review and Manager gate)
-  → T-024 (job API / Redis Streams / worker skeleton)
-  → T-025 (job tRPC/status/result/cancel/polling)  ∥  T-026 (LangGraph runtime wrapper)
+ T-010A and T-010 (VERIFIED; rate limits, ingress and key handling)
+   → T-024A/T-024A1 (VERIFIED; contracts/config and reproducible AI test image)
+    → T-024B/T-024B1 (VERIFIED; atomic admission)
+    → T-024C/T-024C1 (VERIFIED; worker lifecycle and bounded scan progress)
+    → T-024/T-024D (VERIFIED; private job API, worker and Mode A)
+   → T-025 (READY; job tRPC/status/result/cancel/polling)
+     ∥ T-026 (LangGraph runtime wrapper; evaluation gate still to be scoped)
   → T-028 (shared job shell; after T-025)
   → T-029 (shared input / job submission UI; after T-025/T-028)
    → T-030 (Resume Analyzer, evidence validation, real-model component and raw-input AI E2E baselines)
@@ -108,10 +112,10 @@ hosting/GPU rental/jurisdiction (D-027), and Phase 2/3 (T-053–T-057).
   Reviewer writes only `reports/reviews/**`; Manager consolidates review findings into `REVIEW.md`;
   no agent marks its own implementation `VERIFIED`; review history preserved.
 
-**Current bottleneck:** T-010 is `BLOCKED` on Manager findings `MG-066-001/002`. The selected next
-action is **T-010A** (`READY`), using `prompts/fix-T-010-01.md`. T-024 remains `TODO`. T-017 remains
-`READY` in parallel using its existing prompt; its baseline measurements do not close missing
-mandatory ablation or quality gates. Existing verified history and gate evidence remain in `REVIEW.md`.
+**Current bottleneck:** **T-025** is the selected `READY` task (`prompts/task-025.md`).
+T-024/T-024D are `VERIFIED` after RV-075 and the Manager gate. T-026's implementation
+prerequisites are satisfied; its graph limits and evaluation gate still need a scoped handoff.
+T-027 waits on T-025. T-017 remains `READY` in parallel.
 
 **Manager sequencing decision (2026-12-16, D-041):** T-042 does not depend on T-028. The vault lifecycle UI
 is client-only and has no job, progress, cancellation, or session-deletion surface; it lives in an
@@ -121,6 +125,23 @@ tools, T-042's criteria and browser evidence are unchanged, and T-044 owns the l
 
 ### Local deployment status
 
+- **2026-12-17 (T-024/T-024D verified):** Existing Mode A images retained; web `487c49038eb1…`,
+  AI/worker `dc87b020688c…`. All services running, web/AI/Redis healthy, zero restarts, only
+  loopback 3000 published. Public health/intake/vault and internal AI health passed, as did
+  authenticated Redis PING. Signed submit/replay, mock result and web-triggered purge were
+  independently verified on an isolated copy of the same images. Owner acceptance is pending.
+
+- **2026-12-17 (T-024 candidate; Manager acceptance withheld):** The Coder-deployed Mode A
+  web, AI and Redis are healthy; the private worker is running, all have zero restarts, and
+  only loopback 3000 is published. `/health`, `/intake`, `/vault` and internal AI health
+  returned 200; authenticated Redis PING passed. Mock inference; no active model or public job
+  UI. No rebuild or redeploy by the Manager. Owner acceptance remains pending.
+
+- **2026-12-16 (T-010A verified):** kept the already deployed Mode A web image `f4ef9e6a2cca…`
+  running with `docker compose up -d --no-build --pull never --no-deps web`. Web/AI/Redis healthy,
+  zero restarts and only loopback 3000 published; `/health`, `/vault`, `/intake` and internal AI
+  health returned 200, Redis authenticated PING passed, and mock inference and proxy trust off
+  were confirmed. No new build was required. Owner acceptance is not claimed.
 - **2026-12-16 (T-010 candidate observed; acceptance blocked):** image `8570d928b4fe…` matches
   the Coder deployment report. Compose config check exit 0; all three services healthy, restarts
   0, only loopback 3000 published; `/health`, `/intake`, `/vault` all 200. Existing Mode A left
@@ -196,10 +217,11 @@ structured resume analysis (T-030) → evidence validation (T-019, `VERIFIED`) �
 
 | Decision | Effect / blocks |
 |---|---|
-| D-042 (OQ-021) — privacy-preserving HMAC IP rate limiting | Owner decision resolved; T-010 implementation blocked on T-010A; T-050 must verify production ingress before enabling proxy trust |
+| D-042 (OQ-021) — privacy-preserving HMAC IP rate limiting | T-010/T-010A verified; T-050 must verify production ingress before enabling proxy trust |
 | D-043 — owner local hardware + native Ollama | Resolved initial environment; T-017 `READY`; production hardware deferred (OQ-001/OQ-020) |
 | D-044 — baselines before final thresholds; calibration/judge selection | Initial local evaluation policy accepted; OQ-024/OQ-025 resolved in direction; OQ-023 judge model open (T-013E `BLOCKED`); OQ-028 thresholds deferred (T-013F `BLOCKED`) |
-| D-045 — first real-model vertical slice priority and T-039 split | T-010A selected next; T-017 parallel; T-039A remains `TODO` |
+| D-045 — first real-model vertical slice priority and T-039 split | T-025 selected; T-017 parallel; T-039A remains `TODO` |
+| D-046 — single atomic job admission | T-024 owns the atomic charge/enqueue; T-025 connects the public job RPC |
 | D-027 / D-029 — production hosting/jurisdiction; license | D-027 deferred until local benchmarks (T-050/release); D-029 Apache-2.0 accepted in principle subject to dependency/reused-code license compatibility checks |
 | D-020 — Phase 2 OAuth | Deferred (T-053+) |
 | D-023 — private GitHub remote | Policy confirmed; owner still must configure the remote (T-006A `BLOCKED`) |
@@ -937,10 +959,10 @@ blocked until baselines exist and OQ-028 is approved.
 
 #### T-010 - Rate limiting, quotas, and abuse controls
 
-- **Status:** `BLOCKED` (2026-12-16 Manager acceptance; `MG-066-001/002`; T-010A and re-review required)
+- **Status:** `VERIFIED` (2026-12-16; RV-066/RV-067 and Manager gate at `28d501e`)
 - **Prompt:** `prompts/task-010.md`
-- **Evidence:** `reports/implementation/T-010.md`; `reports/reviews/RV-066.md` (independent PASS;
-  Manager acceptance withheld). Follow-up and test gate: `prompts/fix-T-010-01.md`.
+- **Evidence:** `reports/implementation/T-010.md`, `reports/reviews/RV-066.md`, corrective T-010A
+  and `reports/reviews/RV-067.md`; earlier withheld acceptance is preserved in `REVIEW.md`.
 - **Decision:** D-042 — privacy-preserving HMAC-SHA-256 IP rate limiting (owner 2026-12-16)
 - **Objective:** Protect the service from per-session, per-IP-bucket, and global abuse with
   atomic Redis counters and typed retry responses, without persisting or logging raw IPs.
@@ -979,8 +1001,9 @@ blocked until baselines exist and OQ-028 is approved.
 
 #### T-010A — Rate-limit ingress and HMAC key boundary correction
 
-- **Status:** `READY` (2026-12-16)
+- **Status:** `VERIFIED` (RV-067 PASS; Manager gate on `28d501e`, 2026-12-16)
 - **Prompt:** `prompts/fix-T-010-01.md`
+- **Evidence:** `reports/implementation/T-010A.md`, `reports/reviews/RV-067.md`.
 - **Dependencies:** T-004, T-005, T-008, T-009, T-011 (`VERIFIED`); existing T-010 code is the fix
   baseline. T-010 verification follows the fix and independent re-review.
 - **Scope:** Resolve `MG-066-001/002` in the web rate-limit ingress and key handling; header checks,
@@ -1844,11 +1867,13 @@ blocked until baselines exist and OQ-028 is approved.
 
 #### T-024 — Async job API, Redis Streams queue, and worker skeleton
 
-- **Status:** `TODO` (D-003/D-004 approved; depends on T-008–T-011)
+- **Status:** `VERIFIED` (2026-12-17; RV-074/RV-075 and Manager integrated gate)
+- **Prompt:** `prompts/task-024.md`
+- **Evidence:** `reports/implementation/T-024.md`, `reports/reviews/RV-074.md`, Manager decision in `REVIEW.md`.
 - **Objective:** Implement the universal job lifecycle: submit, queue, claim, execute a stub, report
   status, cancel, purge, and clean up.
 - **Requirements:** FR-JOB-001–010, NFR-SEC-007, NFR-REL-001–004, D-003, D-004
-- **Dependencies:** T-008, T-009, T-010, T-011
+- **Dependencies:** T-008, T-009, T-010, T-011, T-024A, T-024B, T-024C
 - **Scope:** FastAPI `/internal/v1/jobs`; job hashes/results; stream + consumer group; worker loop;
   state machine; idempotency; cancellation; worker crash reclaim; queue cap; session purge; tests.
 - **Carried requirement (RV41-SUG-001):** the real purge must run whenever the cookie signature is
@@ -1867,20 +1892,15 @@ blocked until baselines exist and OQ-028 is approved.
   from known path prefixes without logging the path; extend the status→error-code map to the documented
   taxonomy (400/405/422 must not become `E_INTERNAL`); and assert request-ID correlation using the real
   web logger rather than rebuilding the web event with the AI logger.
-- **Carried requirement (D-042/T-010, 2026-12-16):** job submission must consume T-010's atomic
-  rate/quota API for the per-session daily, per-IP daily, and global daily caps (and enforce the
-  per-session active-job cap default 2 / queue-depth cap), preserving all-or-none consumption and
-  fail-closed storage semantics; raw IPs and forwarding headers are never stored/logged. Add
-  integration tests where T-024's submission path rejects with typed `E_RATE_LIMITED`/429 and a
-  safe retry-after; no separate/duplicate rate-limit implementation.
+- **Carried requirement (D-042/D-046):** stage T-010's daily quota rules without charging; T-024
+  alone charges them atomically with a new job admission after active and queue capacity checks.
+  Rejections are fail-closed and do not charge. Test typed `E_RATE_LIMITED`/429 and a safe retry
+  hint. No raw IPs, forwarding headers or IP bucket IDs cross the internal API.
 - **Carried requirement (RV66-SUG-001):** when implementing the active-job cap, provide a bounded
   retry hint based on the job lifecycle/lease, rather than UTC day expiry; exercise the limit and
-  slot release in deterministic tests. Specify single ownership of quota enforcement with T-025
-  before coding; the private AI API may not accept raw IP or forwarding headers.
-- **Allowed paths:** `services/ai/src/api/**`, `services/ai/src/workers/**`,
-  `services/ai/src/storage/**`, `services/ai/src/security/**`,
-  `services/ai/src/schemas/**`, `packages/contracts/**`, `services/ai/tests/**`,
-  `docker-compose.yml` (worker service only)
+  slot release in deterministic tests.
+- **Allowed paths:** AI job lifecycle, auth/observability/config seams, contracts, tests, worker
+  topology, and narrow web signer/staging/purge wiring as scoped in the T-024 handoff under D-046.
 - **Out of scope:** Real AI workflows, LangGraph, UI, inference calls.
 - **Acceptance criteria:** Submit returns queued; worker executes a deterministic stub; status
   transitions valid; cancel works queued/running; crash reclaim fails after bounded deliveries; TTL/
@@ -1892,9 +1912,81 @@ blocked until baselines exist and OQ-028 is approved.
 - **Deliverables:** Job API, worker, tests, Compose worker service,
   `reports/implementation/T-024.md`.
 
+#### T-024A — Internal job contracts and configuration
+
+- **Status:** `VERIFIED` (RV-069 PASS and Manager gate, 2026-12-16)
+- **Dependencies:** T-004, T-007, T-008, T-009, T-010, T-011 (`VERIFIED`)
+- **Prompt:** `prompts/task-024A.md`
+- **Scope/gate:** Versioned private envelopes, generated schemas, bounded job settings and
+  deterministic contract/config tests. No route, Redis execution, worker or deployment.
+- **Evidence:** `reports/implementation/T-024A.md`, prior `reports/reviews/RV-068.md` (FAIL),
+  `reports/reviews/RV-069.md` (PASS), and the Manager decision in `REVIEW.md`.
+
+#### T-024A1 — Reproducible AI test image and job contract alignment
+
+- **Status:** `VERIFIED` (RV-069 PASS and Manager gate, 2026-12-16)
+- **Dependencies:** T-004, T-007, T-008, T-009, T-010, T-011 (`VERIFIED`); current T-024A
+  implementation and RV-068 are the fix baseline, not verified dependencies.
+- **Prompt:** `prompts/fix-T-024A-01.md`
+- **Scope/gate:** Correct the test-stage fixture packaging and align the new private job contracts
+  with the existing Resume Analyzer identifier and terminal envelope. Build and test from the
+  current source, regenerate and check contracts, and obtain independent re-review for both tasks.
+- **Out of scope:** Runtime Docker stage, deployment, public API, Redis, routes and worker.
+
+#### T-024B — Atomic admission and server-only staging
+
+- **Status:** `VERIFIED` (2026-12-17; RV-071 PASS and Manager gate after T-024B1)
+- **Prompt:** `prompts/task-024B.md`
+- **Evidence:** `reports/implementation/T-024B.md`, `reports/reviews/RV-070.md`, `reports/reviews/RV-071.md`, and the Manager
+  gate entry in `REVIEW.md`.
+- **Dependencies:** T-024A, T-010, T-011A
+- **Scope/gate:** D-046 staging, exact-idempotency and Redis admission with counter/queue atomicity;
+  component and isolated real-Redis integration evidence. Define and test the storage interface
+  needed by T-024C. No mounted routes, deployed worker or public job procedures.
+
+#### T-024B1 — Admission privacy, atomicity and lifecycle boundary
+
+- **Status:** `VERIFIED` (2026-12-17; RV-071 PASS and Manager gate)
+- **Dependencies:** T-024A, T-010, T-011A (`VERIFIED`); uses the existing T-024B work as the fix baseline.
+- **Prompt:** `prompts/fix-T-024B-01.md`
+- **Scope/gate:** Correct the privacy boundary, transaction preflight, request identity, expiry
+  and bounded purge in the existing staging/admission slice. Correct memory-store parity and
+  prove the fixes on isolated Redis. No route, worker, public procedure or deployment.
+
+#### T-024C — Streams worker lifecycle and cleanup
+
+- **Status:** `VERIFIED` (2026-12-17; RV-073 PASS and Manager final gate after T-024C1)
+- **Prompt:** `prompts/task-024C.md`
+- **Evidence:** `reports/implementation/T-024C.md`, `reports/reviews/RV-072.md`,
+  `reports/reviews/RV-073.md`, and the Manager gate in `REVIEW.md`.
+- **Dependencies:** T-024B, T-011A
+- **Scope/gate:** Deterministic worker, claims and bounded reclaim, terminal transitions, cancellation,
+  slot release and purge/expiry races through the verified storage interface. Require isolated
+  real-Redis Streams evidence; no running owner-stack worker or public job procedures.
+- **Carried requirement (RV70-SUG-002):** implement and verify bounded stream retention and removal
+  of eligible entries after acknowledgement, terminal transitions and purge. Preserve pending
+  and live jobs and reclaim behavior. No unbounded stream may reach the integrated deployment.
+
+#### T-024C1 — Bounded stream cleanup and reclaim progress
+
+- **Status:** `VERIFIED` (2026-12-17; RV-073 PASS and Manager final gate)
+- **Dependencies:** T-024B, T-011A (`VERIFIED`); uses T-024C as the fix baseline.
+- **Prompt:** `prompts/fix-T-024C-01.md`
+- **Scope/gate:** Preserve bounded work while ensuring cleanup and reclaim scans make progress
+  across calls. Verify on isolated Redis without dropping live entries or changing retention.
+
+#### T-024D — Rate-limiter connection lifecycle and Chromium gate
+
+- **Status:** `VERIFIED` (2026-12-17; RV-075 and Manager integrated gate)
+- **Dependencies:** T-010/T-010A and T-024A/B/C (`VERIFIED`); T-024 is the fix baseline.
+- **Prompt:** `prompts/fix-T-024-01.md`
+- **Scope/gate:** Bound Redis client lifetime, stabilize the vault live-region test locator,
+  and re-run the full integrated T-024 verification, local deployment and runtime smoke.
+
 #### T-025 — Job polling, cancellation, and error taxonomy in the web app
 
-- **Status:** `TODO`
+- **Status:** `READY` (2026-12-17; T-024 verified)
+- **Prompt:** `prompts/task-025.md`
 - **Objective:** Expose job status/result/cancel through tRPC and map internal errors to safe user
   messages.
 - **Requirements:** FR-JOB-002–006, FR-JOB-010
@@ -1905,14 +1997,14 @@ blocked until baselines exist and OQ-028 is approved.
   analogous storage outages) to a typed, stable user-safe code with a retry hint instead of a generic
   `INTERNAL_SERVER_ERROR`; `RV41-SUG-003` — enforce the origin/CSRF check in a shared mutation
   middleware so a new cookie-bearing mutation cannot forget it. Add tests for both.
-- **Carried requirement (D-042/T-010, 2026-12-16):** `job.create` must enforce T-010's combined IP +
-  anonymous-session + global quota/rate-limit policy atomically before submission and map rejections
-  to HTTP 429 / tRPC `TOO_MANY_REQUESTS` with safe `retryAfterSeconds`/`Retry-After`, no bucket/IP
-  leakage, fail-closed on limiter outage; `job.cancel` must respect the documented rate policy and
-  active-slot release on terminal states. Add tests for combined limits, concurrent submits, and
-  client retry-after handling.
-- **Allowed paths:** `apps/web/src/server/jobs/**`, `apps/web/src/features/jobs/**`,
-  `packages/contracts/**`, `apps/web/**` tests
+- **Carried requirement (D-042/D-046):** `job.create` must use T-010's request-window guard and the
+  T-024 staging/submission flow. Map the control plane's rejection to HTTP 429 / tRPC
+  `TOO_MANY_REQUESTS` with safe `retryAfterSeconds`/`Retry-After`; fail closed on limiter outage and
+  never expose bucket IDs or handles. Do not charge daily quotas separately. Test combined limits,
+  concurrent submits, active-slot release on terminal states, and client retry-after handling.
+- **Allowed paths:** `apps/web/src/server/jobs/**`, `apps/web/src/features/jobs/**`, the scoped
+  public tRPC and existing signed-client wiring and tests in `prompts/task-025.md`, and the
+  implementation report. No contract changes.
 - **Out of scope:** Tool-specific inputs/results, visual design beyond shell hooks.
 - **Acceptance criteria:** Foreign/expired jobs return not-found; status mapping is exhaustive; cancel
   race returns terminal state; errors contain no internals; retry-after is respected.
@@ -1925,7 +2017,7 @@ blocked until baselines exist and OQ-028 is approved.
 
 #### T-026 — LangGraph runtime wrapper and execution bounds
 
-- **Status:** `TODO` (D-005 approved; depends on T-016, T-018, T-024)
+- **Status:** `TODO` (T-024 verified; scope the wrapper limit/evaluation gate before activation)
 - **Objective:** Provide one wrapper that enforces graph limits, cancellation, deadlines, and in-memory
   checkpointing.
 - **Requirements:** FR-JOB-010, NFR-SEC-009, NFR-PERF-002, D-005, D-024
@@ -2831,6 +2923,9 @@ blocked until baselines exist and OQ-028 is approved.
   ingress, including isolation from direct/private callers, header overwrite, and absence of
   address/header logs before enabling proxy-derived rate limiting. Include supporting web adapter
   changes in the future T-050 prompt only if specifically authorized by the Manager.
+- **Carried requirement (RV67-SUG-001):** document and verify that deployment generates the IP HMAC
+  master with a CSPRNG. Reject known weak template placeholders during deployment preflight without
+  printing values. Format validation alone does not establish random origin.
 - **Privacy/security:** Production controls; no persistent data.
 - **Performance:** Document hardware/concurrency; no unmeasured claim.
 - **Deliverables:** Prod compose/overlay, runbook, report,

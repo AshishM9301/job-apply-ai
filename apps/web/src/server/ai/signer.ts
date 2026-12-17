@@ -46,6 +46,9 @@ export function createInternalHeaders(
   body: Uint8Array,
   options: SignerOptions = {},
 ): InternalRequestHeaders {
+  if (!/^[A-Z]+$/.test(method)) {
+    throw new InternalSigningError("The HTTP method must be uppercase.");
+  }
   if (path.includes("?") || path.includes("#")) {
     throw new InternalSigningError("Query strings and fragments are not signed on this surface.");
   }

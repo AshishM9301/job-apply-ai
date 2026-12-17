@@ -2,11 +2,16 @@ import { describe, expect, it } from "vitest";
 import type { Clock } from "@/server/session/types";
 import {
   ATOMIC_CONSUME_LUA,
+  ManagedRedisRateLimitConnection,
   MemoryRateLimitStore,
   RateLimitStoreUnavailableError,
   RedisRateLimitStore,
+  closeSharedRedisRateLimitConnection,
+  getSharedRedisRateLimitConnection,
   type LimitRule,
   type RedisEvalClient,
+  type RedisRateLimitConnection,
+  type RedisRateLimitNativeClient,
   globalBucket,
   ruleKey,
   validateRule,
@@ -31,13 +36,15 @@ function rule(scope: LimitRule["scope"], bucket: string, limit: number, now: num
 
 class FakeRedisEvalClient implements RedisEvalClient {
   readonly writes: string[] = [];
+  readonly seenArguments: unknown[][] = [];
   private readonly counts = new Map<string, { count: number; expiry: number }>();
 
   async eval(
     script: string,
-    options: { keys: string[]; arguments: Array<string | number> },
+    options: { keys: string[]; arguments: string[] },
   ): Promise<unknown> {
     if (script !== ATOMIC_CONSUME_LUA) throw new Error("unexpected script");
+    this.seenArguments.push([...options.arguments]);
     const now = Number(options.arguments[0]);
     const parsed = options.keys.map((key, index) => ({
       key,
@@ -147,6 +154,12 @@ describe("Redis EVAL store with injected client", () => {
     expect((await store.consume([one])).allowed).toBe(false);
     expect(client.writes).toHaveLength(2);
     expect(client.peek(ruleKey(one))?.expiry).toBe(clock.now() + 60);
+    expect(client.seenArguments).toHaveLength(3);
+    expect(
+      client.seenArguments.every(
+        (args) => args.length === 3 && args.every((arg) => typeof arg === "string"),
+      ),
+    ).toBe(true);
   });
 
   it("allows exactly the remaining capacity under concurrent consumes", async () => {
@@ -174,6 +187,232 @@ describe("Redis EVAL store with injected client", () => {
       expect((error as Error).message).not.toContain("redis://");
       expect((error as Error).message).not.toContain("raw-key");
       expect((error as Error).message).not.toContain(bucketA);
+    }
+  });
+});
+
+class FakeNativeRedisClient implements RedisRateLimitNativeClient {
+  isOpen = false;
+  connectCalls = 0;
+  evalCalls = 0;
+  closeCalls = 0;
+  destroyCalls = 0;
+  errorListeners = 0;
+  failConnect: Error | null = null;
+  evalError: Error | null = null;
+  connectGate: Promise<void> | null = null;
+
+  on(): unknown {
+    this.errorListeners += 1;
+    return this;
+  }
+
+  async connect(): Promise<unknown> {
+    this.connectCalls += 1;
+    if (this.connectGate !== null) await this.connectGate;
+    if (this.failConnect !== null) throw this.failConnect;
+    this.isOpen = true;
+    return this;
+  }
+
+  async eval(script: string): Promise<unknown> {
+    this.evalCalls += 1;
+    if (!this.isOpen) throw new Error("socket closed");
+    if (this.evalError !== null) throw this.evalError;
+    if (script !== ATOMIC_CONSUME_LUA) throw new Error("unexpected script");
+    return [1];
+  }
+
+  async close(): Promise<void> {
+    this.closeCalls += 1;
+    this.isOpen = false;
+  }
+
+  destroy(): void {
+    this.destroyCalls += 1;
+    this.isOpen = false;
+  }
+}
+
+describe("managed Redis limiter connection lifecycle", () => {
+  function storeFor(connection: RedisRateLimitConnection, clock: FakeClock) {
+    return new RedisRateLimitStore(async () => connection, clock);
+  }
+
+  it("reuses one connected client sequentially and closes it", async () => {
+    const clock = new FakeClock();
+    const clients: FakeNativeRedisClient[] = [];
+    const manager = new ManagedRedisRateLimitConnection(() => {
+      const client = new FakeNativeRedisClient();
+      clients.push(client);
+      return client;
+    });
+    const store = storeFor(manager, clock);
+    const one = rule("ip-request", bucketA, 1000, clock.now());
+
+    for (let index = 0; index < 3; index += 1) {
+      expect((await store.consume([one])).allowed).toBe(true);
+    }
+    expect(clients).toHaveLength(1);
+    expect(clients[0]!.connectCalls).toBe(1);
+    expect(clients[0]!.evalCalls).toBe(3);
+    expect(clients[0]!.errorListeners).toBe(1);
+
+    await manager.close();
+    expect(clients[0]!.closeCalls).toBe(1);
+    expect(clients[0]!.destroyCalls).toBe(0);
+    await expect(store.consume([one])).rejects.toBeInstanceOf(RateLimitStoreUnavailableError);
+    expect(clients).toHaveLength(1);
+    expect(clients[0]!.evalCalls).toBe(3);
+  });
+
+  it("deduplicates concurrent initial connections", async () => {
+    const clock = new FakeClock();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const clients: FakeNativeRedisClient[] = [];
+    const manager = new ManagedRedisRateLimitConnection(() => {
+      const client = new FakeNativeRedisClient();
+      client.connectGate = gate;
+      clients.push(client);
+      return client;
+    });
+    const store = storeFor(manager, clock);
+    const one = rule("ip-request", bucketA, 1000, clock.now());
+    const pending = Array.from({ length: 8 }, () => store.consume([one]));
+
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(clients).toHaveLength(1);
+    expect(clients[0]!.connectCalls).toBe(1);
+
+    release();
+    const results = await Promise.all(pending);
+    expect(results.every((result) => result.allowed)).toBe(true);
+    expect(clients).toHaveLength(1);
+    expect(clients[0]!.evalCalls).toBe(8);
+    await manager.close();
+  });
+
+  it("cleans up a failed initial connect and recovers on the next consume", async () => {
+    const clock = new FakeClock();
+    const clients: FakeNativeRedisClient[] = [];
+    let first = true;
+    const manager = new ManagedRedisRateLimitConnection(() => {
+      const client = new FakeNativeRedisClient();
+      if (first) {
+        first = false;
+        client.failConnect = new Error(
+          `driver failure raw-secret secret-host:6379/0 bucket=${bucketA}`,
+        );
+      }
+      clients.push(client);
+      return client;
+    });
+    const store = storeFor(manager, clock);
+    const one = rule("ip-request", bucketA, 1000, clock.now());
+
+    let failure: unknown;
+    try {
+      await store.consume([one]);
+    } catch (error) {
+      failure = error;
+    }
+    expect(failure).toBeInstanceOf(RateLimitStoreUnavailableError);
+    const message = (failure as Error).message;
+    expect(message).not.toContain("driver failure");
+    expect(message).not.toContain("raw-secret");
+    expect(message).not.toContain("secret-host");
+    expect(message).not.toContain(bucketA);
+    expect(clients).toHaveLength(1);
+    expect(clients[0]!.connectCalls).toBe(1);
+    expect(clients[0]!.destroyCalls).toBe(1);
+
+    expect((await store.consume([one])).allowed).toBe(true);
+    expect(clients).toHaveLength(2);
+    expect(clients[1]!.connectCalls).toBe(1);
+    expect(clients[1]!.evalCalls).toBe(1);
+    await manager.close();
+    expect(clients[1]!.closeCalls).toBe(1);
+  });
+
+  it("fails closed when the owned connection is closed and reconnects on the next consume", async () => {
+    const clock = new FakeClock();
+    const clients: FakeNativeRedisClient[] = [];
+    const manager = new ManagedRedisRateLimitConnection(() => {
+      const client = new FakeNativeRedisClient();
+      clients.push(client);
+      return client;
+    });
+    const store = storeFor(manager, clock);
+    const one = rule("ip-request", bucketA, 1000, clock.now());
+    await expect(store.consume([one])).resolves.toMatchObject({ allowed: true });
+
+    clients[0]!.isOpen = false;
+    await expect(store.consume([one])).rejects.toMatchObject({
+      name: "RateLimitStoreUnavailableError",
+      message: "Rate limit storage is temporarily unavailable.",
+    });
+    expect(clients[0]!.destroyCalls).toBe(1);
+
+    await expect(store.consume([one])).resolves.toMatchObject({ allowed: true });
+    expect(clients).toHaveLength(2);
+    expect(clients[1]!.connectCalls).toBe(1);
+    await manager.close();
+  });
+
+  it("maps an unavailable command failure to a redacted error without new connections", async () => {
+    const clock = new FakeClock();
+    const clients: FakeNativeRedisClient[] = [];
+    const manager = new ManagedRedisRateLimitConnection(() => {
+      const client = new FakeNativeRedisClient();
+      client.evalError = new Error(
+        `driver failure raw-secret secret-host:6379/0 bucket=${bucketA}`,
+      );
+      clients.push(client);
+      return client;
+    });
+    const store = storeFor(manager, clock);
+    const one = rule("ip-request", bucketA, 1000, clock.now());
+
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      let failure: unknown;
+      try {
+        await store.consume([one]);
+      } catch (error) {
+        failure = error;
+      }
+      expect(failure).toBeInstanceOf(RateLimitStoreUnavailableError);
+      const message = (failure as Error).message;
+      expect(message).not.toContain("driver failure");
+      expect(message).not.toContain("raw-secret");
+      expect(message).not.toContain("secret-host");
+      expect(message).not.toContain(bucketA);
+    }
+    expect(clients).toHaveLength(1);
+    expect(clients[0]!.connectCalls).toBe(1);
+    expect(clients[0]!.evalCalls).toBe(2);
+    await manager.close();
+  });
+});
+
+describe("process-wide shared limiter connection", () => {
+  it("shares one connection per URL and forgets it after close", async () => {
+    await closeSharedRedisRateLimitConnection();
+    try {
+      const first = getSharedRedisRateLimitConnection("redis://127.0.0.1:6399/0");
+      const same = getSharedRedisRateLimitConnection("redis://127.0.0.1:6399/0");
+      expect(same).toBe(first);
+
+      const changed = getSharedRedisRateLimitConnection("redis://127.0.0.1:6398/0");
+      expect(changed).not.toBe(first);
+      await closeSharedRedisRateLimitConnection();
+      const fresh = getSharedRedisRateLimitConnection("redis://127.0.0.1:6398/0");
+      expect(fresh).not.toBe(changed);
+    } finally {
+      await closeSharedRedisRateLimitConnection();
     }
   });
 });

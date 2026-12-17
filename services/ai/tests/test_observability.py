@@ -222,3 +222,26 @@ def test_cross_service_request_id_correlation(monkeypatch: pytest.MonkeyPatch) -
     )
     web_event = build_event("INFO", "trpc.error", {"requestId": REQUEST_ID}, ts=TS)
     assert ai_id == web_event["requestId"] == REQUEST_ID
+
+
+def test_route_classification_and_error_mapping_metrics(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _collect_events(monkeypatch)
+    app = create_app(_settings())
+    with TestClient(app, raise_server_exceptions=False) as client:
+        assert client.get("/internal/v1/health").status_code == 200
+        assert client.get("/ready").status_code == 200
+        assert client.get("/missing-route").status_code == 404
+        assert client.post("/internal/v1/health").status_code == 405
+        assert client.get("/internal/v1/jobs").status_code == 401
+        assert client.get("/internal/v1/metrics").status_code == 401
+        assert client.get("/internal/v1/metrics", headers={
+            "X-Request-ID": REQUEST_ID
+        }).status_code == 401
+    snap = snapshot()
+    routes = {
+        entry["labels"]["route"]
+        for entry in snap["http_requests_total"]
+    }
+    assert {"internal_health", "ready", "metrics", "other", "internal_jobs"} <= routes

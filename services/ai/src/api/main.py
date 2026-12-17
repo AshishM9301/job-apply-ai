@@ -12,16 +12,28 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from api.errors import (
     http_exception_handler,
+    job_input_invalid_handler,
+    job_not_found_handler,
+    job_rate_limited_handler,
+    job_unavailable_handler,
     unhandled_exception_handler,
     validation_exception_handler,
 )
 from api.middleware import RequestIdMiddleware
 from api.readiness import ReadinessRegistry
 from api.routes.health import router as health_router
+from api.routes.jobs import router as jobs_router
 from config.settings import ConfigurationError, Settings, get_settings
 from observability.logger import configure_logging, log_event
 from security.auth import InternalAuthMiddleware
 from security.nonce import InMemoryNonceStore, NonceStore, RedisNonceStore
+from storage.jobs import (
+    JobApiStore,
+    JobApiUnavailableError,
+    JobInputInvalidError,
+    JobNotFoundError,
+    JobRateLimitedError,
+)
 
 
 def _safe_counts(settings: Settings) -> dict[str, int]:
@@ -79,12 +91,13 @@ def create_app(
     *,
     nonce_store: NonceStore | None = None,
     now: Callable[[], float] | None = None,
+    job_store: JobApiStore | None = None,
 ) -> FastAPI:
     """Build the AI service application.
 
-    Interactive docs and OpenAPI are disabled in every environment; no debug,
-    admin, job, or inference route is mounted. Internal routes are protected
-    by HMAC middleware; request IDs are resolved before authentication.
+    Interactive docs and OpenAPI are disabled in every environment. Internal
+    routes are protected by HMAC middleware; request IDs are resolved before
+    authentication.
     """
     app_settings = settings if settings is not None else _load_settings()
     _suppress_server_text_logs()
@@ -104,6 +117,7 @@ def create_app(
     )
     app.state.settings = app_settings
     app.state.readiness = ReadinessRegistry()
+    app.state.job_store = job_store
     app.state.nonce_store = (
         nonce_store if nonce_store is not None else _build_nonce_store(app_settings)
     )
@@ -124,8 +138,13 @@ def create_app(
     app.add_middleware(RequestIdMiddleware)
     app.add_exception_handler(StarletteHTTPException, http_exception_handler)
     app.add_exception_handler(RequestValidationError, validation_exception_handler)
+    app.add_exception_handler(JobNotFoundError, job_not_found_handler)
+    app.add_exception_handler(JobInputInvalidError, job_input_invalid_handler)
+    app.add_exception_handler(JobRateLimitedError, job_rate_limited_handler)
+    app.add_exception_handler(JobApiUnavailableError, job_unavailable_handler)
     app.add_exception_handler(Exception, unhandled_exception_handler)
     app.include_router(health_router)
+    app.include_router(jobs_router)
     return app
 
 
