@@ -249,10 +249,19 @@ export class InternalAiClient {
     return parsed.data;
   }
 
-  async submitJob(input: JobSubmitRequest): Promise<JobCreated> {
+  async submitJob(
+    input: JobSubmitRequest,
+    options: RequestContextOptions = {},
+  ): Promise<JobCreated> {
     const payload = jobSubmitRequestSchema.safeParse(input);
     if (!payload.success) throw new InternalAiError("E_INPUT_INVALID", 400);
-    return await this.request("POST", "/internal/v1/jobs", jobCreatedSchema, payload.data);
+    return await this.request(
+      "POST",
+      "/internal/v1/jobs",
+      jobCreatedSchema,
+      payload.data,
+      options,
+    );
   }
 
   async getJobStatus(

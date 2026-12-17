@@ -1,7 +1,13 @@
 import { initTRPC, TRPCError } from "@trpc/server";
-import { getServerEnv, type ServerEnv } from "@/server/config/env";
+import type { ServerEnv } from "@/server/config/env";
+import { getServerEnv } from "@/server/config/env";
+import { InternalAiClient } from "@/server/ai/client";
+import { getRetryAfterSeconds, mapPublicError, safePublicErrorMessage } from "@/server/jobs/errors";
+import { getSharedStagingStore } from "@/server/jobs/staging-runtime";
+import type { JobControlClient } from "@/server/jobs/types";
 import { systemClock } from "@/server/session/clock";
 import { DEV_COOKIE_SIGNING_KEY } from "@/server/session/crypto";
+import { assertSameOrigin } from "@/server/session/origin";
 import { InternalSessionPurgeClient } from "@/server/session/purge";
 import type { SessionDeps } from "@/server/session/service";
 import { getRedisSessionStore } from "@/server/session/store";
@@ -21,6 +27,7 @@ import {
   type RateLimitStore,
   type RedisRateLimitConnection,
 } from "@/server/rate-limit/limiter";
+import type { StagingStore } from "@/server/rate-limit/staging";
 import {
   UNKNOWN_GROUP,
   UNVERIFIED_INGRESS,
@@ -46,6 +53,9 @@ export interface ContextInput {
   rateLimitStore?: RateLimitStore;
   /** Injectable shared limiter connection provider for offline tests. */
   rateLimitConnectionProvider?: (url: string) => RedisRateLimitConnection;
+  /** Injectable public job dependencies for offline tests. */
+  jobClient?: JobControlClient;
+  stagingStore?: StagingStore;
   /** Server-verified ingress. Never populated from request headers here. */
   ingress?: IngressIdentity;
 }
@@ -64,6 +74,10 @@ export interface Context {
   getSessionRuntime(): SessionRuntime;
   /** Builds rate-limit dependencies on first use. */
   getRateLimitRuntime(): RateLimitRuntime;
+  /** Builds the signed internal job client on first use. */
+  getJobClient(): JobControlClient;
+  /** Builds the shared staging store on first use. */
+  getStagingStore(): StagingStore;
 }
 
 export async function createTRPCContext(input: ContextInput = {}): Promise<Context> {
@@ -71,6 +85,8 @@ export async function createTRPCContext(input: ContextInput = {}): Promise<Conte
   const responseHeaders = input.responseHeaders ?? new Headers();
   let runtime: SessionRuntime | undefined;
   let rateRuntime: RateLimitRuntime | undefined;
+  let jobClient: JobControlClient | undefined;
+  let stagingStore: StagingStore | undefined;
 
   const requestId = resolveRequestId(headers.get("x-request-id"));
 
@@ -124,6 +140,23 @@ export async function createTRPCContext(input: ContextInput = {}): Promise<Conte
       }
       return rateRuntime;
     },
+    getJobClient() {
+      if (jobClient === undefined) {
+        jobClient = input.jobClient ?? InternalAiClient.fromEnv();
+      }
+      return jobClient;
+    },
+    getStagingStore() {
+      if (stagingStore === undefined) {
+        if (input.stagingStore !== undefined) {
+          stagingStore = input.stagingStore;
+        } else {
+          const env = input.env ?? getServerEnv();
+          stagingStore = getSharedStagingStore(env.redisUrl?.reveal() ?? null);
+        }
+      }
+      return stagingStore;
+    },
   };
 }
 
@@ -136,17 +169,12 @@ const t = initTRPC.context<Context>().create({
       requestId: payload.requestId,
       errorCode: toLogErrorCode(error.code),
     });
-    const cause = error.cause;
-    const retryAfterSeconds =
-      cause instanceof RateLimitRejectedError
-        ? cause.retryAfterSeconds
-        : cause instanceof RateLimitUnavailableError
-          ? 1
-          : undefined;
-    // Code + request ID only: no message, stack, path, hostname, or body.
+    const retryAfterSeconds = getRetryAfterSeconds(error.cause);
+    // Code + request ID + bounded retry hint only: no message internals,
+    // stack, path, hostname, body, or values.
     return {
       ...shape,
-      message: "Request could not be completed.",
+      message: safePublicErrorMessage(error.code),
       data: {
         code: payload.code,
         requestId: payload.requestId,
@@ -184,26 +212,39 @@ export const rateLimitedProcedure = publicProcedure.use(async ({ ctx, next }) =>
         scope: "ip-request",
         outcome: "limit",
       });
-      throw new TRPCError({
-        code: "TOO_MANY_REQUESTS",
-        message: "Too many requests. Try again shortly.",
-        cause: error,
-      });
+      throw mapPublicError(error);
     }
     if (error instanceof RateLimitUnavailableError) {
       safeRecordMetric("rate_limit_rejections_total", {
         scope: "ip-request",
         outcome: "unavailable",
       });
-      throw new TRPCError({
-        code: "SERVICE_UNAVAILABLE" as "INTERNAL_SERVER_ERROR",
-        message: "The service is temporarily unavailable.",
-        cause: error,
-      });
+      throw mapPublicError(error);
     }
     throw error;
   }
   return next();
 });
+
+/** Map known failures from read-only job queries to stable safe public errors. */
+export const jobQueryProcedure = publicProcedure.use(async ({ next }) => {
+  const result = await next();
+  if (!result.ok) throw mapPublicError(result.error);
+  return result;
+});
+
+/**
+ * Shared guard for every cookie-bearing mutation (RV41-SUG-003): request-window
+ * rate limit, same-origin/CSRF check, and safe public error mapping.
+ */
+export const sameOriginMutationProcedure = rateLimitedProcedure.use(
+  async ({ ctx, next }) => {
+    const { deps } = ctx.getSessionRuntime();
+    assertSameOrigin(ctx.headers, deps.publicOrigin);
+    const result = await next();
+    if (!result.ok) throw mapPublicError(result.error);
+    return result;
+  },
+);
 
 export { TRPCError };

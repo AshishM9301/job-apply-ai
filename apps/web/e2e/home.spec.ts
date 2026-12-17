@@ -2,6 +2,13 @@ import { test, expect, type Page } from "@playwright/test";
 
 const ORIGIN = "http://127.0.0.1:3100";
 
+/** The cold `next dev` tRPC health compile is bounded by the response wait, but
+ * Playwright's default 30s test cap sits below that 60s wait (RV76-SF-001).
+ * Give only health-response tests an enclosing budget above the wait, leaving
+ * assertion margin; other specs retain the default timeout. */
+const COLD_HEALTH_RESPONSE_TIMEOUT_MS = 60_000;
+const COLD_HEALTH_TEST_TIMEOUT_MS = 90_000;
+
 /** Cold `next dev` compiles the tRPC health route on first use. Wait for that
  * specific response instead of a fixed UI duration (RV61-SUG-001 attribution). */
 function waitForHealthResponse(page: Page) {
@@ -10,13 +17,14 @@ function waitForHealthResponse(page: Page) {
       response.url().includes("/api/trpc/") &&
       response.url().includes("health") &&
       response.ok(),
-    { timeout: 60_000 },
+    { timeout: COLD_HEALTH_RESPONSE_TIMEOUT_MS },
   );
 }
 
 test("home page loads with a visible heading and no console errors", async ({
   page,
 }) => {
+  test.setTimeout(COLD_HEALTH_TEST_TIMEOUT_MS);
   const consoleErrors: string[] = [];
   page.on("console", (message) => {
     if (message.type() === "error") {
@@ -78,6 +86,7 @@ test("security headers are present and X-Powered-By is absent", async ({
 });
 
 test("all network requests are same-origin", async ({ page }) => {
+  test.setTimeout(COLD_HEALTH_TEST_TIMEOUT_MS);
   const externalRequests: string[] = [];
   page.on("request", (request) => {
     if (!/^https?:/i.test(request.url())) {

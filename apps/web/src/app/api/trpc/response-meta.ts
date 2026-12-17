@@ -1,9 +1,6 @@
 /** Safe Retry-After and status mapping for the tRPC HTTP adapter. */
 
-import {
-  RateLimitRejectedError,
-  RateLimitUnavailableError,
-} from "@/server/rate-limit/errors";
+import { getRetryMetadata } from "@/server/jobs/errors";
 
 export function rateLimitResponseMeta(errors: readonly unknown[] = []): {
   status?: number;
@@ -13,13 +10,10 @@ export function rateLimitResponseMeta(errors: readonly unknown[] = []): {
   let status: number | undefined;
   for (const error of errors) {
     const cause = (error as { cause?: unknown } | null)?.cause;
-    if (cause instanceof RateLimitRejectedError) {
-      headers.set("retry-after", String(cause.retryAfterSeconds));
-      status = 429;
-    } else if (cause instanceof RateLimitUnavailableError) {
-      headers.set("retry-after", "1");
-      status = 503;
-    }
+    const retry = getRetryMetadata(cause);
+    if (retry === undefined) continue;
+    headers.set("retry-after", String(retry.retryAfterSeconds));
+    status = retry.status;
   }
   return status === undefined ? { headers } : { status, headers };
 }

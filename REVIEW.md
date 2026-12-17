@@ -2096,10 +2096,93 @@ connection reuse, failure recovery and cleanup passed both deterministic and rea
 T-025 is `READY` (`prompts/task-025.md`). T-026's prerequisite statuses are satisfied, but
 its scoped evaluation gate is still needed; T-027 waits for T-025.
 
+#### T-025 — RV-076 and Manager decision
+
+**2026-12-17, working tree at `f2d7402`: T-025 is `BLOCKED`.**
+[`RV-076`](reports/reviews/RV-076.md) independently returned **FAIL**. Its first cold Chromium
+run failed (27 passed, one failed); a warm repeat passed 28 but did not satisfy the mandatory
+ten-consecutive-run gate. The documented 60-second health-response wait in `home.spec.ts`
+is inside a default 30-second test budget.
+
+| Finding | Manager disposition |
+|---|---|
+| RV76-SF-001 | Open → T-025A. Prove cold readiness in the full suite without weakening the actual browser health assertion. |
+| RV41-SUG-002 and RV41-SUG-003 | RV-076 confirmed typed outages and shared mutation guard; preserve the regressions during T-025A. |
+| Signed web-to-AI workflow | Coder-reported pass; independent workflow run and deployment smoke were not run by RV-076. Require an isolated same-image run without operator credentials for re-review. |
+
+The Manager reran the web unit suite (294 passed) and offline subset (5/5). The full final
+gate was not rerun on the known failing tree. Existing Coder-deployed Mode A web image
+`9563bccef103…` remains running with healthy web/AI/Redis and private worker, zero restarts,
+only loopback port 3000, and mock inference. Compose config, public route health, internal
+AI health, and authenticated Redis PING passed. No rebuild or redeployment; owner acceptance
+is pending. T-025A is `READY` with `prompts/fix-T-025-01.md`; T-027/T-028 stay gated.
+
+#### T-025/T-025A — RV-077 and Manager follow-up
+
+**2026-12-17, working tree at `f2d7402`:** [`RV-077`](reports/reviews/RV-077.md) returned
+**PASS** and independently reproduced ten complete Chromium runs starting cold (28 passed
+per run; first run 38.8 s). RV76-SF-001 is resolved: the two affected tests retain the 60 s
+response wait and original assertions with a 90 s enclosing timeout. The historical
+RV-076 failure remains recorded.
+
+The Manager ran the existing public tRPC-to-signed-AI runner on isolated copies of the
+running Mode A images (web `9563bccef103…`, AI/worker `dc87b020688c…`, Redis `8ee762cfc4d7…`).
+One workflow passed: creation, queued cancellation, exact replay, changed-input conflict,
+terminal stub result, 429 with a 30 s retry hint and two charged admissions, and purge
+with zero remaining job/session/admission/idempotency keys and post-purge denial.
+The internal network had no published ports or Redis persistence; no containers or
+networks remained. Real-model quality is inapplicable to this stub.
+
+RV-077 explicitly records the independent signed workflow as **NOT RUN**. The Manager's
+successful deployment check does not replace reviewer execution of that required workflow
+gate. T-025 remains `BLOCKED`; T-025A moves to `IN_REVIEW` pending
+[`prompts/review-T-025A.md`](prompts/review-T-025A.md). No downstream promotion or
+redeployment. The existing Mode A stack passed Compose configuration, public and
+internal HTTP health, and Redis PING, with only loopback port 3000 exposed, mock
+inference, and zero restarts. Owner acceptance is pending.
+
+**Manager regression gate completed:** Five web unit runs passed (294 tests each), along
+with typecheck and lint. Ten Chromium runs passed (28 cases each, 30.4–59.7 s), with ten
+separate external artifact directories. RV-077 provides the independently verified cold
+start. The final web build passed and `apps/web/next-env.d.ts` was unchanged afterward.
+The AI suite passed 444 tests; Ruff and mypy passed. Contract drift, build, typecheck and
+seven tests passed, as did encryption typecheck and 54 tests, structure, CI fixtures
+(54/54), offline CI (5/5), diff, and secret scans. Artifacts:
+`Temp\opencode\manager-t025a-20261217-155459`. The independent signed workflow check
+remains open; task states are unchanged.
+
+#### T-025/T-025A — RV-078 and final Manager acceptance
+
+**2026-12-17, working tree at `f2d7402`: T-025 and T-025A are `VERIFIED`.**
+[`RV-078`](reports/reviews/RV-078.md) returned **PASS** and closed the independent workflow
+check left unrun in RV-077. The isolated runner passed signed admission, replay without
+double charge, cancellation, worker result, 429/30 s retry, and purge/key cleanup with
+denied subsequent access. The first run used default quota configuration and did not
+exercise the intended rejection; the synthetic two-job limit produced the required 429.
+The review prompt now explicitly documents that fixture setting (RV78-SUG-001 resolved).
+No real model was called.
+
+No implementation paths changed after the completed Manager gate above. A fresh web
+unit run passed 294 tests, and offline CI passed all five checks. Both Compose
+configurations validated quietly. The inspected deployment retained the same web, AI,
+worker and Redis image IDs; the public routes and internal AI health returned 200,
+Redis PING succeeded, and all restart counts were zero. Mock inference and loopback-only
+publishing were confirmed. No rebuild or redeployment; owner acceptance remains pending.
+
+**MG-078-001 (open, T-028 activation):** The existing session service reports `partial` but
+clears the original session cookie. The next cookie-less `session.delete` has no binding to
+purge and can return `deleted`; it does not acknowledge cleanup of the original session.
+This is a gap in the retry required by ARCHITECTURE §5.4 and PRIVACY §7.1, outside the
+T-025 job RPC and test-only T-025A scope. Keep T-028 blocked pending a Manager-approved
+design that preserves revocation and does not falsely report purge completion. T-027
+is ready to verify the cleanup lifecycle and the initial partial response independently.
+
 ### 8.5 Verified tasks
 
 | Task | Verified by | Date | Basis |
 |---|---|---|---|
+| T-025 | Manager, after RV-077 and RV-078 PASS | 2026-12-17 | Public job RPC/polling, independent signed mock workflow, full Manager regression and local runtime acceptance. |
+| T-025A | Manager, after RV-077 and RV-078 PASS | 2026-12-17 | Independent cold ten-run Chromium gate, corroborating Manager runs, and independent signed workflow supplement. |
 | T-024 | Manager, after RV-074 and RV-075 PASS | 2026-12-17 | Integrated runtime, scoped corrections, signed same-image mock lifecycle/purge, and final Manager gates passed. |
 | T-024D | Manager, after RV-075 PASS | 2026-12-17 | Bounded limiter lifecycle, 5 × 252 web, 10 × 28 Chromium, 444 AI, 23 real-Redis tests, and repository gates passed. |
 | T-024C | Manager, after RV-073 PASS | 2026-12-17 | Worker lifecycle and stream-cleanup scope accepted after T-024C1; integrated runtime remains T-024. |

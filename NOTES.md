@@ -28,13 +28,13 @@ board remains unchanged until the Manager records it.
 | Status | Count |
 |---|---:|
 | `READY` | 2 |
-| `TODO` | 24 |
-| `BLOCKED` | 8 |
+| `TODO` | 22 |
+| `BLOCKED` | 9 |
 | `IN_PROGRESS` | 0 |
 | `IMPLEMENTED` | 0 |
 | `IN_REVIEW` | 0 |
-| `VERIFIED` | 64 |
-| **Total** | **98** |
+| `VERIFIED` | 66 |
+| **Total** | **99** |
 
 ### Phase summary
 
@@ -42,7 +42,7 @@ board remains unchanged until the Manager records it.
 |---|---|---|
 | 0 — Foundations | T-001–T-012 + T-002A + T-002B (14) | Repository, web/AI bootstrap, verifier revision, E2E determinism, config, Compose, CI, contracts, sessions, internal auth, limits, cleanup, observability |
 | 1 — Contracts, evaluation, inference | T-013–T-019 + T-013A–T-013F (13) | Dataset governance, component/workflow/E2E/adversarial/judge/regression suites, provider abstraction, harness, structured outputs, benchmark and A–E ablation, prompts, evidence model |
-| 2 — Intake and job runtime | T-020–T-029 plus T-024A/A1/B/B1/C/C1/D (17) | PDF extraction, resume/JD schemas, redaction, queue/worker, polling, LangGraph wrapper, cleanup, UI shell |
+| 2 — Intake and job runtime | T-020–T-029 plus T-024A/A1/B/B1/C/C1/D and T-025A (18) | PDF extraction, resume/JD schemas, redaction, queue/worker, polling, LangGraph wrapper, cleanup, UI shell |
 | 3 — Core tools | T-030–T-039 + T-039A (11) | Resume/JD analyzers, retrieval, Gap Finder, Questionnaire, Resume Creator, verifier, Cover Letter, PDF, first-slice result view, remaining tool UI |
 | 4 — Vault | T-040–T-045 (6) | Crypto core, storage, lifecycle UI, import/export/deletion, tool integration, XSS/CSP hardening |
 | 5 — Hardening and release | T-046–T-052 (7) | Security suite, privacy audit, benchmarks, release gate, deployment, readiness, closure |
@@ -65,9 +65,10 @@ T-011/T-011A storage/cleanup.
     → T-024B/T-024B1 (VERIFIED; atomic admission)
     → T-024C/T-024C1 (VERIFIED; worker lifecycle and bounded scan progress)
     → T-024/T-024D (VERIFIED; private job API, worker and Mode A)
-   → T-025 (READY; job tRPC/status/result/cancel/polling)
+    → T-025/T-025A (VERIFIED; public job RPC, polling and cold Chromium)
      ∥ T-026 (LangGraph runtime wrapper; evaluation gate still to be scoped)
-  → T-028 (shared job shell; after T-025)
+     ∥ T-027 (READY; cleanup lifecycle)
+  → T-028 (BLOCKED; partial-purge retry design)
   → T-029 (shared input / job submission UI; after T-025/T-028)
    → T-030 (Resume Analyzer, evidence validation, real-model component and raw-input AI E2E baselines)
    → applicable threshold approvals (D-044/OQ-028) and T-030 verification
@@ -112,10 +113,10 @@ hosting/GPU rental/jurisdiction (D-027), and Phase 2/3 (T-053–T-057).
   Reviewer writes only `reports/reviews/**`; Manager consolidates review findings into `REVIEW.md`;
   no agent marks its own implementation `VERIFIED`; review history preserved.
 
-**Current bottleneck:** **T-025** is the selected `READY` task (`prompts/task-025.md`).
-T-024/T-024D are `VERIFIED` after RV-075 and the Manager gate. T-026's implementation
-prerequisites are satisfied; its graph limits and evaluation gate still need a scoped handoff.
-T-027 waits on T-025. T-017 remains `READY` in parallel.
+**Current action:** T-027 is `READY` for cleanup lifecycle verification (`prompts/task-027.md`).
+T-025/T-025A are `VERIFIED` after RV-077, RV-078 and the Manager gate. T-028 is `BLOCKED` on
+the partial-purge retry design. T-026 still needs a scoped graph limits and evaluation handoff.
+T-017 remains `READY` in parallel.
 
 **Manager sequencing decision (2026-12-16, D-041):** T-042 does not depend on T-028. The vault lifecycle UI
 is client-only and has no job, progress, cancellation, or session-deletion surface; it lives in an
@@ -124,6 +125,13 @@ T-025 → T-024 → T-010/`OQ-021`. No acceptance criterion is weakened: T-028 k
 tools, T-042's criteria and browser evidence are unchanged, and T-044 owns the later shell reconciliation.
 
 ### Local deployment status
+
+- **2026-12-17 (T-025/T-025A verified):** Retained Mode A web `9563bccef103…` and AI/worker
+  `dc87b020688c…`. Web/AI/Redis healthy, worker running, zero restarts, only loopback port
+  3000 published. Public routes, internal AI health and Redis PING passed. The signed
+  stub flow passed independently on isolated copies of the same images. No rebuild;
+  mock inference is active and owner acceptance is pending. The job RPC is available; the browser
+  job UI is not yet implemented.
 
 - **2026-12-17 (T-024/T-024D verified):** Existing Mode A images retained; web `487c49038eb1…`,
   AI/worker `dc87b020688c…`. All services running, web/AI/Redis healthy, zero restarts, only
@@ -220,7 +228,7 @@ structured resume analysis (T-030) → evidence validation (T-019, `VERIFIED`) �
 | D-042 (OQ-021) — privacy-preserving HMAC IP rate limiting | T-010/T-010A verified; T-050 must verify production ingress before enabling proxy trust |
 | D-043 — owner local hardware + native Ollama | Resolved initial environment; T-017 `READY`; production hardware deferred (OQ-001/OQ-020) |
 | D-044 — baselines before final thresholds; calibration/judge selection | Initial local evaluation policy accepted; OQ-024/OQ-025 resolved in direction; OQ-023 judge model open (T-013E `BLOCKED`); OQ-028 thresholds deferred (T-013F `BLOCKED`) |
-| D-045 — first real-model vertical slice priority and T-039 split | T-025 selected; T-017 parallel; T-039A remains `TODO` |
+| D-045 — first real-model vertical slice priority and T-039 split | T-027 selected while T-028 awaits partial-purge retry design; T-017 parallel; T-039A remains `TODO` |
 | D-046 — single atomic job admission | T-024 owns the atomic charge/enqueue; T-025 connects the public job RPC |
 | D-027 / D-029 — production hosting/jurisdiction; license | D-027 deferred until local benchmarks (T-050/release); D-029 Apache-2.0 accepted in principle subject to dependency/reused-code license compatibility checks |
 | D-020 — Phase 2 OAuth | Deferred (T-053+) |
@@ -1985,8 +1993,9 @@ blocked until baselines exist and OQ-028 is approved.
 
 #### T-025 — Job polling, cancellation, and error taxonomy in the web app
 
-- **Status:** `READY` (2026-12-17; T-024 verified)
+- **Status:** `VERIFIED` (2026-12-17; RV-077/RV-078 and Manager final gate)
 - **Prompt:** `prompts/task-025.md`
+- **Evidence:** `reports/implementation/T-025.md`, `reports/reviews/RV-076.md` and Manager decision in `REVIEW.md`.
 - **Objective:** Expose job status/result/cancel through tRPC and map internal errors to safe user
   messages.
 - **Requirements:** FR-JOB-002–006, FR-JOB-010
@@ -2015,6 +2024,16 @@ blocked until baselines exist and OQ-028 is approved.
 - **Deliverables:** tRPC job procedures, client/hook, tests,
   `reports/implementation/T-025.md`.
 
+#### T-025A — Cold-start Chromium readiness regression
+
+- **Status:** `VERIFIED` (2026-12-17; RV-077/RV-078 and Manager final gate)
+- **Dependencies:** T-024/T-024D (`VERIFIED`); T-025 provides the fix baseline.
+- **Prompt:** `prompts/fix-T-025-01.md`
+- **Completed review prompt:** `prompts/review-T-025A.md`
+- **Scope/gate:** Repair the cold-start home-health test gate without weakening assertions;
+  repeat the full Chromium sequence and independently verify the signed job workflow.
+  No production code or redeployment.
+
 #### T-026 — LangGraph runtime wrapper and execution bounds
 
 - **Status:** `TODO` (T-024 verified; scope the wrapper limit/evaluation gate before activation)
@@ -2038,7 +2057,8 @@ blocked until baselines exist and OQ-028 is approved.
 
 #### T-027 — Cleanup lifecycle integration tests
 
-- **Status:** `TODO`
+- **Status:** `READY` (2026-12-17; dependencies verified, deterministic and real-Redis gates scoped)
+- **Prompt:** `prompts/task-027.md`
 - **Objective:** Prove cleanup for success, failure, cancellation, expiry, session deletion, and worker
   crash across the full job lifecycle.
 - **Requirements:** FR-JOB-007, NFR-PRIV-005–007
@@ -2059,11 +2079,14 @@ blocked until baselines exist and OQ-028 is approved.
 
 #### T-028 — Job UI shell: progress, cancellation, errors, session deletion
 
-- **Status:** `TODO`
+- **Status:** `BLOCKED` (2026-12-17; partial-purge retry design required)
 - **Objective:** Build the accessible shared shell for all tool pages, including progress, cancel,
   error/retry, and session deletion.
 - **Requirements:** FR-JOB-003/004/006, FR-SES-004, NFR-A11Y-001–003
 - **Dependencies:** T-002, T-025
+- **Blocking gap (MG-078-001):** `session.delete` clears the cookie even when purge returns
+  `partial`; a subsequent cookie-less request cannot retry the original purge. Resolve the
+  retry design in writing against ARCHITECTURE §5.4 and PRIVACY §7.1 before building the control.
 - **Scope:** Tool layout; input/result regions; progress with announcements; cancel; error/retry;
   delete-session control with confirmation; expiry notice; tests.
 - **Allowed paths:** `apps/web/src/app/(tools)/**`, `apps/web/src/features/jobs/**`,

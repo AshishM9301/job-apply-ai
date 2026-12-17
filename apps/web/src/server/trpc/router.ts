@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { APP_VERSION } from "@/lib/version";
 import { readCookieHeader, SESSION_COOKIE_NAME, writeCookie } from "@/server/session/cookie";
-import { assertSameOrigin } from "@/server/session/origin";
 import { deleteSession, ensureSession } from "@/server/session/service";
-import { publicProcedure, rateLimitedProcedure, router } from "./init";
+import { jobRouter } from "./job-router";
+import { publicProcedure, router, sameOriginMutationProcedure } from "./init";
 
 export const appRouter = router({
   system: router({
@@ -21,9 +21,8 @@ export const appRouter = router({
      * Deliberately a mutation: it creates/refreshes server state and sets the
      * signed cookie. GET/query procedures never write state.
      */
-    ensure: rateLimitedProcedure.mutation(async ({ ctx }) => {
+    ensure: sameOriginMutationProcedure.mutation(async ({ ctx }) => {
       const { deps } = ctx.getSessionRuntime();
-      assertSameOrigin(ctx.headers, deps.publicOrigin);
       const result = await ensureSession(
         deps,
         readCookieHeader(ctx.headers, SESSION_COOKIE_NAME),
@@ -32,11 +31,10 @@ export const appRouter = router({
       return { expiresAt: new Date(result.identity.expiresAt * 1000).toISOString() };
     }),
 
-    delete: rateLimitedProcedure
+    delete: sameOriginMutationProcedure
       .input(z.strictObject({ confirm: z.literal(true) }))
       .mutation(async ({ ctx }) => {
         const { deps } = ctx.getSessionRuntime();
-        assertSameOrigin(ctx.headers, deps.publicOrigin);
         const result = await deleteSession(
           deps,
           readCookieHeader(ctx.headers, SESSION_COOKIE_NAME),
@@ -48,6 +46,8 @@ export const appRouter = router({
         };
       }),
   }),
+
+  job: jobRouter,
 });
 
 export type AppRouter = typeof appRouter;

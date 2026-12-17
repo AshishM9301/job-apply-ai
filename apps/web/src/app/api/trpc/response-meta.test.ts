@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { InternalAiError } from "@/server/ai/client";
+import { RetryableOperationError } from "@/server/jobs/errors";
 import {
   RateLimitRejectedError,
   RateLimitUnavailableError,
@@ -16,6 +18,26 @@ describe("rate-limit HTTP response mapping", () => {
     const meta = rateLimitResponseMeta([{ cause: new RateLimitUnavailableError() }]);
     expect(meta.status).toBe(503);
     expect(meta.headers.get("retry-after")).toBe("1");
+  });
+
+  it("maps mapped job rate-limit and outage errors with bounded retry hints", () => {
+    const limited = rateLimitResponseMeta([
+      { cause: new RetryableOperationError(7, 429) },
+    ]);
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get("retry-after")).toBe("7");
+
+    const unavailable = rateLimitResponseMeta([
+      { cause: new RetryableOperationError(1, 503) },
+    ]);
+    expect(unavailable.status).toBe(503);
+    expect(unavailable.headers.get("retry-after")).toBe("1");
+
+    const aiLimited = rateLimitResponseMeta([
+      { cause: new InternalAiError("E_RATE_LIMITED", 429, 12) },
+    ]);
+    expect(aiLimited.status).toBe(429);
+    expect(aiLimited.headers.get("retry-after")).toBe("12");
   });
 
   it("adds nothing for unrelated or no errors", () => {

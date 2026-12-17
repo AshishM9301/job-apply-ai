@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { parseServerEnv } from "@/server/config/env";
-import { verifySignedCookie } from "@/server/session/crypto";
+import { signSessionId, verifySignedCookie } from "@/server/session/crypto";
 import { ORIGIN_REJECTION_MESSAGE } from "@/server/session/origin";
 import { MemoryRateLimitStore } from "@/server/rate-limit/limiter";
 import { MemorySessionStore } from "@/server/session/store";
-import type { SessionPurgeClient } from "@/server/session/types";
+import {
+  SessionStoreUnavailableError,
+  type SessionPurgeClient,
+  type SessionStore,
+} from "@/server/session/types";
 import { createServerCaller } from "./caller";
 import type { ContextInput } from "./init";
 
@@ -128,6 +132,72 @@ describe("session tRPC procedures", () => {
     const { caller, store } = await setup();
     await caller.system.health();
     expect(store.writes).toEqual([]);
+  });
+
+  it("maps session storage outages to a typed retryable service error (RV41-SUG-002)", async () => {
+    const clock = new FakeClock();
+    const failing: SessionStore = {
+      async get() {
+        throw new SessionStoreUnavailableError();
+      },
+      async create() {
+        throw new SessionStoreUnavailableError();
+      },
+      async refresh() {
+        throw new SessionStoreUnavailableError();
+      },
+      async delete() {
+        throw new SessionStoreUnavailableError();
+      },
+    };
+    const first = await createServerCaller({
+      headers: new Headers({ "sec-fetch-site": "same-origin" }),
+      responseHeaders: new Headers(),
+      env,
+      store: failing,
+      clock,
+      rateLimitStore: new MemoryRateLimitStore(clock),
+    });
+    let ensured: unknown;
+    try {
+      await first.session.ensure();
+    } catch (error) {
+      ensured = error;
+    }
+    expect(ensured).toMatchObject({
+      code: "SERVICE_UNAVAILABLE",
+      message: "The service is temporarily unavailable.",
+    });
+    expect(
+      (ensured as { cause?: { retryAfterSeconds?: number } }).cause?.retryAfterSeconds,
+    ).toBe(1);
+    expect(JSON.stringify(ensured)).not.toContain("Session storage");
+
+    const headers = new Headers({
+      "sec-fetch-site": "same-origin",
+      cookie: `applysmart_session=${signSessionId("A".repeat(43), COOKIE_SECRET)}`,
+    });
+    const second = await createServerCaller({
+      headers,
+      responseHeaders: new Headers(),
+      env,
+      store: failing,
+      clock,
+      rateLimitStore: new MemoryRateLimitStore(clock),
+    });
+    let deleted: unknown;
+    try {
+      await second.session.delete({ confirm: true });
+    } catch (error) {
+      deleted = error;
+    }
+    expect(deleted).toMatchObject({
+      code: "SERVICE_UNAVAILABLE",
+      message: "The service is temporarily unavailable.",
+    });
+    expect(
+      (deleted as { cause?: { retryAfterSeconds?: number } }).cause?.retryAfterSeconds,
+    ).toBe(1);
   });
 
   it("enforces same-origin before mutating", async () => {

@@ -209,18 +209,22 @@ describe("internal AI client signing and request-ID correlation", () => {
       ],
       captured,
     );
-    const created = await client.submitJob({
-      schemaVersion: "1.0.0",
-      handle: HANDLE,
-      sessionBinding: BINDING,
-      idempotencyKey: "synthetic_key_web_1",
-      digest: DIGEST,
-      tool: "resume_analyzer",
-    });
+    const created = await client.submitJob(
+      {
+        schemaVersion: "1.0.0",
+        handle: HANDLE,
+        sessionBinding: BINDING,
+        idempotencyKey: "synthetic_key_web_1",
+        digest: DIGEST,
+        tool: "resume_analyzer",
+      },
+      { requestId: "req_web_submit_1" },
+    );
     expect(created.jobId).toBe(JOB_ID);
     expect(captured[0]!.url).toBe("http://ai.internal:8000/internal/v1/jobs");
     expect(captured[0]!.method).toBe("POST");
     expect(captured[0]!.headers.get("content-type")).toBe("application/json");
+    expect(captured[0]!.headers.get(INTERNAL_HEADERS.requestId)).toBe("req_web_submit_1");
     expect(captured[0]!.body).toBeInstanceOf(Uint8Array);
 
     const status = await client.getJobStatus(BINDING, JOB_ID, {
